@@ -5,6 +5,7 @@
 - **Version actuelle : v0.8.0 — fondations de paiement et règles d'accès**
 - L'authentification, les catalogues, l'accueil client, les demandes de services, les inscriptions aux formations et l'administration web sont implémentés.
 - La v0.8.0 établit les règles d'accès conditionnées par une inscription validée, une formation active et un paiement intégral confirmé.
+- Avant v0.9.0, l'utilisateur a demandé le déploiement de test sur Alwaysdata (`excellencedc.alwaysdata.net`) et le build d'un APK Android. Le site renvoie actuellement 404; la base et le site doivent être configurés. Les contenus seront saisis manuellement; le seeder de démonstration ne doit pas être exécuté.
 - La prochaine version à cadrer est **v0.9.0 — intégration d'un prestataire de paiement**, après choix explicite du prestataire.
 - Les versions ci-dessous sont une proposition de suivi, pas une autorisation de les réaliser toutes d'un coup. Attendre la demande de l'utilisateur avant de passer à chaque version suivante.
 

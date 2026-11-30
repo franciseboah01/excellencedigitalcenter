@@ -76,3 +76,7 @@ php artisan test
 flutter test
 flutter analyze
 ```
+
+## Déploiement Alwaysdata
+
+Le guide [Guide_deploiement_Alwaysdata_EDC.md](./Guide_deploiement_Alwaysdata_EDC.md) décrit le déploiement du backend Laravel sur Alwaysdata et le build Android de test via `API_BASE_URL`. Le déploiement public reste à effectuer après configuration du compte, de la base et du site HTTPS.
