@@ -45,13 +45,13 @@ La v0.8.0 fournit le schéma `paiements` et les règles d'évaluation d'accès, 
 
 ## Administration web
 
-L'espace d'administration est disponible à `/admin/login`. Les comptes sont clients par défaut; créez ou utilisez un compte normal, puis attribuez-lui explicitement le rôle administrateur depuis le dossier `backend/` après migration :
+L'espace d'administration est disponible à `/admin/login`. Pour le premier accès seulement, créez un compte normal (par exemple via l'application), puis attribuez-lui le rôle administrateur en SSH depuis le dossier `backend/` :
 
 ```powershell
 php artisan edc:grant-admin admin@example.com
 ```
 
-Cette commande n'accepte que l'adresse d'un compte existant. Les administrateurs actifs peuvent gérer les utilisateurs (recherche et suspension), les catégories, services, modules et formations, ainsi que les statuts des demandes de services et des inscriptions. Les utilisateurs suspendus ne peuvent plus se connecter à l'API et leurs jetons sont révoqués. Le rôle ne peut pas être accordé par l'inscription mobile/API. Ne partagez jamais les identifiants d'administration.
+Cette commande n'accepte que l'adresse d'un compte existant. Une fois connecté à `/admin`, ouvrir **Utilisateurs** pour créer directement des comptes administrateur distincts avec leur adresse e-mail et un mot de passe d'au moins 12 caractères. Les administrateurs actifs peuvent gérer les utilisateurs (recherche et suspension), les catégories, services, modules et formations, ainsi que les statuts des demandes de services et des inscriptions. Les utilisateurs suspendus ne peuvent plus se connecter à l'API et leurs jetons sont révoqués. L'inscription mobile/API ne peut pas attribuer le rôle administrateur. Ne partagez jamais les identifiants d'administration.
 
 Les jetons Sanctum expirent après 30 jours par défaut (`SANCTUM_EXPIRATION=43200` minutes dans `.env.example`); cette durée est configurable.
 

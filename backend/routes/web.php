@@ -25,6 +25,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('/logout', [AdminSessionController::class, 'destroy'])->name('logout');
         Route::get('/', DashboardController::class)->name('dashboard');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/users/admins', [UserController::class, 'storeAdmin'])
+            ->middleware('throttle:10,1')
+            ->name('users.admins.store');
         Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])
             ->name('users.status');
         Route::get('/demandes', [ServiceRequestController::class, 'index'])

@@ -55,6 +55,7 @@ Les versions v0.1.0 à v0.7.0 ont établi le socle, l'authentification, les cata
 - Ajout de l'authentification web Laravel, de la protection du back-office et de la commande `edc:grant-admin` pour promouvoir explicitement un compte existant.
 - Ajout du tableau de bord d'administration et des interfaces CRUD pour catégories, services, modules et formations.
 - Ajout de la recherche des utilisateurs et de leur suspension/réactivation; la suspension révoque les jetons API.
+- Ajout de la création de comptes administrateur dédiés depuis la page « Utilisateurs » de l'administration; les mots de passe doivent contenir au moins 12 caractères. La commande `edc:grant-admin` reste réservée au premier accès initial.
 - Ajout du traitement des demandes de services et de la validation/refus des demandes d'inscription aux formations.
 - Blocage des suppressions d'entités encore référencées par des services, formations ou inscriptions.
 - Ajout du registre `paiements` lié aux inscriptions, avec montant en XOF, type, statut, prestataire/référence facultatifs et date de confirmation.
@@ -73,6 +74,7 @@ Les versions v0.1.0 à v0.7.0 ont établi le socle, l'authentification, les cata
 - Tests widget Flutter après v0.7.0 : **13 tests** sur l'authentification, le catalogue, l'accueil client, les demandes et les inscriptions aux formations.
 - `flutter analyze` exécuté sans problème.
 - Suite Laravel complète après la v0.8.0 : **35 tests, 191 assertions réussis**.
+- Suite Laravel après ajout de la création d'administrateurs depuis l'espace web : **37 tests, 209 assertions réussis**.
 - Tests widget Flutter relancés après v0.8.0 : **13 tests réussis**; `flutter analyze` sans problème.
 - Pint passe sur les fichiers PHP modifiés; formatage Dart effectué sur les fichiers Flutter modifiés.
 - Formatage Dart vérifié; PHP Pint passe sur les fichiers concernés par la v0.7.0.

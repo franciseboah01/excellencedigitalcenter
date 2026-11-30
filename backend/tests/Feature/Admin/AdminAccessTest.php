@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AdminAccessTest extends TestCase
@@ -20,11 +21,16 @@ class AdminAccessTest extends TestCase
     {
         $this->get('/admin')->assertRedirect(route('admin.login'));
         $this->get('/admin/categories')->assertRedirect(route('admin.login'));
+        $this->post(route('admin.users.admins.store'), [])->assertRedirect(route('admin.login'));
 
         $client = User::factory()->create();
 
         $this->actingAs($client)
             ->get('/admin')
+            ->assertForbidden();
+
+        $this->actingAs($client)
+            ->post(route('admin.users.admins.store'), [])
             ->assertForbidden();
     }
 
@@ -300,7 +306,62 @@ class AdminAccessTest extends TestCase
         ]);
     }
 
-    public function test_admin_role_can_only_be_granted_to_an_existing_account_by_command(): void
+    public function test_admin_can_create_a_separate_admin_account_from_users_page(): void
+    {
+        $this->actingAs($this->createAdmin())
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('Créer un administrateur');
+
+        $this->post(route('admin.users.admins.store'), [
+            'name' => 'Administratrice EDC',
+            'email' => 'NEW.ADMIN@EXAMPLE.COM',
+            'password' => 'a-strong-admin-password',
+            'password_confirmation' => 'a-strong-admin-password',
+        ])->assertRedirect(route('admin.users.index'))
+            ->assertSessionHas('success', 'Le compte administrateur a été créé.');
+
+        $admin = User::query()->where('email', 'new.admin@example.com')->firstOrFail();
+
+        $this->assertSame('admin', $admin->role);
+        $this->assertTrue($admin->is_active);
+        $this->assertTrue(Hash::check(
+            'a-strong-admin-password',
+            $admin->password,
+        ));
+    }
+
+    public function test_admin_creation_rejects_duplicate_emails_short_passwords_and_mismatches(): void
+    {
+        $admin = $this->createAdmin();
+        $existing = User::factory()->create(['email' => 'existing@example.com']);
+        $this->actingAs($admin);
+
+        $this->post(route('admin.users.admins.store'), [
+            'name' => 'Second Admin',
+            'email' => $existing->email,
+            'password' => 'a-strong-admin-password',
+            'password_confirmation' => 'a-strong-admin-password',
+        ])->assertSessionHasErrors('email');
+
+        $this->post(route('admin.users.admins.store'), [
+            'name' => 'Second Admin',
+            'email' => 'second.admin@example.com',
+            'password' => 'short',
+            'password_confirmation' => 'short',
+        ])->assertSessionHasErrors('password');
+
+        $this->post(route('admin.users.admins.store'), [
+            'name' => 'Second Admin',
+            'email' => 'second.admin@example.com',
+            'password' => 'a-strong-admin-password',
+            'password_confirmation' => 'a-different-admin-password',
+        ])->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('users', ['email' => 'second.admin@example.com']);
+    }
+
+    public function test_admin_role_can_be_bootstrapped_for_an_existing_account_by_command(): void
     {
         $user = User::factory()->create(['email' => 'new-admin@example.com']);
 

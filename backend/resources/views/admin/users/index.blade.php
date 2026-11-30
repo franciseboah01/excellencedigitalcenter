@@ -4,7 +4,32 @@
 
 @section('content')
     <h1>Utilisateurs</h1>
-    <p class="muted">Les rôles administrateur sont attribués via la commande sécurisée `php artisan edc:grant-admin`.</p>
+    <p class="muted">Les comptes administrateur sont distincts des comptes clients et peuvent se connecter à cet espace.</p>
+
+    <section class="card" style="margin-bottom: 18px">
+        <h2>Créer un administrateur</h2>
+        <p class="muted">Un compte dédié sera créé avec le rôle administrateur. Choisissez un mot de passe d’au moins 12 caractères.</p>
+        <form method="post" action="{{ route('admin.users.admins.store') }}">
+            @csrf
+            <div class="field">
+                <label for="admin-name">Nom</label>
+                <input id="admin-name" name="name" value="{{ old('name') }}" autocomplete="name" required>
+            </div>
+            <div class="field">
+                <label for="admin-email">Adresse e-mail</label>
+                <input id="admin-email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required>
+            </div>
+            <div class="field">
+                <label for="admin-password">Mot de passe</label>
+                <input id="admin-password" name="password" type="password" minlength="12" autocomplete="new-password" required>
+            </div>
+            <div class="field">
+                <label for="admin-password-confirmation">Confirmer le mot de passe</label>
+                <input id="admin-password-confirmation" name="password_confirmation" type="password" minlength="12" autocomplete="new-password" required>
+            </div>
+            <button type="submit">Créer le compte administrateur</button>
+        </form>
+    </section>
 
     <form method="get" class="card" style="margin-bottom: 18px">
         <div class="field">

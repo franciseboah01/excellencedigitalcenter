@@ -111,12 +111,14 @@ curl -i https://excellencedc.alwaysdata.net/api/v1/formations
 
 La route `/up` doit répondre `200`. Si Laravel renvoie une erreur, consulter les journaux du site et `storage/logs/laravel.log`; ne pas activer `APP_DEBUG` sur le site public.
 
-Pour l'accès à l'administration, créer un compte client via l'application, puis promouvoir explicitement ce compte depuis SSH :
+Pour le tout premier accès à l'administration uniquement, créer un compte client via l'application, puis promouvoir explicitement ce compte depuis SSH :
 
 ```sh
 cd ~/www/edc/backend
 php artisan edc:grant-admin <adresse-courriel-du-compte>
 ```
+
+Après cette première connexion, créer les comptes administrateur supplémentaires depuis **Administration > Utilisateurs > Créer un administrateur**. Chaque administrateur a son propre e-mail et mot de passe; le mot de passe doit contenir au moins 12 caractères.
 
 ## 5. Construire et installer l'application Android
 

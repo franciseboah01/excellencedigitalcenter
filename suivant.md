@@ -5,7 +5,7 @@
 - **Version actuelle : v0.8.0 — fondations de paiement et règles d'accès**
 - L'authentification, les catalogues, l'accueil client, les demandes de services, les inscriptions aux formations et l'administration web sont implémentés.
 - La v0.8.0 établit les règles d'accès conditionnées par une inscription validée, une formation active et un paiement intégral confirmé.
-- Avant v0.9.0, l'utilisateur a demandé le déploiement de test sur Alwaysdata (`excellencedc.alwaysdata.net`) et le build d'un APK Android. Le site renvoie actuellement 404; la base et le site doivent être configurés. Les contenus seront saisis manuellement; le seeder de démonstration ne doit pas être exécuté.
+- Avant v0.9.0, l'utilisateur a demandé le déploiement de test sur Alwaysdata (`excellencedc.alwaysdata.net`) et le build d'un APK Android. Le site et l'API répondent maintenant; `/api/v1/formations` renvoie un catalogue vide tant que les contenus ne sont pas saisis. Les contenus seront saisis manuellement; le seeder de démonstration ne doit pas être exécuté. L'interface de création d'administrateurs dédiée est ajoutée localement et devra être déployée sur Alwaysdata.
 - La prochaine version à cadrer est **v0.9.0 — intégration d'un prestataire de paiement**, après choix explicite du prestataire.
 - Les versions ci-dessous sont une proposition de suivi, pas une autorisation de les réaliser toutes d'un coup. Attendre la demande de l'utilisateur avant de passer à chaque version suivante.
 
@@ -65,7 +65,7 @@
 ## v0.7.0 — Administration web Laravel (terminée)
 
 - Espace web `/admin` protégé par session Laravel et rôle administrateur actif.
-- Authentification réservée aux comptes existants explicitement promus via `php artisan edc:grant-admin <email>`; aucun rôle admin attribuable par l'inscription publique.
+- Authentification réservée aux administrateurs actifs; la première promotion se fait via `php artisan edc:grant-admin <email>`, puis les admins actifs peuvent créer d'autres comptes admin distincts depuis « Utilisateurs ». Aucun rôle admin n'est attribuable par l'inscription publique.
 - Tableau de bord avec compteurs réels et navigation vers les fonctions de gestion.
 - CRUD des catégories, services, modules et formations, avec validation, recherche/tri de base et pagination.
 - Gestion des utilisateurs avec recherche et suspension/réactivation; suspension révoque les jetons API.
