@@ -1,0 +1,195 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
+import '../models/authenticated_user.dart';
+import 'token_storage.dart';
+
+class ApiException implements Exception {
+  const ApiException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+class AuthApi {
+  AuthApi({TokenStorage? tokenStorage, http.Client? client})
+    : _tokenStorage = tokenStorage ?? TokenStorage(),
+      _client = client ?? http.Client();
+
+  final TokenStorage _tokenStorage;
+  final http.Client _client;
+
+  Future<AuthenticatedUser> register({
+    required String name,
+    required String email,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    final response = await _request(
+      'POST',
+      '/auth/register',
+      body: {
+        'name': name.trim(),
+        'email': email.trim(),
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      },
+    );
+
+    return _saveSession(response);
+  }
+
+  Future<AuthenticatedUser> login({
+    required String email,
+    required String password,
+  }) async {
+    final response = await _request(
+      'POST',
+      '/auth/login',
+      body: {'email': email.trim(), 'password': password},
+    );
+
+    return _saveSession(response);
+  }
+
+  Future<AuthenticatedUser?> restoreSession() async {
+    final token = await _tokenStorage.read();
+    if (token == null) {
+      return null;
+    }
+
+    try {
+      final response = await _request('GET', '/user', token: token);
+      return _parseUser(response);
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await _tokenStorage.clear();
+        return null;
+      }
+
+      rethrow;
+    }
+  }
+
+  Future<void> logout() async {
+    final token = await _tokenStorage.read();
+    if (token == null) {
+      return;
+    }
+
+    try {
+      await _request('POST', '/auth/logout', token: token);
+    } finally {
+      await _tokenStorage.clear();
+    }
+  }
+
+  Future<AuthenticatedUser> _saveSession(Map<String, dynamic> response) async {
+    final token = response['token'];
+    if (token is! String || token.isEmpty) {
+      throw const ApiException('Le serveur n’a pas renvoyé de jeton valide.');
+    }
+
+    await _tokenStorage.write(token);
+    return _parseUser(response);
+  }
+
+  AuthenticatedUser _parseUser(Map<String, dynamic> response) {
+    final data = response['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const ApiException('La réponse du serveur est invalide.');
+    }
+
+    try {
+      return AuthenticatedUser.fromJson(data);
+    } on TypeError {
+      throw const ApiException('Les informations du profil sont invalides.');
+    }
+  }
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String path, {
+    Map<String, String>? body,
+    String? token,
+  }) async {
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      if (body != null) 'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+
+    final uri = Uri.parse('${ApiConfig.baseUrl}$path');
+    late final http.Response response;
+
+    try {
+      switch (method) {
+        case 'GET':
+          response = await _client
+              .get(uri, headers: headers)
+              .timeout(const Duration(seconds: 15));
+        case 'POST':
+          response = await _client
+              .post(uri, headers: headers, body: jsonEncode(body))
+              .timeout(const Duration(seconds: 15));
+        default:
+          throw const ApiException('Méthode API non prise en charge.');
+      }
+    } on TimeoutException {
+      throw const ApiException('Le serveur met trop de temps à répondre.');
+    } on http.ClientException {
+      throw const ApiException(
+        'Impossible de joindre le serveur. Vérifiez votre connexion et son adresse.',
+      );
+    }
+
+    final decoded = _decodeResponse(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(
+        _errorMessage(decoded),
+        statusCode: response.statusCode,
+      );
+    }
+
+    return decoded;
+  }
+
+  Map<String, dynamic> _decodeResponse(http.Response response) {
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+    } on FormatException {
+      throw const ApiException('Le serveur a renvoyé une réponse invalide.');
+    }
+
+    throw const ApiException('Le serveur a renvoyé une réponse invalide.');
+  }
+
+  String _errorMessage(Map<String, dynamic> response) {
+    final errors = response['errors'];
+    if (errors is Map<String, dynamic>) {
+      final messages = errors.values
+          .whereType<List<dynamic>>()
+          .expand((messages) => messages.whereType<String>())
+          .toList();
+      if (messages.isNotEmpty) {
+        return messages.join('\n');
+      }
+    }
+
+    final message = response['message'];
+    if (message is String && message.isNotEmpty) {
+      return message;
+    }
+
+    return 'Une erreur est survenue. Veuillez réessayer.';
+  }
+}

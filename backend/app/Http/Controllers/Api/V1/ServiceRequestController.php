@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ServiceRequestResource;
+use App\Models\Service;
+use App\Models\ServiceRequest;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\ValidationException;
+
+class ServiceRequestController extends Controller
+{
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $serviceRequests = $request->user()
+            ->serviceRequests()
+            ->with('service:id,title,slug')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        return ServiceRequestResource::collection($serviceRequests);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'service_id' => ['required', 'integer', 'exists:services,id'],
+            'description' => ['required', 'string', 'min:10', 'max:5000'],
+        ], [
+            'service_id.required' => 'Sélectionnez un service.',
+            'service_id.exists' => 'Le service sélectionné est introuvable.',
+            'description.required' => 'Décrivez votre besoin.',
+            'description.min' => 'La description doit contenir au moins 10 caractères.',
+            'description.max' => 'La description ne peut pas dépasser 5 000 caractères.',
+        ]);
+
+        $serviceIsAvailable = Service::query()
+            ->whereKey($validated['service_id'])
+            ->where('is_active', true)
+            ->whereHas('category', fn ($query) => $query->where('is_active', true))
+            ->exists();
+
+        if (! $serviceIsAvailable) {
+            throw ValidationException::withMessages([
+                'service_id' => 'Ce service n’est plus disponible.',
+            ]);
+        }
+
+        $serviceRequest = $request->user()->serviceRequests()->create([
+            'service_id' => $validated['service_id'],
+            'description' => $validated['description'],
+            'status' => ServiceRequest::STATUS_PENDING,
+        ]);
+
+        $serviceRequest->load('service:id,title,slug');
+
+        return ServiceRequestResource::make($serviceRequest)
+            ->response($request)
+            ->setStatusCode(201);
+    }
+}

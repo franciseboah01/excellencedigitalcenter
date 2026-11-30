@@ -1,0 +1,8 @@
+/backend/.env
+/backend/.env.*
+!/backend/.env.example
+/backend/database/*.sqlite*
+/backend/vendor/
+/mobile/build/
+/mobile/.dart_tool/
+/mobile/.flutter-plugins-dependencies

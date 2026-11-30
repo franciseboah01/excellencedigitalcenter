@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class ServiceRequestResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'description' => $this->description,
+            'status' => $this->status,
+            'created_at' => $this->created_at?->toISOString(),
+            'service' => [
+                'id' => $this->service->id,
+                'title' => $this->service->title,
+                'slug' => $this->service->slug,
+            ],
+        ];
+    }
+}
