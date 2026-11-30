@@ -18,6 +18,8 @@ class AuthenticationTest extends TestCase
             'email' => 'AWA@example.com',
             'password' => 'password-123',
             'password_confirmation' => 'password-123',
+            'role' => 'admin',
+            'is_active' => false,
         ]);
 
         $response->assertCreated()
@@ -29,7 +31,11 @@ class AuthenticationTest extends TestCase
             ])
             ->assertJsonMissingPath('data.password');
 
-        $this->assertDatabaseHas('users', ['email' => 'awa@example.com']);
+        $this->assertDatabaseHas('users', [
+            'email' => 'awa@example.com',
+            'role' => 'client',
+            'is_active' => true,
+        ]);
         $this->assertDatabaseHas('personal_access_tokens', ['tokenable_id' => 1]);
         $this->assertTrue(Hash::check('password-123', User::query()->firstOrFail()->password));
     }
@@ -71,6 +77,21 @@ class AuthenticationTest extends TestCase
         $this->postJson('/api/v1/auth/login', [
             'email' => 'client@example.com',
             'password' => 'incorrect-password',
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'Les identifiants fournis sont incorrects.');
+    }
+
+    public function test_suspended_accounts_cannot_start_an_api_session(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'suspended@example.com',
+            'password' => 'password-123',
+            'is_active' => false,
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'password-123',
         ])->assertUnprocessable()
             ->assertJsonPath('message', 'Les identifiants fournis sont incorrects.');
     }

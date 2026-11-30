@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../models/authenticated_user.dart';
 import '../models/catalog_item.dart';
 import '../services/catalog_api.dart';
+import '../services/formation_enrollments_api.dart';
 import '../services/service_requests_api.dart';
+import 'formation_details_screen.dart';
 import 'service_request_form_screen.dart';
 
 class CatalogScreen extends StatefulWidget {
@@ -252,7 +254,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           onRequest: () =>
                               _startServiceRequest(filteredServices[index]),
                         )
-                      : _FormationCard(formation: filteredFormations[index]),
+                      : _FormationCard(
+                          formation: filteredFormations[index],
+                          onDetails: () =>
+                              _openFormationDetails(filteredFormations[index]),
+                        ),
                 ),
         ),
       ],
@@ -297,6 +303,26 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Votre demande a bien été envoyée.')),
+    );
+  }
+
+  Future<void> _openFormationDetails(FormationListing formation) async {
+    final enrolled = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => FormationDetailsScreen(
+          formation: formation,
+          api: FormationEnrollmentsApi(),
+          isAuthenticated: widget.user != null,
+        ),
+      ),
+    );
+
+    if (!mounted || enrolled != true) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Votre demande d’inscription a bien été envoyée.'),
+      ),
     );
   }
 
@@ -362,9 +388,10 @@ class _ServiceCard extends StatelessWidget {
 }
 
 class _FormationCard extends StatelessWidget {
-  const _FormationCard({required this.formation});
+  const _FormationCard({required this.formation, required this.onDetails});
 
   final FormationListing formation;
+  final VoidCallback onDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -374,6 +401,12 @@ class _FormationCard extends StatelessWidget {
       category: '${formation.module.name} · ${formation.duration}',
       price: _formatPrice(formation.price),
       icon: Icons.school_outlined,
+      action: OutlinedButton.icon(
+        key: Key('formation-details-${formation.id}'),
+        onPressed: onDetails,
+        icon: const Icon(Icons.info_outline),
+        label: const Text('Détail et inscription'),
+      ),
     );
   }
 }

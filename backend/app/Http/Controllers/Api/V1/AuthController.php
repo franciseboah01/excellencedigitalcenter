@@ -55,7 +55,11 @@ class AuthController extends Controller
             ->where('email', Str::lower($validated['email']))
             ->first();
 
-        if (! $user || ! Hash::check($validated['password'], $user->password)) {
+        if (
+            ! $user
+            || ! $user->is_active
+            || ! Hash::check($validated['password'], $user->password)
+        ) {
             return response()->json([
                 'message' => 'Les identifiants fournis sont incorrects.',
             ], 422);
@@ -77,8 +81,7 @@ class AuthController extends Controller
         User $user,
         Request $request,
         int $status = 200,
-    ): JsonResponse
-    {
+    ): JsonResponse {
         return UserResource::make($user)
             ->additional([
                 'token' => $user->createToken('edc-mobile')->plainTextToken,

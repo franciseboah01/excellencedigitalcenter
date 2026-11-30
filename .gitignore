@@ -6,3 +6,5 @@
 /mobile/build/
 /mobile/.dart_tool/
 /mobile/.flutter-plugins-dependencies
+
+mobile/android/app/google-services-edc.json

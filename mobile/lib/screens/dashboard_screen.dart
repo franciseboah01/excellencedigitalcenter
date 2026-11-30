@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../models/authenticated_user.dart';
 import '../models/catalog_item.dart';
 import '../services/catalog_api.dart';
+import '../services/formation_enrollments_api.dart';
 import '../services/service_requests_api.dart';
 import 'catalog_screen.dart';
+import 'my_formations_screen.dart';
 import 'service_requests_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -128,6 +130,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _buildCatalogSummary(context),
               const SizedBox(height: 24),
               OutlinedButton.icon(
+                key: const Key('dashboard-my-formations-button'),
+                onPressed: _openMyFormations,
+                icon: const Icon(Icons.school_outlined),
+                label: const Text('Mes formations'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
                 key: const Key('dashboard-service-requests-button'),
                 onPressed: _openServiceRequests,
                 icon: const Icon(Icons.receipt_long_outlined),
@@ -157,7 +166,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'Vos inscriptions, votre progression et vos certificats apparaîtront ici lorsque ces fonctionnalités seront disponibles.',
+                              'Vos demandes d’inscription sont consultables dans « Mes formations ». La progression pédagogique et les certificats arriveront dans une version ultérieure.',
                               style: TextStyle(color: Colors.blueGrey.shade200),
                             ),
                           ],
@@ -279,6 +288,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         builder: (_) => ServiceRequestsScreen(
           user: widget.user,
           api: ServiceRequestsApi(),
+          catalogApi: widget.api,
+          onLogout: widget.onLogout,
+        ),
+      ),
+    );
+  }
+
+  void _openMyFormations() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MyFormationsScreen(
+          user: widget.user,
+          api: FormationEnrollmentsApi(),
           catalogApi: widget.api,
           onLogout: widget.onLogout,
         ),

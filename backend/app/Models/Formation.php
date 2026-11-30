@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'module_id',
@@ -25,6 +26,14 @@ class Formation extends Model
     public function module(): BelongsTo
     {
         return $this->belongsTo(Module::class);
+    }
+
+    /**
+     * @return HasMany<FormationEnrollment, $this>
+     */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(FormationEnrollment::class);
     }
 
     /**

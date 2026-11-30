@@ -9,7 +9,7 @@ Le workspace contient les deux applications du MVP :
 - `backend/` : API Laravel avec Laravel Sanctum.
 - `mobile/` : application Flutter pour Android et iOS, avec `shared_preferences` pour le stockage local du jeton.
 
-Le cahier des charges V6 demande Laravel 11, qui n'est plus maintenu. Le backend a donc été créé avec Laravel 13.17, compatible avec PHP 8.5 installé sur la machine. La version mobile actuelle est **v0.5.0**, avec inscription, connexion, catalogues, accueil client et demandes de services.
+Le cahier des charges V6 demande Laravel 11, qui n'est plus maintenu. Le backend a donc été créé avec Laravel 13.17, compatible avec PHP 8.5 installé sur la machine. La version actuelle du projet est **v0.7.0** (la version mobile reste `0.6.0+6`), avec inscription, connexion, catalogues, demandes de services, inscriptions aux formations et administration web Laravel.
 
 ## Backend
 
@@ -35,8 +35,21 @@ Routes disponibles :
 - `GET /api/v1/formations` — consulter le catalogue public des formations.
 - `GET /api/v1/demandes` — consulter ses demandes de services (jeton Bearer requis).
 - `POST /api/v1/demandes` — envoyer une demande pour un service disponible (jeton Bearer requis).
+- `GET /api/v1/inscriptions-formations` — consulter ses inscriptions (jeton Bearer requis).
+- `POST /api/v1/inscriptions-formations` — demander l'inscription à une formation disponible (jeton Bearer requis).
 
 Les demandes sont enregistrées dans la base de données avec le statut initial `en_attente`. Le client connecté ne peut consulter que ses propres demandes. Les paiements, pièces jointes et changements de statut par l'administration ne sont pas encore inclus.
+Les inscriptions sont également enregistrées en base, avec un statut initial `en_attente`; chaque client ne peut s'inscrire qu'une fois à une formation donnée. La validation par l'administration, les paiements, les ressources et le suivi de progression pédagogique restent à développer.
+
+## Administration web
+
+L'espace d'administration est disponible à `/admin/login`. Les comptes sont clients par défaut; créez ou utilisez un compte normal, puis attribuez-lui explicitement le rôle administrateur depuis le dossier `backend/` après migration :
+
+```powershell
+php artisan edc:grant-admin admin@example.com
+```
+
+Cette commande n'accepte que l'adresse d'un compte existant. Les administrateurs actifs peuvent gérer les utilisateurs (recherche et suspension), les catégories, services, modules et formations, ainsi que les statuts des demandes de services et des inscriptions. Les utilisateurs suspendus ne peuvent plus se connecter à l'API et leurs jetons sont révoqués. Le rôle ne peut pas être accordé par l'inscription mobile/API. Ne partagez jamais les identifiants d'administration.
 
 Les jetons Sanctum expirent après 30 jours par défaut (`SANCTUM_EXPIRATION=43200` minutes dans `.env.example`); cette durée est configurable.
 

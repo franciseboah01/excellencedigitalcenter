@@ -1,7 +1,51 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminSessionController;
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\FormationController;
+use App\Http\Controllers\Admin\FormationEnrollmentController;
+use App\Http\Controllers\Admin\ModuleController;
+use App\Http\Controllers\Admin\ServiceController;
+use App\Http\Controllers\Admin\ServiceRequestController;
+use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
+});
+
+Route::prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/login', [AdminSessionController::class, 'create'])->name('login');
+    Route::post('/login', [AdminSessionController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('login.store');
+
+    Route::middleware('admin')->group(function (): void {
+        Route::post('/logout', [AdminSessionController::class, 'destroy'])->name('logout');
+        Route::get('/', DashboardController::class)->name('dashboard');
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])
+            ->name('users.status');
+        Route::get('/demandes', [ServiceRequestController::class, 'index'])
+            ->name('service-requests.index');
+        Route::patch('/demandes/{serviceRequest}/status', [ServiceRequestController::class, 'updateStatus'])
+            ->name('service-requests.status');
+        Route::get('/inscriptions', [FormationEnrollmentController::class, 'index'])
+            ->name('formation-enrollments.index');
+        Route::patch('/inscriptions/{formationEnrollment}/status', [FormationEnrollmentController::class, 'updateStatus'])
+            ->name('formation-enrollments.status');
+        Route::resource('categories', CategoryController::class)
+            ->except('show')
+            ->names('categories');
+        Route::resource('services', ServiceController::class)
+            ->except('show')
+            ->names('services');
+        Route::resource('modules', ModuleController::class)
+            ->except('show')
+            ->names('modules');
+        Route::resource('formations', FormationController::class)
+            ->except('show')
+            ->names('formations');
+    });
 });

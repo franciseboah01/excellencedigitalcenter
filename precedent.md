@@ -1,8 +1,8 @@
 # Étapes et fonctionnalités déjà réalisées — EDC
 
-## Niveau de version actuel : v0.5.0 — demandes de services
+## Niveau de version actuel : v0.7.0 — administration web Laravel
 
-Les versions v0.1.0 à v0.3.0 ont établi le socle, l'authentification et les catalogues. La version v0.4.0 ajoute l'accueil client; la v0.5.0 permet au client de soumettre et consulter ses demandes de services. **Les inscriptions, la progression, les certificats et la gestion administrative restent à développer.**
+Les versions v0.1.0 à v0.3.0 ont établi le socle, l'authentification et les catalogues. La v0.4.0 ajoute l'accueil client, la v0.5.0 les demandes de services, la v0.6.0 les demandes d'inscription et la v0.7.0 un espace d'administration web Laravel. **Les paiements, la progression pédagogique et les certificats restent à développer.**
 
 ### Réalisé
 
@@ -45,15 +45,29 @@ Les versions v0.1.0 à v0.3.0 ont établi le socle, l'authentification et les ca
 - Ajout des écrans Flutter de soumission et de consultation des demandes, avec accès depuis l'accueil et le catalogue.
 - Affichage des statuts et des états de chargement, erreur, réessai et liste vide.
 - Version de l'application Flutter portée à `0.5.0+5`.
+- Ajout du stockage des inscriptions aux formations dans `inscriptions_formation`, avec unicité par client et formation.
+- Ajout des endpoints Sanctum `GET` et `POST /api/v1/inscriptions-formations`, limités au propriétaire connecté.
+- Attribution serveur du client et du statut initial `en_attente`; refus des formations inactives et des modules inactifs.
+- Ajout de l'écran détail formation et du parcours de demande d'inscription depuis le catalogue.
+- Ajout de « Mes formations » avec date et statut de validation, accessible depuis l'accueil client.
+- Version de l'application Flutter portée à `0.6.0+6`.
+- Ajout des rôles `client`/`admin` et du statut actif/inactif des comptes; les inscriptions publiques ne peuvent pas attribuer le rôle administrateur.
+- Ajout de l'authentification web Laravel, de la protection du back-office et de la commande `edc:grant-admin` pour promouvoir explicitement un compte existant.
+- Ajout du tableau de bord d'administration et des interfaces CRUD pour catégories, services, modules et formations.
+- Ajout de la recherche des utilisateurs et de leur suspension/réactivation; la suspension révoque les jetons API.
+- Ajout du traitement des demandes de services et de la validation/refus des demandes d'inscription aux formations.
+- Blocage des suppressions d'entités encore référencées par des services, formations ou inscriptions.
 
 ### Vérifications effectuées
 
 - Migrations Laravel exécutées avec succès.
 - Suite Laravel complète : **11 tests, 57 assertions réussis**.
 - Suite Laravel après v0.5.0 : **16 tests, 84 assertions réussis**.
-- Tests widget Flutter : **10 tests** sur l'authentification, le catalogue, l'accueil client et les demandes.
+- Suite Laravel après v0.6.0 : **21 tests, 110 assertions réussis**.
+- Suite Laravel après v0.7.0 : **32 tests, 173 assertions réussis**.
+- Tests widget Flutter : **13 tests** sur l'authentification, le catalogue, l'accueil client, les demandes et les inscriptions aux formations.
 - `flutter analyze` exécuté sans problème.
-- Formatage Dart vérifié; PHP Pint passe sur les fichiers concernés par la v0.5.0.
+- Formatage Dart vérifié; PHP Pint passe sur les fichiers concernés par la v0.7.0.
 - APK Android de débogage compilé avec succès (`mobile/build/app/outputs/flutter-apk/app-debug.apk`).
 - Appels HTTP réels vérifiés sur les deux endpoints; le catalogue de démonstration renvoie 3 services et 3 formations.
 - Parcours manuel sur un téléphone/émulateur non vérifié : aucun appareil Android ou iOS n'était disponible dans l'environnement.
@@ -61,9 +75,9 @@ Les versions v0.1.0 à v0.3.0 ont établi le socle, l'authentification et les ca
 ### Pas encore réalisé
 
 - CRUD administrateur des services, catégories, modules et formations.
-- Inscriptions, paiements et autres fonctionnalités métier.
-- Pour les demandes de services : pièces jointes, paiements et gestion des statuts par l'administration.
-- Progression réelle des formations et certificats; ils nécessitent les modules d'inscription et de certification.
+- Paiements des demandes de services et des inscriptions.
+- Ressources pédagogiques, progression réelle, QCM et certificats.
+- Pour les demandes de services : pièces jointes et paiements.
 - Vérification de l'adresse e-mail à l'inscription.
 - Connexion à une base de données MySQL locale ou de production.
 

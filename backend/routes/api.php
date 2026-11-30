@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\FormationController;
+use App\Http\Controllers\Api\V1\FormationEnrollmentController;
 use App\Http\Controllers\Api\V1\ServiceController;
 use App\Http\Controllers\Api\V1\ServiceRequestController;
 use App\Http\Resources\UserResource;
@@ -26,6 +27,8 @@ Route::prefix('v1')->group(function (): void {
         Route::middleware('throttle:30,1')->group(function (): void {
             Route::get('/demandes', [ServiceRequestController::class, 'index']);
             Route::post('/demandes', [ServiceRequestController::class, 'store']);
+            Route::get('/inscriptions-formations', [FormationEnrollmentController::class, 'index']);
+            Route::post('/inscriptions-formations', [FormationEnrollmentController::class, 'store']);
         });
     });
 });

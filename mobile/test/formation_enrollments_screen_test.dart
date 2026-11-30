@@ -1,0 +1,182 @@
+import 'dart:convert';
+
+import 'package:edc_mobile/models/authenticated_user.dart';
+import 'package:edc_mobile/models/catalog_item.dart';
+import 'package:edc_mobile/screens/formation_details_screen.dart';
+import 'package:edc_mobile/screens/my_formations_screen.dart';
+import 'package:edc_mobile/services/catalog_api.dart';
+import 'package:edc_mobile/services/formation_enrollments_api.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'auth_token': 'client-token'});
+  });
+
+  testWidgets('submits an enrollment for the selected formation', (
+    tester,
+  ) async {
+    http.Request? submittedRequest;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).push<bool>(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => FormationDetailsScreen(
+                      formation: _formation,
+                      api: FormationEnrollmentsApi(
+                        client: MockClient((request) async {
+                          submittedRequest = request;
+                          return http.Response(
+                            jsonEncode({'data': _enrollmentData}),
+                            201,
+                            headers: {'content-type': 'application/json'},
+                          );
+                        }),
+                      ),
+                      isAuthenticated: true,
+                    ),
+                  ),
+                ),
+                child: const Text('Ouvrir'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Ouvrir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Développement web'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('enroll-formation-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ouvrir'), findsOneWidget);
+    expect(submittedRequest?.method, 'POST');
+    expect(submittedRequest?.url.path, '/api/v1/inscriptions-formations');
+    expect(submittedRequest?.headers['authorization'], 'Bearer client-token');
+    expect(jsonDecode(submittedRequest!.body), {'formation_id': 9});
+  });
+
+  testWidgets('shows the signed-in client enrollment and validation status', (
+    tester,
+  ) async {
+    http.Request? request;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MyFormationsScreen(
+          user: _user,
+          api: FormationEnrollmentsApi(
+            client: MockClient((value) async {
+              request = value;
+              return http.Response(
+                jsonEncode({
+                  'data': [_enrollmentData],
+                }),
+                200,
+                headers: {'content-type': 'application/json'},
+              );
+            }),
+          ),
+          catalogApi: _catalogApi(),
+          onLogout: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mes formations'), findsOneWidget);
+    expect(find.text('Développement web'), findsOneWidget);
+    expect(find.text('En attente de validation'), findsOneWidget);
+    expect(request?.headers['authorization'], 'Bearer client-token');
+  });
+
+  testWidgets('recovers from an error and offers the formation catalog', (
+    tester,
+  ) async {
+    var requests = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MyFormationsScreen(
+          user: _user,
+          api: FormationEnrollmentsApi(
+            client: MockClient((_) async {
+              requests++;
+              if (requests == 1) {
+                return http.Response(
+                  jsonEncode({'message': 'Inscriptions indisponibles.'}),
+                  503,
+                );
+              }
+              return http.Response(jsonEncode({'data': <dynamic>[]}), 200);
+            }),
+          ),
+          catalogApi: _catalogApi(),
+          onLogout: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inscriptions indisponibles.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('my-formations-retry-button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Vous n’avez pas encore demandé d’inscription.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('formation-catalog-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nos formations'), findsOneWidget);
+  });
+}
+
+final _user = AuthenticatedUser(
+  id: 8,
+  name: 'Awa Traoré',
+  email: 'awa@example.com',
+);
+
+const _formation = FormationListing(
+  id: 9,
+  title: 'Développement web',
+  slug: 'developpement-web',
+  description: 'Apprenez à créer des applications web.',
+  price: 75000,
+  duration: '8 semaines',
+  module: CatalogCategory(id: 1, name: 'Avancé', slug: 'avance'),
+);
+
+const _enrollmentData = {
+  'id': 42,
+  'status': 'en_attente',
+  'created_at': '2026-11-30T12:00:00.000000Z',
+  'formation': {
+    'id': 9,
+    'title': 'Développement web',
+    'slug': 'developpement-web',
+    'description': 'Apprenez à créer des applications web.',
+    'price': 75000,
+    'duration': '8 semaines',
+    'image_url': null,
+    'module': {'id': 1, 'name': 'Avancé', 'slug': 'avance'},
+  },
+};
+
+CatalogApi _catalogApi() {
+  return CatalogApi(
+    client: MockClient(
+      (_) async => http.Response(jsonEncode({'data': <dynamic>[]}), 200),
+    ),
+  );
+}

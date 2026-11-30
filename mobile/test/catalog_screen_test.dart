@@ -31,6 +31,14 @@ void main() {
     expect(find.text('Nos formations'), findsOneWidget);
     expect(find.text('Design graphique avec Canva'), findsOneWidget);
     expect(find.text('30 000 FCFA'), findsOneWidget);
+
+    final formationDetailsButton = find.byKey(const Key('formation-details-1'));
+    await tester.ensureVisible(formationDetailsButton);
+    await tester.tap(formationDetailsButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Détail de la formation'), findsOneWidget);
+    expect(find.text('Se connecter pour s’inscrire'), findsOneWidget);
   });
 
   testWidgets('shows an empty state when the catalog has no listings', (

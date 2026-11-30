@@ -1,0 +1,326 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\Category;
+use App\Models\Formation;
+use App\Models\FormationEnrollment;
+use App\Models\Module;
+use App\Models\Service;
+use App\Models\ServiceRequest;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AdminAccessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_pages_require_an_admin_session(): void
+    {
+        $this->get('/admin')->assertRedirect(route('admin.login'));
+        $this->get('/admin/categories')->assertRedirect(route('admin.login'));
+
+        $client = User::factory()->create();
+
+        $this->actingAs($client)
+            ->get('/admin')
+            ->assertForbidden();
+    }
+
+    public function test_only_active_admin_credentials_can_open_the_admin_area(): void
+    {
+        $client = User::factory()->create([
+            'email' => 'client@example.com',
+            'password' => 'client-password',
+        ]);
+        $admin = User::factory()->create([
+            'email' => 'admin@example.com',
+            'password' => 'admin-password',
+        ]);
+        $admin->role = 'admin';
+        $admin->save();
+        $inactiveAdmin = User::factory()->create([
+            'email' => 'inactive@example.com',
+            'password' => 'admin-password',
+            'is_active' => false,
+        ]);
+        $inactiveAdmin->role = 'admin';
+        $inactiveAdmin->save();
+
+        $this->get('/admin/login')->assertOk();
+        $this->post('/admin/login', [
+            'email' => $client->email,
+            'password' => 'client-password',
+        ])->assertSessionHasErrors('email');
+
+        auth()->logout();
+        $this->post('/admin/login', [
+            'email' => $inactiveAdmin->email,
+            'password' => 'admin-password',
+        ])->assertSessionHasErrors('email');
+
+        auth()->logout();
+        $this->post('/admin/login', [
+            'email' => strtoupper($admin->email),
+            'password' => 'admin-password',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->get('/admin')->assertOk()->assertSee('Tableau de bord');
+    }
+
+    public function test_admin_can_create_catalog_records_with_validated_data(): void
+    {
+        $this->actingAs($this->createAdmin());
+
+        foreach ([
+            'admin.categories.index',
+            'admin.services.index',
+            'admin.modules.index',
+            'admin.formations.index',
+            'admin.users.index',
+            'admin.service-requests.index',
+            'admin.formation-enrollments.index',
+        ] as $routeName) {
+            $this->get(route($routeName))->assertOk();
+        }
+
+        foreach ([
+            'admin.categories.create',
+            'admin.services.create',
+            'admin.modules.create',
+            'admin.formations.create',
+        ] as $routeName) {
+            $this->get(route($routeName))->assertOk();
+        }
+
+        $this->post(route('admin.categories.store'), [
+            'name' => 'Design',
+            'slug' => 'design',
+            'description' => 'Design graphique.',
+            'icon' => 'palette',
+            'sort_order' => 1,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.categories.index'));
+
+        $category = Category::query()->where('slug', 'design')->firstOrFail();
+        $this->post(route('admin.services.store'), [
+            'category_id' => $category->id,
+            'title' => 'Création de visuels',
+            'slug' => 'creation-de-visuels',
+            'description' => 'Création de visuels professionnels.',
+            'price' => '15000',
+            'icon' => 'palette',
+            'sort_order' => '1',
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.services.index'));
+
+        $this->assertDatabaseHas('services', [
+            'category_id' => $category->id,
+            'slug' => 'creation-de-visuels',
+            'price' => 15000,
+        ]);
+    }
+
+    public function test_catalog_validation_rejects_duplicate_slugs_and_missing_relations(): void
+    {
+        $this->actingAs($this->createAdmin());
+        $category = Category::create([
+            'name' => 'Web',
+            'slug' => 'web',
+            'is_active' => true,
+        ]);
+        Service::create([
+            'category_id' => $category->id,
+            'title' => 'Service existant',
+            'slug' => 'service-existant',
+            'description' => 'Description.',
+            'is_active' => true,
+        ]);
+
+        $this->post(route('admin.services.store'), [
+            'category_id' => 999,
+            'title' => 'Nouveau service',
+            'slug' => 'service-existant',
+            'description' => 'Description.',
+            'price' => '',
+            'sort_order' => 0,
+            'is_active' => 1,
+        ])->assertSessionHasErrors(['category_id', 'slug']);
+    }
+
+    public function test_admin_cannot_delete_catalog_records_with_dependents(): void
+    {
+        $this->actingAs($this->createAdmin());
+        $category = Category::create([
+            'name' => 'Web',
+            'slug' => 'web',
+            'is_active' => true,
+        ]);
+        $service = Service::create([
+            'category_id' => $category->id,
+            'title' => 'Service existant',
+            'slug' => 'service-existant',
+            'description' => 'Description.',
+            'is_active' => true,
+        ]);
+
+        $this->delete(route('admin.categories.destroy', $category))
+            ->assertSessionHasErrors('record');
+        $this->assertDatabaseHas('categories', ['id' => $category->id]);
+        $this->assertDatabaseHas('services', ['id' => $service->id]);
+    }
+
+    public function test_admin_can_create_modules_and_formations(): void
+    {
+        $this->actingAs($this->createAdmin());
+
+        $this->post(route('admin.modules.store'), [
+            'name' => 'Débutant',
+            'slug' => 'debutant',
+            'description' => 'Niveau débutant.',
+            'sort_order' => 1,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.modules.index'));
+
+        $module = Module::query()->where('slug', 'debutant')->firstOrFail();
+        $this->post(route('admin.formations.store'), [
+            'module_id' => $module->id,
+            'title' => 'Initiation au web',
+            'slug' => 'initiation-au-web',
+            'description' => 'Découverte du développement web.',
+            'price' => '25000',
+            'duration' => '4 semaines',
+            'sort_order' => '1',
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.formations.index'));
+
+        $this->assertDatabaseHas('formations', [
+            'module_id' => $module->id,
+            'slug' => 'initiation-au-web',
+            'price' => 25000,
+        ]);
+    }
+
+    public function test_admin_can_update_service_request_and_enrollment_statuses(): void
+    {
+        $this->actingAs($this->createAdmin());
+        $category = Category::create([
+            'name' => 'Web',
+            'slug' => 'web',
+            'is_active' => true,
+        ]);
+        $service = Service::create([
+            'category_id' => $category->id,
+            'title' => 'Site vitrine',
+            'slug' => 'site-vitrine',
+            'description' => 'Création de site.',
+            'is_active' => true,
+        ]);
+        $module = Module::create([
+            'name' => 'Débutant',
+            'slug' => 'debutant',
+            'is_active' => true,
+        ]);
+        $formation = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Initiation web',
+            'slug' => 'initiation-web',
+            'description' => 'Découverte du web.',
+            'price' => 25000,
+            'duration' => '4 semaines',
+            'is_active' => true,
+        ]);
+        $client = User::factory()->create();
+        $serviceRequest = $client->serviceRequests()->create([
+            'service_id' => $service->id,
+            'description' => 'Je souhaite un site vitrine.',
+            'status' => ServiceRequest::STATUS_PENDING,
+        ]);
+        $enrollment = $client->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_PENDING,
+        ]);
+
+        $this->get(route('admin.service-requests.index'))
+            ->assertOk()
+            ->assertSee('Je souhaite un site vitrine.');
+        $this->patch(route('admin.service-requests.status', $serviceRequest), [
+            'status' => ServiceRequest::STATUS_IN_PROGRESS,
+        ])->assertRedirect();
+        $this->assertDatabaseHas('demandes_service', [
+            'id' => $serviceRequest->id,
+            'status' => ServiceRequest::STATUS_IN_PROGRESS,
+        ]);
+
+        $this->get(route('admin.formation-enrollments.index'))
+            ->assertOk()
+            ->assertSee('Initiation web');
+        $this->patch(route('admin.formation-enrollments.status', $enrollment), [
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ])->assertRedirect();
+        $this->assertDatabaseHas('inscriptions_formation', [
+            'id' => $enrollment->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+    }
+
+    public function test_suspending_another_user_revokes_their_api_tokens(): void
+    {
+        $admin = $this->createAdmin();
+        $client = User::factory()->create();
+        $client->createToken('mobile');
+
+        $this->actingAs($admin)
+            ->patch(route('admin.users.status', $client), [
+                'is_active' => '0',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $client->id,
+            'is_active' => false,
+        ]);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_admin_cannot_suspend_their_own_account(): void
+    {
+        $admin = $this->createAdmin();
+
+        $this->actingAs($admin)
+            ->patch(route('admin.users.status', $admin), [
+                'is_active' => '0',
+            ])
+            ->assertSessionHasErrors('user');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $admin->id,
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_admin_role_can_only_be_granted_to_an_existing_account_by_command(): void
+    {
+        $user = User::factory()->create(['email' => 'new-admin@example.com']);
+
+        $this->artisan('edc:grant-admin', ['email' => 'missing@example.com'])
+            ->assertFailed();
+        $this->assertSame('client', $user->fresh()->role);
+
+        $this->artisan('edc:grant-admin', ['email' => strtoupper($user->email)])
+            ->assertSuccessful();
+
+        $this->assertSame('admin', $user->fresh()->role);
+        $this->assertTrue($user->fresh()->is_active);
+    }
+
+    private function createAdmin(): User
+    {
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->role = 'admin';
+        $admin->save();
+
+        return $admin;
+    }
+}

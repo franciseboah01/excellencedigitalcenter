@@ -2,9 +2,9 @@
 
 ## État actuel
 
-- **Version actuelle : v0.5.0 — demandes de services**
-- L'authentification, les catalogues, l'accueil client et les demandes de services sont implémentés.
-- La prochaine version proposée est **v0.6.0 — inscriptions aux formations**.
+- **Version actuelle : v0.7.0 — administration web Laravel**
+- L'authentification, les catalogues, l'accueil client, les demandes de services et les inscriptions aux formations, ainsi que l'administration web, sont implémentés.
+- La prochaine version proposée est **v0.8.0 — paiements et accès aux formations**.
 - Les versions ci-dessous sont une proposition de suivi, pas une autorisation de les réaliser toutes d'un coup. Attendre la demande de l'utilisateur avant de passer à chaque version suivante.
 
 ## v0.2.0 — Authentification mobile/API (terminée)
@@ -49,10 +49,33 @@
 
 **Résultat :** le client connecté peut envoyer une demande réelle et suivre son statut initial depuis l'application.
 
+## v0.6.0 — Inscriptions aux formations (terminée)
+
+- API Sanctum pour demander une inscription et consulter les inscriptions du client connecté.
+- Unicité par client et formation; le serveur attribue le client et le statut `en_attente`.
+- Les formations inactives et celles d'un module inactif ne peuvent pas être demandées.
+- Écran de détail avec module, durée, tarif indicatif et description; accès à la demande d'inscription depuis le catalogue.
+- Écran « Mes formations » avec le statut de validation, la date de la demande, les états vide/erreur et le réessai.
+- La validation administrative, le paiement, les ressources et la progression pédagogique ne sont pas inclus dans cette version.
+
+**Résultat :** le client peut demander une inscription et suivre son état de validation; aucune validation ou progression fictive n'est affichée.
+
+## v0.7.0 — Administration web Laravel (terminée)
+
+- Espace web `/admin` protégé par session Laravel et rôle administrateur actif.
+- Authentification réservée aux comptes existants explicitement promus via `php artisan edc:grant-admin <email>`; aucun rôle admin attribuable par l'inscription publique.
+- Tableau de bord avec compteurs réels et navigation vers les fonctions de gestion.
+- CRUD des catégories, services, modules et formations, avec validation, recherche/tri de base et pagination.
+- Gestion des utilisateurs avec recherche et suspension/réactivation; suspension révoque les jetons API.
+- Traitement des demandes de services et validation/refus des inscriptions aux formations.
+- Suppression bloquée pour les éléments encore référencés.
+- Aucun paiement, gestion pédagogique, QCM, certificat, blog ou configuration générale dans cette version.
+
+**Résultat :** les administrateurs autorisés peuvent maintenir les catalogues et traiter les demandes depuis Laravel.
+
 ## Versions ultérieures proposées
 
-- **v0.6.0 — Inscriptions aux formations :** détail, inscription et suivi des formations.
-- **v0.7.0 — Administration web Laravel :** espace sécurisé et gestion des utilisateurs, services, catégories, formations et modules, comme prévu au cahier des charges.
-- **v0.8.0 et suivantes — Modules avancés :** paiements, ressources pédagogiques, QCM, certificats, notifications et autres fonctionnalités du cahier des charges V6.
+- **v0.8.0 — Paiements et accès aux formations :** cadrer l'intégration de paiement, la validation sécurisée et les règles d'accès avant tout raccordement à un prestataire.
+- **v0.9.0 et suivantes — Modules avancés :** ressources pédagogiques, QCM, certificats, notifications et autres fonctionnalités du cahier des charges V6.
 
 L'ordre et le contenu des versions ultérieures pourront être ajustés selon les priorités du projet et les prérequis réels. Mettre à jour ce fichier et `precedent.md` à la fin de chaque version livrée.

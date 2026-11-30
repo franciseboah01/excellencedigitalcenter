@@ -1,0 +1,252 @@
+import 'package:flutter/material.dart';
+
+import '../models/authenticated_user.dart';
+import '../models/formation_enrollment.dart';
+import '../services/catalog_api.dart';
+import '../services/formation_enrollments_api.dart';
+import '../services/token_storage.dart';
+import 'catalog_screen.dart';
+
+class MyFormationsScreen extends StatefulWidget {
+  const MyFormationsScreen({
+    super.key,
+    required this.user,
+    required this.api,
+    required this.catalogApi,
+    required this.onLogout,
+  });
+
+  final AuthenticatedUser user;
+  final FormationEnrollmentsApi api;
+  final CatalogApi catalogApi;
+  final VoidCallback onLogout;
+
+  @override
+  State<MyFormationsScreen> createState() => _MyFormationsScreenState();
+}
+
+class _MyFormationsScreenState extends State<MyFormationsScreen> {
+  List<FormationEnrollment> _enrollments = [];
+  String? _errorMessage;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEnrollments();
+  }
+
+  Future<void> _loadEnrollments() async {
+    if (!_isLoading) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
+
+    try {
+      final enrollments = await widget.api.fetchMine();
+      if (!mounted) return;
+      setState(() {
+        _enrollments = enrollments;
+        _isLoading = false;
+        _errorMessage = null;
+      });
+    } on FormationEnrollmentApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = error.message;
+      });
+    } on TokenStorageException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = error.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Mes formations'),
+        actions: [
+          IconButton(
+            tooltip: 'Se déconnecter',
+            onPressed: widget.onLogout,
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+          ? _buildError()
+          : _enrollments.isEmpty
+          ? _buildEmptyState()
+          : _buildEnrollmentList(),
+    );
+  }
+
+  Widget _buildEnrollmentList() {
+    return ListView.separated(
+      padding: const EdgeInsets.all(20),
+      itemCount: _enrollments.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) =>
+          _EnrollmentCard(enrollment: _enrollments[index]),
+    );
+  }
+
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 40),
+            const SizedBox(height: 16),
+            Text(_errorMessage!, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              key: const Key('my-formations-retry-button'),
+              onPressed: _loadEnrollments,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Réessayer'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.school_outlined, size: 48),
+            const SizedBox(height: 16),
+            Text(
+              'Vous n’avez pas encore demandé d’inscription.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              key: const Key('formation-catalog-button'),
+              onPressed: _openFormationCatalog,
+              icon: const Icon(Icons.search),
+              label: const Text('Découvrir les formations'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openFormationCatalog() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CatalogScreen(
+          api: widget.catalogApi,
+          initialTab: 1,
+          user: widget.user,
+          onLogout: widget.onLogout,
+        ),
+      ),
+    );
+    if (mounted) {
+      await _loadEnrollments();
+    }
+  }
+}
+
+class _EnrollmentCard extends StatelessWidget {
+  const _EnrollmentCard({required this.enrollment});
+
+  final FormationEnrollment enrollment;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _statusDetails(enrollment.status);
+    final createdAt = enrollment.createdAt.toLocal();
+    final date =
+        '${createdAt.day.toString().padLeft(2, '0')}/'
+        '${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}';
+
+    return Card(
+      color: const Color(0xFF1A1A2E),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              enrollment.formation.title,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${enrollment.formation.module.name} · ${enrollment.formation.duration}',
+              style: TextStyle(color: Colors.blueGrey.shade200),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(status.icon, size: 18, color: status.color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    status.label,
+                    style: TextStyle(
+                      color: status.color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Demande envoyée le $date',
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: Colors.blueGrey.shade300),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+({Color color, IconData icon, String label}) _statusDetails(String status) {
+  return switch (status) {
+    'validee' => (
+      color: const Color(0xFF10B981),
+      icon: Icons.check_circle_outline,
+      label: 'Inscription validée',
+    ),
+    'refusee' => (
+      color: const Color(0xFFEF4444),
+      icon: Icons.cancel_outlined,
+      label: 'Inscription refusée',
+    ),
+    'en_attente' => (
+      color: const Color(0xFFF59E0B),
+      icon: Icons.hourglass_empty,
+      label: 'En attente de validation',
+    ),
+    _ => (
+      color: Colors.blueGrey,
+      icon: Icons.help_outline,
+      label: 'Statut inconnu',
+    ),
+  };
+}

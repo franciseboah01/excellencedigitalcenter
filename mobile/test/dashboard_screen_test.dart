@@ -28,6 +28,16 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
 
+    final myFormationsButton = find.byKey(
+      const Key('dashboard-my-formations-button'),
+    );
+    await tester.scrollUntilVisible(
+      myFormationsButton,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Mes formations'), findsOneWidget);
+
     final formationSummary = find.byKey(
       const Key('dashboard-formations-summary'),
     );
