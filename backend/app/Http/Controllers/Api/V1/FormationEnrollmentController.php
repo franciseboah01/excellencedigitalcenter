@@ -17,7 +17,16 @@ class FormationEnrollmentController extends Controller
     {
         $enrollments = $request->user()
             ->formationEnrollments()
-            ->with('formation.module:id,name,slug')
+            ->with('formation.module:id,name,slug,is_active')
+            ->with([
+                'payments' => fn ($query) => $query
+                    ->successfulTotal()
+                    ->select([
+                        'id',
+                        'formation_enrollment_id',
+                        'amount',
+                    ]),
+            ])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get();
@@ -57,7 +66,7 @@ class FormationEnrollmentController extends Controller
             ]);
         }
 
-        $enrollment->load('formation.module:id,name,slug');
+        $enrollment->load('formation.module:id,name,slug,is_active');
 
         return FormationEnrollmentResource::make($enrollment)
             ->response($request)

@@ -16,6 +16,7 @@ class FormationEnrollmentResource extends JsonResource
             'id' => $this->id,
             'status' => $this->status,
             'created_at' => $this->created_at?->toISOString(),
+            'access' => $this->resource->accessAssessment(),
             'formation' => FormationResource::make($this->whenLoaded('formation')),
         ];
     }

@@ -97,6 +97,10 @@ void main() {
     expect(find.text('Mes formations'), findsOneWidget);
     expect(find.text('Développement web'), findsOneWidget);
     expect(find.text('En attente de validation'), findsOneWidget);
+    expect(
+      find.text('Accès bloqué : inscription non validée.'),
+      findsOneWidget,
+    );
     expect(request?.headers['authorization'], 'Bearer client-token');
   });
 
@@ -161,6 +165,7 @@ const _enrollmentData = {
   'id': 42,
   'status': 'en_attente',
   'created_at': '2026-11-30T12:00:00.000000Z',
+  'access': {'granted': false, 'reason': 'inscription_non_validee'},
   'formation': {
     'id': 9,
     'title': 'Développement web',

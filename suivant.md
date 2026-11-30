@@ -2,9 +2,10 @@
 
 ## État actuel
 
-- **Version actuelle : v0.7.0 — administration web Laravel**
-- L'authentification, les catalogues, l'accueil client, les demandes de services et les inscriptions aux formations, ainsi que l'administration web, sont implémentés.
-- La prochaine version proposée est **v0.8.0 — paiements et accès aux formations**.
+- **Version actuelle : v0.8.0 — fondations de paiement et règles d'accès**
+- L'authentification, les catalogues, l'accueil client, les demandes de services, les inscriptions aux formations et l'administration web sont implémentés.
+- La v0.8.0 établit les règles d'accès conditionnées par une inscription validée, une formation active et un paiement intégral confirmé.
+- La prochaine version à cadrer est **v0.9.0 — intégration d'un prestataire de paiement**, après choix explicite du prestataire.
 - Les versions ci-dessous sont une proposition de suivi, pas une autorisation de les réaliser toutes d'un coup. Attendre la demande de l'utilisateur avant de passer à chaque version suivante.
 
 ## v0.2.0 — Authentification mobile/API (terminée)
@@ -73,9 +74,20 @@
 
 **Résultat :** les administrateurs autorisés peuvent maintenir les catalogues et traiter les demandes depuis Laravel.
 
+## v0.8.0 — Fondations de paiement et accès aux formations (terminée)
+
+- Ajout du registre `paiements`, lié aux inscriptions de formation, avec montant entier en XOF, type, statut, prestataire/référence facultatifs et date de confirmation.
+- Une référence de transaction ne peut être enregistrée qu'une fois par prestataire.
+- Évaluation d'accès côté serveur : inscription validée, formation et module actifs, et au moins un paiement intégral confirmé dont le montant couvre le tarif.
+- Un paiement en attente, échoué, sans `paid_at`, dans une autre devise ou constitué de versements partiels ne donne pas accès.
+- Ajout de l'état des conditions d'accès à la réponse des inscriptions et affichage explicatif dans « Mes formations ».
+- Aucun paiement n'est créé ou confirmé par une route publique; aucun prestataire, flux de paiement simulé, fractionnement ou contenu pédagogique n'est ajouté.
+
+**Résultat :** les règles serveur et la structure nécessaires sont en place sans prétendre recevoir ou vérifier un paiement réel.
+
 ## Versions ultérieures proposées
 
-- **v0.8.0 — Paiements et accès aux formations :** cadrer l'intégration de paiement, la validation sécurisée et les règles d'accès avant tout raccordement à un prestataire.
-- **v0.9.0 et suivantes — Modules avancés :** ressources pédagogiques, QCM, certificats, notifications et autres fonctionnalités du cahier des charges V6.
+- **v0.9.0 — Intégration d'un prestataire de paiement :** choisir le prestataire, cadrer les clés/secrets et intégrer le parcours réel avec vérification serveur des notifications avant tout accès.
+- **v0.10.0 et suivantes — Modules pédagogiques :** ressources protégées, progression, QCM, certificats, notifications et autres fonctionnalités du cahier des charges V6.
 
 L'ordre et le contenu des versions ultérieures pourront être ajustés selon les priorités du projet et les prérequis réels. Mettre à jour ce fichier et `precedent.md` à la fin de chaque version livrée.

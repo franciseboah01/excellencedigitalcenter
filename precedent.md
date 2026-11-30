@@ -1,8 +1,8 @@
 # Étapes et fonctionnalités déjà réalisées — EDC
 
-## Niveau de version actuel : v0.7.0 — administration web Laravel
+## Niveau de version actuel : v0.8.0 — fondations de paiement et accès aux formations
 
-Les versions v0.1.0 à v0.3.0 ont établi le socle, l'authentification et les catalogues. La v0.4.0 ajoute l'accueil client, la v0.5.0 les demandes de services, la v0.6.0 les demandes d'inscription et la v0.7.0 un espace d'administration web Laravel. **Les paiements, la progression pédagogique et les certificats restent à développer.**
+Les versions v0.1.0 à v0.7.0 ont établi le socle, l'authentification, les catalogues, l'accueil client, les demandes de services et d'inscription, ainsi que l'administration Laravel. La v0.8.0 ajoute le registre initial des paiements et l'évaluation serveur des conditions d'accès. **Aucun prestataire de paiement ni contenu pédagogique protégé n'est encore intégré.**
 
 ### Réalisé
 
@@ -57,16 +57,24 @@ Les versions v0.1.0 à v0.3.0 ont établi le socle, l'authentification et les ca
 - Ajout de la recherche des utilisateurs et de leur suspension/réactivation; la suspension révoque les jetons API.
 - Ajout du traitement des demandes de services et de la validation/refus des demandes d'inscription aux formations.
 - Blocage des suppressions d'entités encore référencées par des services, formations ou inscriptions.
+- Ajout du registre `paiements` lié aux inscriptions, avec montant en XOF, type, statut, prestataire/référence facultatifs et date de confirmation.
+- Ajout des règles d'accès serveur : inscription validée, formation/module actifs et paiement intégral confirmé (statut `paye`, `paid_at` renseigné, XOF, montant au moins égal au tarif).
+- Exclusion des paiements en attente/échoués/non confirmés, des autres devises et de paiements partiels; aucun endpoint client ne peut déclarer un paiement réussi.
+- Ajout de l'évaluation d'accès à la réponse API des inscriptions et d'un indicateur explicatif dans l'écran Flutter « Mes formations ».
+- Version mobile portée à `0.8.0+8`.
 
 ### Vérifications effectuées
 
-- Migrations Laravel exécutées avec succès.
+- Migrations v0.7.0 exécutées sur la base locale; migration v0.8.0 appliquée à SQLite locale et exercée par la suite de tests avec `RefreshDatabase`.
 - Suite Laravel complète : **11 tests, 57 assertions réussis**.
 - Suite Laravel après v0.5.0 : **16 tests, 84 assertions réussis**.
 - Suite Laravel après v0.6.0 : **21 tests, 110 assertions réussis**.
 - Suite Laravel après v0.7.0 : **32 tests, 173 assertions réussis**.
-- Tests widget Flutter : **13 tests** sur l'authentification, le catalogue, l'accueil client, les demandes et les inscriptions aux formations.
+- Tests widget Flutter après v0.7.0 : **13 tests** sur l'authentification, le catalogue, l'accueil client, les demandes et les inscriptions aux formations.
 - `flutter analyze` exécuté sans problème.
+- Suite Laravel complète après la v0.8.0 : **35 tests, 191 assertions réussis**.
+- Tests widget Flutter relancés après v0.8.0 : **13 tests réussis**; `flutter analyze` sans problème.
+- Pint passe sur les fichiers PHP modifiés; formatage Dart effectué sur les fichiers Flutter modifiés.
 - Formatage Dart vérifié; PHP Pint passe sur les fichiers concernés par la v0.7.0.
 - APK Android de débogage compilé avec succès (`mobile/build/app/outputs/flutter-apk/app-debug.apk`).
 - Appels HTTP réels vérifiés sur les deux endpoints; le catalogue de démonstration renvoie 3 services et 3 formations.
@@ -74,10 +82,10 @@ Les versions v0.1.0 à v0.3.0 ont établi le socle, l'authentification et les ca
 
 ### Pas encore réalisé
 
-- CRUD administrateur des services, catégories, modules et formations.
-- Paiements des demandes de services et des inscriptions.
+- Intégration d'un prestataire, initiation des paiements et vérification serveur des notifications.
+- Paiements des demandes de services et versements fractionnés.
 - Ressources pédagogiques, progression réelle, QCM et certificats.
-- Pour les demandes de services : pièces jointes et paiements.
+- Pièces jointes aux demandes de services.
 - Vérification de l'adresse e-mail à l'inscription.
 - Connexion à une base de données MySQL locale ou de production.
 

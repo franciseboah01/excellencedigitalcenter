@@ -9,7 +9,7 @@ Le workspace contient les deux applications du MVP :
 - `backend/` : API Laravel avec Laravel Sanctum.
 - `mobile/` : application Flutter pour Android et iOS, avec `shared_preferences` pour le stockage local du jeton.
 
-Le cahier des charges V6 demande Laravel 11, qui n'est plus maintenu. Le backend a donc été créé avec Laravel 13.17, compatible avec PHP 8.5 installé sur la machine. La version actuelle du projet est **v0.7.0** (la version mobile reste `0.6.0+6`), avec inscription, connexion, catalogues, demandes de services, inscriptions aux formations et administration web Laravel.
+Le cahier des charges V6 demande Laravel 11, qui n'est plus maintenu. Le backend a donc été créé avec Laravel 13.17, compatible avec PHP 8.5 installé sur la machine. La version actuelle du projet est **v0.8.0** (application mobile `0.8.0+8`), avec inscription, connexion, catalogues, demandes de services, inscriptions aux formations, administration web Laravel et fondations d'accès conditionnel aux formations.
 
 ## Backend
 
@@ -38,8 +38,10 @@ Routes disponibles :
 - `GET /api/v1/inscriptions-formations` — consulter ses inscriptions (jeton Bearer requis).
 - `POST /api/v1/inscriptions-formations` — demander l'inscription à une formation disponible (jeton Bearer requis).
 
-Les demandes sont enregistrées dans la base de données avec le statut initial `en_attente`. Le client connecté ne peut consulter que ses propres demandes. Les paiements, pièces jointes et changements de statut par l'administration ne sont pas encore inclus.
-Les inscriptions sont également enregistrées en base, avec un statut initial `en_attente`; chaque client ne peut s'inscrire qu'une fois à une formation donnée. La validation par l'administration, les paiements, les ressources et le suivi de progression pédagogique restent à développer.
+Les demandes sont enregistrées dans la base de données avec le statut initial `en_attente`. Le client connecté ne peut consulter que ses propres demandes. Les paiements de demandes de services et les pièces jointes ne sont pas encore inclus.
+Les inscriptions sont enregistrées en base avec un statut initial `en_attente`; chaque client ne peut s'inscrire qu'une fois à une formation donnée. La liste inclut un champ `access` calculé par le serveur : les conditions d'accès ne sont remplies que si l'inscription est validée, la formation et son module sont actifs, et un paiement intégral en XOF est confirmé.
+
+La v0.8.0 fournit le schéma `paiements` et les règles d'évaluation d'accès, mais **aucun prestataire, paiement simulé, endpoint de création/confirmation de paiement, versement fractionné ou ressource pédagogique protégée**. Un paiement n'est considéré comme confirmé qu'avec le statut `paye`, une date `paid_at`, un prestataire et une référence de transaction, le type intégral, la devise XOF et un montant au moins égal au tarif de la formation. La validation doit provenir d'un mécanisme serveur de confiance qui reste à intégrer; le client ne peut pas déclarer un paiement réussi.
 
 ## Administration web
 

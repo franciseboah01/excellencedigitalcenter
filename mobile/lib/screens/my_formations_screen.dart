@@ -175,6 +175,10 @@ class _EnrollmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = _statusDetails(enrollment.status);
+    final access = _accessDetails(
+      enrollment.accessGranted,
+      enrollment.accessReason,
+    );
     final createdAt = enrollment.createdAt.toLocal();
     final date =
         '${createdAt.day.toString().padLeft(2, '0')}/'
@@ -214,6 +218,8 @@ class _EnrollmentCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
+            Text(access.label, style: TextStyle(color: access.color)),
+            const SizedBox(height: 8),
             Text(
               'Demande envoyée le $date',
               style: Theme.of(context).textTheme.labelMedium
@@ -224,6 +230,31 @@ class _EnrollmentCard extends StatelessWidget {
       ),
     );
   }
+}
+
+({Color color, String label}) _accessDetails(bool granted, String? reason) {
+  if (granted) {
+    return (
+      color: const Color(0xFF10B981),
+      label: 'Conditions d’accès remplies.',
+    );
+  }
+
+  return switch (reason) {
+    'inscription_non_validee' => (
+      color: const Color(0xFFF59E0B),
+      label: 'Accès bloqué : inscription non validée.',
+    ),
+    'paiement_requis' => (
+      color: const Color(0xFFF59E0B),
+      label: 'Accès bloqué : paiement intégral confirmé requis.',
+    ),
+    'formation_indisponible' => (
+      color: const Color(0xFFEF4444),
+      label: 'Accès bloqué : formation indisponible.',
+    ),
+    _ => (color: Colors.blueGrey, label: 'Accès non disponible.'),
+  };
 }
 
 ({Color color, IconData icon, String label}) _statusDetails(String status) {
