@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/authenticated_user.dart';
 import '../models/catalog_item.dart';
 import '../models/contact_info.dart';
+import '../models/news_item.dart';
 import '../services/catalog_api.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/service_requests_api.dart';
@@ -33,12 +34,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedTab = 0;
   List<ServiceListing> _services = [];
   List<FormationListing> _formations = [];
+  List<AnnouncementItem> _announcements = [];
+  List<ClientNotificationItem> _notifications = [];
   ContactInfo _contactInfo = const ContactInfo();
   String? _catalogError;
   bool _isLoadingCatalog = true;
   int? _selectedFormationModuleId;
   int? _selectedServiceCategoryId;
   String _formationSearch = '';
+  String _serviceSearch = '';
   int _newsFilterIndex = 0;
 
   @override
@@ -60,12 +64,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         widget.api.fetchServices(),
         widget.api.fetchFormations(),
         widget.api.fetchContactInfo(),
+        widget.api.fetchAnnouncements(),
+        widget.api.fetchNotifications(),
       ]);
       if (!mounted) return;
       setState(() {
         _services = results[0] as List<ServiceListing>;
         _formations = results[1] as List<FormationListing>;
         _contactInfo = results[2] as ContactInfo;
+        _announcements = results[3] as List<AnnouncementItem>;
+        _notifications = results[4] as List<ClientNotificationItem>;
         _isLoadingCatalog = false;
         _catalogError = null;
       });
@@ -199,7 +207,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     final title = switch (_selectedTab) {
-      1 => 'Formations',
+      1 => 'Nos Formations',
       2 => 'Nos Services',
       3 => 'Actualités',
       _ => 'Profil / Contact',
@@ -208,12 +216,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return AppBar(
       title: Text(title),
       actions: [
-        if (_selectedTab == 1 || _selectedTab == 2 || _selectedTab == 4)
-          IconButton(
-            tooltip: 'Actualiser',
-            onPressed: _loadCatalogSummary,
-            icon: const Icon(Icons.refresh),
-          ),
+        IconButton(
+          tooltip: 'Actualiser',
+          onPressed: _loadCatalogSummary,
+          icon: const Icon(Icons.refresh),
+        ),
       ],
     );
   }
@@ -477,49 +484,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return RefreshIndicator(
       onRefresh: _loadCatalogSummary,
-      child: Column(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Nos formations',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: EdcColors.deepBlue,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  onChanged: (value) =>
-                      setState(() => _formationSearch = value),
-                  decoration: const InputDecoration(
-                    hintText: 'Rechercher une formation...',
-                    prefixIcon: Icon(
-                      Icons.search,
-                      color: EdcColors.primaryBlue,
-                    ),
-                  ),
-                ),
-              ],
+          _buildTopShortcutButton(
+            key: const Key('formations-tab-my-formations-button'),
+            icon: Icons.school_rounded,
+            label: 'Voir mes formations',
+            onPressed: _openMyFormations,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            onChanged: (value) => setState(() => _formationSearch = value),
+            decoration: const InputDecoration(
+              hintText: 'Rechercher une formation...',
+              prefixIcon: Icon(Icons.search, color: EdcColors.primaryBlue),
             ),
           ),
-          if (modules.isNotEmpty)
+          if (modules.isNotEmpty) ...[
+            const SizedBox(height: 12),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Row(
                 children: [
-                  _filterChip(
+                  _AutoScrollChip(
                     label: 'Tout',
                     selected: _selectedFormationModuleId == null,
                     onTap: () =>
                         setState(() => _selectedFormationModuleId = null),
                   ),
                   for (final module in modules)
-                    _filterChip(
+                    _AutoScrollChip(
                       label: module.name,
                       selected: _selectedFormationModuleId == module.id,
                       onTap: () => setState(
@@ -529,25 +524,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
-          Expanded(
-            child: filtered.isEmpty
-                ? _buildEmptyListing(
-                    icon: Icons.school_outlined,
-                    message: 'Aucune formation disponible pour le moment.',
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final formation = filtered[index];
-                      return _FormationRowCard(
-                        formation: formation,
-                        onTap: () => _openFormationDetails(formation),
-                      );
-                    },
-                  ),
-          ),
+          ],
+          const SizedBox(height: 14),
+          if (filtered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: _buildEmptyListing(
+                icon: Icons.school_outlined,
+                message: 'Aucune formation disponible pour le moment.',
+              ),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: filtered.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.80,
+              ),
+              itemBuilder: (context, index) {
+                final formation = filtered[index];
+                return _FormationGridCard(
+                  formation: formation,
+                  onTap: () => _openFormationDetails(formation),
+                );
+              },
+            ),
         ],
       ),
     );
@@ -565,32 +570,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
       for (final s in _services) s.category.id: s.category,
     }.values.toList();
 
-    final filtered = _services
-        .where(
-          (service) =>
-              _selectedServiceCategoryId == null ||
-              service.category.id == _selectedServiceCategoryId,
-        )
-        .toList();
+    final query = _serviceSearch.trim().toLowerCase();
+    final filtered = _services.where((service) {
+      final matchesCategory =
+          _selectedServiceCategoryId == null ||
+          service.category.id == _selectedServiceCategoryId;
+      final matchesSearch =
+          query.isEmpty ||
+          service.title.toLowerCase().contains(query) ||
+          service.description.toLowerCase().contains(query) ||
+          service.category.name.toLowerCase().contains(query);
+      return matchesCategory && matchesSearch;
+    }).toList();
 
     return RefreshIndicator(
       onRefresh: _loadCatalogSummary,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         children: [
+          _buildTopShortcutButton(
+            key: const Key('services-tab-my-requests-button'),
+            icon: Icons.receipt_long_rounded,
+            label: 'Voir mes demandes',
+            onPressed: _openServiceRequests,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            onChanged: (value) => setState(() => _serviceSearch = value),
+            decoration: const InputDecoration(
+              hintText: 'Rechercher un service...',
+              prefixIcon: Icon(Icons.search, color: EdcColors.primaryBlue),
+            ),
+          ),
           if (categories.isNotEmpty) ...[
+            const SizedBox(height: 12),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _filterChip(
+                  _AutoScrollChip(
                     label: 'Tout',
                     selected: _selectedServiceCategoryId == null,
                     onTap: () =>
                         setState(() => _selectedServiceCategoryId = null),
                   ),
                   for (final category in categories)
-                    _filterChip(
+                    _AutoScrollChip(
                       label: category.name,
                       selected: _selectedServiceCategoryId == category.id,
                       onTap: () => setState(
@@ -600,11 +625,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
           ],
+          const SizedBox(height: 14),
           if (filtered.isEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 48),
+              padding: const EdgeInsets.symmetric(vertical: 40),
               child: _buildEmptyListing(
                 icon: Icons.work_outline,
                 message: 'Aucun service disponible pour le moment.',
@@ -619,7 +644,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.86,
+                childAspectRatio: 0.80,
               ),
               itemBuilder: (context, index) {
                 final service = filtered[index];
@@ -629,119 +654,306 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 );
               },
             ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: EdcColors.primaryGradient,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Un accompagnement personnalisé pour vos projets numériques.',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: _openServiceRequests,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: EdcColors.accentYellow,
-                    foregroundColor: EdcColors.deepBlue,
-                  ),
-                  icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                  label: const Text(
-                    'Voir mes demandes',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
 
+  Widget _buildTopShortcutButton({
+    Key? key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return FilledButton.icon(
+      key: key,
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: EdcColors.accentYellow,
+        foregroundColor: EdcColors.deepBlue,
+        minimumSize: const Size.fromHeight(46),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: Icon(icon, size: 20),
+      label: Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+      ),
+    );
+  }
+
   Widget _buildNewsTab(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-      children: [
-        Row(
-          children: [
-            _filterChip(
-              label: 'Actualités',
-              selected: _newsFilterIndex == 0,
-              onTap: () => setState(() => _newsFilterIndex = 0),
-            ),
-            _filterChip(
-              label: 'Notifications',
-              selected: _newsFilterIndex == 1,
-              onTap: () => setState(() => _newsFilterIndex = 1),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: EdcColors.primaryBlue.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Icon(
-                    _newsFilterIndex == 0
-                        ? Icons.campaign_outlined
-                        : Icons.notifications_none_rounded,
-                    color: EdcColors.primaryBlue,
-                    size: 34,
-                  ),
+    return RefreshIndicator(
+      onRefresh: _loadCatalogSummary,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          Row(
+            children: [
+              _AutoScrollChip(
+                label: 'Actualités (${_announcements.length})',
+                selected: _newsFilterIndex == 0,
+                onTap: () => setState(() => _newsFilterIndex = 0),
+              ),
+              _AutoScrollChip(
+                label: 'Notifications (${_notifications.length})',
+                selected: _newsFilterIndex == 1,
+                onTap: () => setState(() => _newsFilterIndex = 1),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (_newsFilterIndex == 0)
+            _buildAnnouncementsList()
+          else
+            _buildNotificationsList(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnnouncementsList() {
+    if (_announcements.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: EdcColors.primaryBlue.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  _newsFilterIndex == 0
-                      ? 'Aucune actualité publiée pour le moment'
-                      : 'Aucune notification pour le moment',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: EdcColors.deepBlue,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: const Icon(
+                  Icons.campaign_outlined,
+                  color: EdcColors.primaryBlue,
+                  size: 34,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  _newsFilterIndex == 0
-                      ? 'Les annonces, webinaires et nouvelles sessions EDC apparaîtront ici dès leur publication.'
-                      : 'Vous recevrez ici les confirmations d’inscription, messages et alertes de suivi EDC.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: EdcColors.textMuted,
-                    height: 1.45,
-                  ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Aucune actualité publiée pour le moment',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: EdcColors.deepBlue,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
                 ),
-                const SizedBox(height: 18),
-                OutlinedButton.icon(
-                  onPressed: () => _selectTab(1),
-                  icon: const Icon(Icons.school_outlined),
-                  label: const Text('Explorer les formations'),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Les annonces, webinaires et nouvelles sessions EDC apparaîtront ici dès leur publication.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: EdcColors.textMuted, height: 1.45),
+              ),
+            ],
           ),
         ),
+      );
+    }
+
+    return Column(
+      children: [
+        for (final item in _announcements) ...[
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: EdcColors.primaryBlue.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          item.type.toUpperCase(),
+                          style: const TextStyle(
+                            color: EdcColors.primaryBlue,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (item.publishedAt case final date?)
+                        Text(
+                          _formatDate(date),
+                          style: const TextStyle(
+                            color: EdcColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    item.title,
+                    style: const TextStyle(
+                      color: EdcColors.deepBlue,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    item.body,
+                    style: const TextStyle(
+                      color: EdcColors.textPrimary,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
       ],
     );
+  }
+
+  Widget _buildNotificationsList() {
+    if (_notifications.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: EdcColors.primaryBlue.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Icon(
+                  Icons.notifications_none_rounded,
+                  color: EdcColors.primaryBlue,
+                  size: 34,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Aucune notification pour le moment',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: EdcColors.deepBlue,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Vous recevrez ici les alertes de nouvelles formations, services et mises à jour de vos demandes.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: EdcColors.textMuted, height: 1.45),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        for (final notif in _notifications) ...[
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(15),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: _notificationColor(
+                        notif.category,
+                      ).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      _notificationIcon(notif.category),
+                      color: _notificationColor(notif.category),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                notif.title,
+                                style: const TextStyle(
+                                  color: EdcColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                            ),
+                            if (notif.createdAt case final date?)
+                              Text(
+                                _formatDate(date),
+                                style: const TextStyle(
+                                  color: EdcColors.textMuted,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          notif.body,
+                          style: const TextStyle(
+                            color: EdcColors.textMuted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  IconData _notificationIcon(String category) {
+    return switch (category) {
+      'formation' => Icons.school_rounded,
+      'service' => Icons.work_rounded,
+      'inscription' => Icons.check_circle_rounded,
+      'demande' => Icons.receipt_long_rounded,
+      'annonce' => Icons.campaign_rounded,
+      _ => Icons.notifications_rounded,
+    };
+  }
+
+  Color _notificationColor(String category) {
+    return switch (category) {
+      'formation' => EdcColors.primaryBlue,
+      'service' => const Color(0xFFD97706),
+      'inscription' => const Color(0xFF059669),
+      'demande' => EdcColors.brightBlue,
+      'annonce' => const Color(0xFF7C3AED),
+      _ => EdcColors.deepBlue,
+    };
   }
 
   Widget _buildProfileTab(BuildContext context) {
@@ -1051,30 +1263,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _filterChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(
-          label,
-          style: TextStyle(
-            color: selected ? Colors.white : EdcColors.deepBlue,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        selected: selected,
-        selectedColor: EdcColors.primaryBlue,
-        backgroundColor: Colors.white,
-        showCheckmark: false,
-        onSelected: (_) => onTap(),
-      ),
-    );
-  }
-
   Future<void> _openFormationDetails(FormationListing formation) async {
     final enrolled = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
@@ -1134,6 +1322,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
           catalogApi: widget.api,
           onLogout: widget.onLogout,
         ),
+      ),
+    );
+  }
+}
+
+class _AutoScrollChip extends StatelessWidget {
+  const _AutoScrollChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : EdcColors.deepBlue,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        selected: selected,
+        selectedColor: EdcColors.primaryBlue,
+        backgroundColor: Colors.white,
+        showCheckmark: false,
+        onSelected: (_) {
+          onTap();
+          Scrollable.ensureVisible(
+            context,
+            alignment: 0.35,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+          );
+        },
       ),
     );
   }
@@ -1282,8 +1511,8 @@ class _QuickActionTile extends StatelessWidget {
   }
 }
 
-class _FormationRowCard extends StatelessWidget {
-  const _FormationRowCard({required this.formation, required this.onTap});
+class _FormationGridCard extends StatelessWidget {
+  const _FormationGridCard({required this.formation, required this.onTap});
 
   final FormationListing formation;
   final VoidCallback onTap;
@@ -1296,15 +1525,16 @@ class _FormationRowCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.all(15),
-          child: Row(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
                   color: EdcColors.primaryBlue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(15),
                 ),
                 child: const Icon(
                   Icons.school_rounded,
@@ -1312,40 +1542,37 @@ class _FormationRowCard extends StatelessWidget {
                   size: 28,
                 ),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      formation.title,
-                      style: const TextStyle(
-                        color: EdcColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15.5,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${formation.module.name} · ${formation.duration}',
-                      style: const TextStyle(
-                        color: EdcColors.textMuted,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${_formatPrice(formation.price)} FCFA',
-                      style: const TextStyle(
-                        color: EdcColors.primaryBlue,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 10),
+              Text(
+                formation.title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: EdcColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
                 ),
               ),
-              const Icon(Icons.chevron_right, color: EdcColors.textMuted),
+              const SizedBox(height: 4),
+              Text(
+                formation.duration,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: EdcColors.textMuted,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${_formatPrice(formation.price)} FCFA',
+                style: const TextStyle(
+                  color: EdcColors.primaryBlue,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5,
+                ),
+              ),
             ],
           ),
         ),
@@ -1388,7 +1615,7 @@ class _ServiceGridCard extends StatelessWidget {
                 ),
                 child: Icon(icon, color: EdcColors.primaryBlue, size: 28),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 service.title,
                 textAlign: TextAlign.center,
@@ -1400,6 +1627,16 @@ class _ServiceGridCard extends StatelessWidget {
                   fontSize: 14,
                 ),
               ),
+              const SizedBox(height: 4),
+              Text(
+                service.category.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: EdcColors.textMuted,
+                  fontSize: 12,
+                ),
+              ),
               const SizedBox(height: 6),
               Text(
                 service.price == null
@@ -1407,7 +1644,7 @@ class _ServiceGridCard extends StatelessWidget {
                     : '${_formatPrice(service.price!)} FCFA',
                 style: const TextStyle(
                   color: EdcColors.primaryBlue,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   fontSize: 12.5,
                 ),
               ),

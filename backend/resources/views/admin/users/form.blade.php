@@ -47,8 +47,9 @@
                 </select>
                 <p class="muted" style="margin: 6px 0 0; font-size: .88rem;">Vous ne pouvez pas modifier votre propre rôle.</p>
             @else
-                @php($selectedRole = old('role', $user?->role ?? 'client'))
+                @php($selectedRole = old('role', $user?->role ?? ''))
                 <select id="role" name="role" required>
+                    <option value="">---------------</option>
                     <option value="client" @selected($selectedRole === 'client')>Client</option>
                     <option value="admin" @selected($selectedRole === 'admin')>Administrateur</option>
                 </select>

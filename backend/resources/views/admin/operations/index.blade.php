@@ -32,16 +32,22 @@
                         <td>{{ $item->created_at?->format('d/m/Y H:i') ?? '—' }}</td>
                         <td><span class="badge">{{ $statusOptions[$item->status] ?? $item->status }}</span></td>
                         <td>
-                            <form method="post" action="{{ route($statusRoute, $item) }}" class="actions">
-                                @csrf
-                                @method('PATCH')
-                                <select name="status" aria-label="Nouveau statut">
-                                    @foreach ($statusOptions as $value => $label)
-                                        <option value="{{ $value }}" @selected($item->status === $value)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                                <button type="submit">Enregistrer</button>
-                            </form>
+                            @php($nextStatuses = $allowedTransitions[$item->status] ?? [])
+                            @if ($nextStatuses === [])
+                                <span class="muted">Statut final</span>
+                            @else
+                                <form method="post" action="{{ route($statusRoute, $item) }}" class="actions">
+                                    @csrf
+                                    @method('PATCH')
+                                    <select name="status" aria-label="Nouveau statut" required>
+                                        <option value="">---------------</option>
+                                        @foreach ($nextStatuses as $value)
+                                            <option value="{{ $value }}">{{ $statusOptions[$value] ?? $value }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button type="submit">Enregistrer</button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
                 @empty

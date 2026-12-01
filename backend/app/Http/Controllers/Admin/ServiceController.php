@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Service;
+use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -36,9 +37,17 @@ class ServiceController extends Controller
         return $this->form(new Service, 'Créer un service');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
     {
-        Service::create($request->validate($this->rules()));
+        $service = Service::create($request->validate($this->rules()));
+
+        if ($service->is_active) {
+            $dispatcher->notifyAll(
+                'Nouveau service disponible',
+                "Découvrez le service « {$service->title} » dans l’application EDC.",
+                'service',
+            );
+        }
 
         return redirect()
             ->route('admin.services.index')

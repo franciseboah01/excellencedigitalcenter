@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminSessionController;
+use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -62,5 +63,13 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('configuration.index');
         Route::put('/configuration/contact', [ConfigurationController::class, 'updateContact'])
             ->name('configuration.contact.update');
+        Route::get('/actualites', [AnnouncementController::class, 'index'])
+            ->name('announcements.index');
+        Route::post('/actualites', [AnnouncementController::class, 'storeAnnouncement'])
+            ->name('announcements.store');
+        Route::delete('/actualites/{announcement}', [AnnouncementController::class, 'destroyAnnouncement'])
+            ->name('announcements.destroy');
+        Route::post('/actualites/notifications', [AnnouncementController::class, 'sendNotification'])
+            ->name('announcements.notifications.send');
     });
 });

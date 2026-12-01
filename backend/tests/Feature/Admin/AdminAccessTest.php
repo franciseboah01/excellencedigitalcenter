@@ -259,6 +259,15 @@ class AdminAccessTest extends TestCase
             'status' => ServiceRequest::STATUS_IN_PROGRESS,
         ]);
 
+        // Impossible de revenir de "en_cours" vers "en_attente"
+        $this->patch(route('admin.service-requests.status', $serviceRequest), [
+            'status' => ServiceRequest::STATUS_PENDING,
+        ])->assertSessionHasErrors('status');
+        $this->assertDatabaseHas('demandes_service', [
+            'id' => $serviceRequest->id,
+            'status' => ServiceRequest::STATUS_IN_PROGRESS,
+        ]);
+
         $this->get(route('admin.formation-enrollments.index'))
             ->assertOk()
             ->assertSee('Initiation web');
@@ -268,6 +277,21 @@ class AdminAccessTest extends TestCase
         $this->assertDatabaseHas('inscriptions_formation', [
             'id' => $enrollment->id,
             'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+
+        // Une inscription validée ne peut plus revenir en attente
+        $this->patch(route('admin.formation-enrollments.status', $enrollment), [
+            'status' => FormationEnrollment::STATUS_PENDING,
+        ])->assertSessionHasErrors('status');
+
+        // Des notifications automatiques ont été créées pour le client
+        $this->assertDatabaseHas('client_notifications', [
+            'user_id' => $client->id,
+            'category' => 'demande',
+        ]);
+        $this->assertDatabaseHas('client_notifications', [
+            'user_id' => $client->id,
+            'category' => 'inscription',
         ]);
     }
 
@@ -510,6 +534,43 @@ class AdminAccessTest extends TestCase
                     ],
                 ],
             ]);
+    }
+
+    public function test_admin_can_publish_announcements_and_send_notifications_to_clients(): void
+    {
+        $admin = $this->createAdmin();
+        $client = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.announcements.index'))
+            ->assertOk()
+            ->assertSee('Actualités & Notifications');
+
+        $this->post(route('admin.announcements.store'), [
+            'title' => 'Nouvelle session Bureautique',
+            'type' => 'actualite',
+            'body' => 'Les inscriptions sont ouvertes pour la nouvelle session.',
+            'notify_clients' => '1',
+        ])->assertRedirect(route('admin.announcements.index', ['tab' => 'actualites']));
+
+        $this->post(route('admin.announcements.notifications.send'), [
+            'target' => (string) $client->id,
+            'title' => 'Bienvenue chez EDC',
+            'body' => 'Votre espace est prêt.',
+        ])->assertRedirect(route('admin.announcements.index', ['tab' => 'notifications']));
+
+        $this->getJson('/api/v1/actualites')
+            ->assertOk()
+            ->assertJsonFragment(['title' => 'Nouvelle session Bureautique']);
+
+        auth()->logout();
+
+        $token = $client->createToken('mobile')->plainTextToken;
+        $this->withToken($token)
+            ->getJson('/api/v1/notifications')
+            ->assertOk()
+            ->assertJsonFragment(['title' => 'Nouvelle session Bureautique'])
+            ->assertJsonFragment(['title' => 'Bienvenue chez EDC']);
     }
 
     private function createAdmin(): User

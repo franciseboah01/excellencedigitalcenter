@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../models/catalog_item.dart';
 import '../models/contact_info.dart';
+import '../models/news_item.dart';
+import 'token_storage.dart';
 
 class CatalogApiException implements Exception {
   const CatalogApiException(this.message);
@@ -17,9 +19,12 @@ class CatalogApiException implements Exception {
 }
 
 class CatalogApi {
-  CatalogApi({http.Client? client}) : _client = client ?? http.Client();
+  CatalogApi({http.Client? client, TokenStorage? tokenStorage})
+    : _client = client ?? http.Client(),
+      _tokenStorage = tokenStorage ?? TokenStorage();
 
   final http.Client _client;
+  final TokenStorage _tokenStorage;
 
   Future<List<ServiceListing>> fetchServices() async {
     final items = await _fetchItems('services');
@@ -63,6 +68,78 @@ class CatalogApi {
     }
 
     return const ContactInfo();
+  }
+
+  Future<List<AnnouncementItem>> fetchAnnouncements() async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('${ApiConfig.baseUrl}/actualites'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const [];
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic> && decoded['data'] is List<dynamic>) {
+        return (decoded['data'] as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .map(AnnouncementItem.fromJson)
+            .toList();
+      }
+    } on TimeoutException {
+      return const [];
+    } on http.ClientException {
+      return const [];
+    } on FormatException {
+      return const [];
+    }
+
+    return const [];
+  }
+
+  Future<List<ClientNotificationItem>> fetchNotifications() async {
+    try {
+      final token = await _tokenStorage.read();
+      if (token == null || token.isEmpty) {
+        return const [];
+      }
+
+      final response = await _client
+          .get(
+            Uri.parse('${ApiConfig.baseUrl}/notifications'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const [];
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic> && decoded['data'] is List<dynamic>) {
+        return (decoded['data'] as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .map(ClientNotificationItem.fromJson)
+            .toList();
+      }
+    } on TimeoutException {
+      return const [];
+    } on http.ClientException {
+      return const [];
+    } on FormatException {
+      return const [];
+    } on TokenStorageException {
+      return const [];
+    }
+
+    return const [];
   }
 
   Future<List<Map<String, dynamic>>> _fetchItems(String endpoint) async {

@@ -7,8 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('shows home shortcuts, live counts, and dynamic profile contact', (
     tester,
   ) async {
@@ -60,7 +65,8 @@ void main() {
     await tester.tap(formationSummary);
     await tester.pumpAndSettle();
 
-    expect(find.text('Nos formations'), findsOneWidget);
+    expect(find.text('Nos Formations'), findsOneWidget);
+    expect(find.text('Voir mes formations'), findsOneWidget);
     expect(find.text('Développement web'), findsOneWidget);
   });
 
@@ -84,6 +90,10 @@ void main() {
             }),
             200,
           );
+        }
+        if (request.url.path.endsWith('/actualites') ||
+            request.url.path.endsWith('/notifications')) {
+          return http.Response(jsonEncode({'data': <dynamic>[]}), 200);
         }
         requests++;
         if (requests <= 2) {
@@ -134,6 +144,15 @@ CatalogApi _dashboardApi() {
               },
             },
           }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+
+      if (request.url.path.endsWith('/actualites') ||
+          request.url.path.endsWith('/notifications')) {
+        return http.Response(
+          jsonEncode({'data': <dynamic>[]}),
           200,
           headers: {'content-type': 'application/json'},
         );

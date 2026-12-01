@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Formation;
 use App\Models\Module;
+use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -36,9 +37,17 @@ class FormationController extends Controller
         return $this->form(new Formation, 'Créer une formation');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
     {
-        Formation::create($request->validate($this->rules()));
+        $formation = Formation::create($request->validate($this->rules()));
+
+        if ($formation->is_active) {
+            $dispatcher->notifyAll(
+                'Nouvelle formation disponible',
+                "Découvrez la formation « {$formation->title} » dans le catalogue EDC.",
+                'formation',
+            );
+        }
 
         return redirect()
             ->route('admin.formations.index')

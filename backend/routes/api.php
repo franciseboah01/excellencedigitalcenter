@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ConfigController;
 use App\Http\Controllers\Api\V1\FormationController;
 use App\Http\Controllers\Api\V1\FormationEnrollmentController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ServiceController;
 use App\Http\Controllers\Api\V1\ServiceRequestController;
 use App\Http\Resources\UserResource;
@@ -13,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function (): void {
     Route::middleware('throttle:60,1')->group(function (): void {
         Route::get('/config', [ConfigController::class, 'index']);
+        Route::get('/actualites', [AnnouncementController::class, 'index']);
         Route::get('/services', [ServiceController::class, 'index']);
         Route::get('/formations', [FormationController::class, 'index']);
     });
@@ -26,7 +29,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/user', fn (Request $request) => UserResource::make($request->user()));
 
+        Route::middleware('throttle:60,1')->group(function (): void {
+            Route::get('/notifications', [NotificationController::class, 'index']);
+        });
+
         Route::middleware('throttle:30,1')->group(function (): void {
+            Route::post('/device-tokens', [NotificationController::class, 'registerDeviceToken']);
             Route::get('/demandes', [ServiceRequestController::class, 'index']);
             Route::post('/demandes', [ServiceRequestController::class, 'store']);
             Route::get('/inscriptions-formations', [FormationEnrollmentController::class, 'index']);

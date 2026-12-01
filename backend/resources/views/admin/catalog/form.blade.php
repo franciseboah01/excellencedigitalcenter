@@ -26,8 +26,9 @@
                         <textarea id="{{ $field['name'] }}" name="{{ $field['name'] }}" @required($field['required'] ?? false)>{{ $value }}</textarea>
                     @elseif (($field['type'] ?? 'text') === 'select')
                         <select id="{{ $field['name'] }}" name="{{ $field['name'] }}" @required($field['required'] ?? false)>
+                            <option value="">---------------</option>
                             @foreach ($field['options'] as $optionValue => $optionLabel)
-                                <option value="{{ $optionValue }}" @selected((string) $value === (string) $optionValue)>{{ $optionLabel }}</option>
+                                <option value="{{ $optionValue }}" @selected((string) $value !== '' && (string) $value === (string) $optionValue)>{{ $optionLabel }}</option>
                             @endforeach
                         </select>
                     @else
