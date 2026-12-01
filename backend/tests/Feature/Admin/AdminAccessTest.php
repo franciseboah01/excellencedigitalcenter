@@ -467,6 +467,51 @@ class AdminAccessTest extends TestCase
         $this->assertTrue($user->fresh()->is_active);
     }
 
+    public function test_admin_can_manage_contact_configuration_and_api_exposes_it(): void
+    {
+        $this->get('/admin/configuration')->assertRedirect(route('admin.login'));
+
+        $this->getJson('/api/v1/config')
+            ->assertOk()
+            ->assertExactJson([
+                'data' => [
+                    'contact' => [
+                        'whatsapp' => null,
+                        'phone' => null,
+                        'email' => null,
+                        'address' => null,
+                    ],
+                ],
+            ]);
+
+        $this->actingAs($this->createAdmin())
+            ->get(route('admin.configuration.index'))
+            ->assertOk()
+            ->assertSee('Configuration')
+            ->assertSee('Contact');
+
+        $this->put(route('admin.configuration.contact.update'), [
+            'whatsapp' => '+225 07 48 74 61 40',
+            'phone' => '+225 07 48 74 61 40',
+            'email' => 'contact@excellencedc.com',
+            'address' => 'Sirasso, Korhogo, Côte d’Ivoire',
+        ])->assertRedirect(route('admin.configuration.index', ['tab' => 'contact']))
+            ->assertSessionHas('success', 'Les informations de contact ont été enregistrées.');
+
+        $this->getJson('/api/v1/config')
+            ->assertOk()
+            ->assertExactJson([
+                'data' => [
+                    'contact' => [
+                        'whatsapp' => '+225 07 48 74 61 40',
+                        'phone' => '+225 07 48 74 61 40',
+                        'email' => 'contact@excellencedc.com',
+                        'address' => 'Sirasso, Korhogo, Côte d’Ivoire',
+                    ],
+                ],
+            ]);
+    }
+
     private function createAdmin(): User
     {
         $admin = User::factory()->create(['is_active' => true]);

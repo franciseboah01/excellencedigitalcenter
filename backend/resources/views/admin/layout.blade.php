@@ -107,6 +107,10 @@
         .badge.inactive { color: #ff9b9b; }
         .muted { color: #aaa9bd; }
         .pagination { margin-top: 18px; }
+        .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid #34344d; padding-bottom: 12px; }
+        .tab-link { display: inline-block; padding: 9px 15px; border-radius: 8px; background: #1a1a2e; border: 1px solid #34344d; color: #c9c6e8; font-weight: 600; }
+        .tab-link:hover { background: #262642; color: #fff; }
+        .tab-link.active { background: #6c63ff; border-color: #6c63ff; color: #fff; }
 
         /* Boîte de dialogue de confirmation stylisée */
         dialog.confirm-dialog {
@@ -198,6 +202,7 @@
                 <a class="sidebar-link {{ request()->routeIs('admin.formations.*') ? 'current' : '' }}" href="{{ route('admin.formations.index') }}">Formations</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.service-requests.*') ? 'current' : '' }}" href="{{ route('admin.service-requests.index') }}">Demandes</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.formation-enrollments.*') ? 'current' : '' }}" href="{{ route('admin.formation-enrollments.index') }}">Inscriptions</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.configuration.*') ? 'current' : '' }}" href="{{ route('admin.configuration.index') }}">Configuration</a>
             </nav>
 
             <div class="sidebar-footer">

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/authenticated_user.dart';
 import '../models/catalog_item.dart';
+import '../models/contact_info.dart';
 import '../services/catalog_api.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/service_requests_api.dart';
@@ -31,6 +33,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedTab = 0;
   List<ServiceListing> _services = [];
   List<FormationListing> _formations = [];
+  ContactInfo _contactInfo = const ContactInfo();
   String? _catalogError;
   bool _isLoadingCatalog = true;
   int? _selectedFormationModuleId;
@@ -56,11 +59,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final results = await Future.wait([
         widget.api.fetchServices(),
         widget.api.fetchFormations(),
+        widget.api.fetchContactInfo(),
       ]);
       if (!mounted) return;
       setState(() {
         _services = results[0] as List<ServiceListing>;
         _formations = results[1] as List<FormationListing>;
+        _contactInfo = results[2] as ContactInfo;
         _isLoadingCatalog = false;
         _catalogError = null;
       });
@@ -189,12 +194,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               color: EdcColors.deepBlue,
             ),
           ),
-          IconButton(
-            key: const Key('dashboard-logout-button'),
-            tooltip: 'Se déconnecter',
-            onPressed: widget.onLogout,
-            icon: const Icon(Icons.logout, color: EdcColors.deepBlue),
-          ),
         ],
       );
     }
@@ -209,17 +208,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return AppBar(
       title: Text(title),
       actions: [
-        if (_selectedTab == 1 || _selectedTab == 2)
+        if (_selectedTab == 1 || _selectedTab == 2 || _selectedTab == 4)
           IconButton(
             tooltip: 'Actualiser',
             onPressed: _loadCatalogSummary,
             icon: const Icon(Icons.refresh),
-          ),
-        if (_selectedTab == 4)
-          IconButton(
-            tooltip: 'Se déconnecter',
-            onPressed: widget.onLogout,
-            icon: const Icon(Icons.logout),
           ),
       ],
     );
@@ -288,8 +281,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 subtitle: 'Consultez le suivi de vos demandes numériques',
                 onTap: _openServiceRequests,
               ),
-              const SizedBox(height: 18),
-              _buildAccountSummaryCard(),
             ],
           ),
         ),
@@ -453,41 +444,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               icon: const Icon(Icons.refresh),
               label: const Text('Réessayer'),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAccountSummaryCard() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Mon compte',
-              style: TextStyle(
-                color: EdcColors.deepBlue,
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _AccountLine(icon: Icons.email_outlined, label: widget.user.email),
-            const SizedBox(height: 8),
-            _AccountLine(
-              icon: Icons.badge_outlined,
-              label: 'Compte client #${widget.user.id}',
-            ),
-            if (widget.user.createdAt case final createdAt?) ...[
-              const SizedBox(height: 8),
-              _AccountLine(
-                icon: Icons.calendar_today_outlined,
-                label: 'Membre depuis ${_formatDate(createdAt)}',
-              ),
-            ],
           ],
         ),
       ),
@@ -789,187 +745,255 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildProfileTab(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                const EdcLogoBadge(size: 56, fontSize: 19, borderRadius: 15),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Excellence Digital Center',
-                        style: TextStyle(
-                          color: EdcColors.deepBlue,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+    final contact = _contactInfo;
+
+    return RefreshIndicator(
+      onRefresh: _loadCatalogSummary,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  const EdcLogoBadge(size: 56, fontSize: 19, borderRadius: 15),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Excellence',
+                          style: TextStyle(
+                            color: EdcColors.deepBlue,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Former • Créer • Réussir',
-                        style: TextStyle(
-                          color: EdcColors.primaryBlue,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                        Text(
+                          'Digital Center',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: EdcColors.primaryBlue,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            height: 1.15,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Informations du compte',
-                  style: TextStyle(
-                    color: EdcColors.deepBlue,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                _AccountLine(
-                  icon: Icons.person_outline,
-                  label: widget.user.name,
-                ),
-                const SizedBox(height: 10),
-                _AccountLine(
-                  icon: Icons.email_outlined,
-                  label: widget.user.email,
-                ),
-                const SizedBox(height: 10),
-                _AccountLine(
-                  icon: Icons.badge_outlined,
-                  label: 'Compte client #${widget.user.id}',
-                ),
-                if (widget.user.createdAt case final createdAt?) ...[
-                  const SizedBox(height: 10),
-                  _AccountLine(
-                    icon: Icons.calendar_today_outlined,
-                    label: 'Membre depuis ${_formatDate(createdAt)}',
+                        SizedBox(height: 4),
+                        Text(
+                          'Former • Créer • Réussir',
+                          style: TextStyle(
+                            color: EdcColors.textMuted,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Contacter EDC',
-                  style: TextStyle(
-                    color: EdcColors.deepBlue,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Informations du compte',
+                    style: TextStyle(
+                      color: EdcColors.deepBlue,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(14),
+                  const SizedBox(height: 14),
+                  _AccountLine(
+                    icon: Icons.person_outline,
+                    label: widget.user.name,
                   ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.chat_rounded, color: Color(0xFF15803D)),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 10),
+                  _AccountLine(
+                    icon: Icons.email_outlined,
+                    label: widget.user.email,
+                  ),
+                  if (widget.user.createdAt case final createdAt?) ...[
+                    const SizedBox(height: 10),
+                    _AccountLine(
+                      icon: Icons.calendar_today_outlined,
+                      label: 'Membre depuis ${_formatDate(createdAt)}',
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Contacter EDC',
+                    style: TextStyle(
+                      color: EdcColors.deepBlue,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (contact.isEmpty)
+                    const Text(
+                      'Les coordonnées de contact EDC seront bientôt disponibles.',
+                      style: TextStyle(color: EdcColors.textMuted),
+                    )
+                  else ...[
+                    if (contact.address case final address?) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEE2E2),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
                           children: [
-                            Text(
-                              'WhatsApp',
-                              style: TextStyle(
-                                color: Color(0xFF166534),
-                                fontWeight: FontWeight.w700,
-                              ),
+                            const Icon(
+                              Icons.location_on_rounded,
+                              color: Color(0xFFDC2626),
                             ),
-                            Text(
-                              '+225 07 48 74 61 40',
-                              style: TextStyle(
-                                color: EdcColors.textPrimary,
-                                fontWeight: FontWeight.w600,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Localisation',
+                                    style: TextStyle(
+                                      color: Color(0xFF991B1B),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    address,
+                                    style: const TextStyle(
+                                      color: EdcColors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(height: 10),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEE2E2),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.location_on_rounded, color: Color(0xFFDC2626)),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Localisation',
-                              style: TextStyle(
-                                color: Color(0xFF991B1B),
-                                fontWeight: FontWeight.w700,
+                    if (contact.email case final email?) ...[
+                      _AccountLine(icon: Icons.mail_outline, label: email),
+                      const SizedBox(height: 12),
+                    ],
+                    if (contact.whatsapp != null || contact.phone != null)
+                      Row(
+                        children: [
+                          if (contact.whatsapp case final whatsapp?)
+                            Expanded(
+                              child: FilledButton.icon(
+                                key: const Key('contact-whatsapp-button'),
+                                onPressed: () => _openWhatsApp(whatsapp),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF16A34A),
+                                  foregroundColor: Colors.white,
+                                  minimumSize: const Size(0, 48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.chat_rounded, size: 19),
+                                label: const Text(
+                                  'WhatsApp',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
                               ),
                             ),
-                            Text(
-                              'Sirasso, Korhogo, Côte d’Ivoire',
-                              style: TextStyle(
-                                color: EdcColors.textPrimary,
-                                fontWeight: FontWeight.w600,
+                          if (contact.whatsapp != null && contact.phone != null)
+                            const SizedBox(width: 10),
+                          if (contact.phone case final phone?)
+                            Expanded(
+                              child: FilledButton.icon(
+                                key: const Key('contact-call-button'),
+                                onPressed: () => _callPhone(phone),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: EdcColors.primaryBlue,
+                                  foregroundColor: Colors.white,
+                                  minimumSize: const Size(0, 48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.phone_rounded, size: 19),
+                                label: const Text(
+                                  'Appeler',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
                               ),
                             ),
-                          ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ],
+                  ],
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 18),
-        OutlinedButton.icon(
-          onPressed: widget.onLogout,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: EdcColors.danger,
-            side: const BorderSide(color: EdcColors.danger),
-            minimumSize: const Size.fromHeight(50),
+          const SizedBox(height: 18),
+          OutlinedButton.icon(
+            key: const Key('profile-logout-button'),
+            onPressed: widget.onLogout,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: EdcColors.danger,
+              side: const BorderSide(color: EdcColors.danger),
+              minimumSize: const Size.fromHeight(50),
+            ),
+            icon: const Icon(Icons.logout),
+            label: const Text('Se déconnecter'),
           ),
-          icon: const Icon(Icons.logout),
-          label: const Text('Se déconnecter'),
-        ),
-      ],
+        ],
+      ),
     );
+  }
+
+  Future<void> _openWhatsApp(String rawNumber) async {
+    final digits = rawNumber.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return;
+
+    final uri = Uri.parse('https://wa.me/$digits');
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible d’ouvrir WhatsApp ($rawNumber).')),
+      );
+    }
+  }
+
+  Future<void> _callPhone(String rawNumber) async {
+    final cleaned = rawNumber.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (cleaned.isEmpty) return;
+
+    final uri = Uri(scheme: 'tel', path: cleaned);
+    final launched = await launchUrl(uri);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible de lancer l’appel ($rawNumber).')),
+      );
+    }
   }
 
   Widget _buildCenteredError() {

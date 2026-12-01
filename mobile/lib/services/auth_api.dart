@@ -142,11 +142,9 @@ class AuthApi {
           throw const ApiException('Méthode API non prise en charge.');
       }
     } on TimeoutException {
-      throw const ApiException('Le serveur met trop de temps à répondre.');
+      throw const ApiException('Vérifiez votre connexion internet.');
     } on http.ClientException {
-      throw const ApiException(
-        'Impossible de joindre le serveur. Vérifiez votre connexion et son adresse.',
-      );
+      throw const ApiException('Vérifiez votre connexion internet.');
     }
 
     final decoded = _decodeResponse(response);

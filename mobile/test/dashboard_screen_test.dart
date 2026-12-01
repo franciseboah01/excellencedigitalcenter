@@ -9,7 +9,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
-  testWidgets('shows account details and live catalog counts', (tester) async {
+  testWidgets('shows home shortcuts, live counts, and dynamic profile contact', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: DashboardScreen(
@@ -22,6 +24,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bonjour, Awa'), findsOneWidget);
+    expect(find.byKey(const Key('dashboard-logout-button')), findsNothing);
+    expect(find.text('Mon compte'), findsNothing);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
 
@@ -39,8 +43,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('awa@example.com'), findsOneWidget);
-    expect(find.text('Compte client #42'), findsOneWidget);
+    expect(find.text('Compte client #42'), findsNothing);
     expect(find.text('Membre depuis 30/11/2026'), findsOneWidget);
+    expect(find.text('Sirasso, Korhogo, Côte d’Ivoire'), findsOneWidget);
+    expect(find.byKey(const Key('contact-whatsapp-button')), findsOneWidget);
+    expect(find.byKey(const Key('contact-call-button')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('nav-home-tab')));
     await tester.pumpAndSettle();
@@ -62,7 +69,22 @@ void main() {
   ) async {
     var requests = 0;
     final api = CatalogApi(
-      client: MockClient((_) async {
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/config')) {
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'contact': {
+                  'whatsapp': null,
+                  'phone': null,
+                  'email': null,
+                  'address': null,
+                },
+              },
+            }),
+            200,
+          );
+        }
         requests++;
         if (requests <= 2) {
           return http.Response(
@@ -100,6 +122,23 @@ final _user = AuthenticatedUser(
 CatalogApi _dashboardApi() {
   return CatalogApi(
     client: MockClient((request) async {
+      if (request.url.path.endsWith('/config')) {
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'contact': {
+                'whatsapp': '+225 07 48 74 61 40',
+                'phone': '+225 07 48 74 61 40',
+                'email': 'contact@excellencedc.com',
+                'address': 'Sirasso, Korhogo, Côte d’Ivoire',
+              },
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+
       final items = request.url.path.endsWith('/services')
           ? [_service(1, 'Bureautique'), _service(2, 'Design')]
           : [

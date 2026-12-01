@@ -109,11 +109,11 @@ class FormationEnrollmentsApi {
       }
     } on TimeoutException {
       throw const FormationEnrollmentApiException(
-        'Le serveur met trop de temps à répondre.',
+        'Vérifiez votre connexion internet.',
       );
     } on http.ClientException {
       throw const FormationEnrollmentApiException(
-        'Impossible de joindre le serveur. Vérifiez votre connexion.',
+        'Vérifiez votre connexion internet.',
       );
     }
 

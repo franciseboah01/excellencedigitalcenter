@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\ConfigController;
 use App\Http\Controllers\Api\V1\FormationController;
 use App\Http\Controllers\Api\V1\FormationEnrollmentController;
 use App\Http\Controllers\Api\V1\ServiceController;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
     Route::middleware('throttle:60,1')->group(function (): void {
+        Route::get('/config', [ConfigController::class, 'index']);
         Route::get('/services', [ServiceController::class, 'index']);
         Route::get('/formations', [FormationController::class, 'index']);
     });

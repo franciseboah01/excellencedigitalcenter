@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../models/catalog_item.dart';
+import '../models/contact_info.dart';
 
 class CatalogApiException implements Exception {
   const CatalogApiException(this.message);
@@ -30,6 +31,40 @@ class CatalogApi {
     return items.map(FormationListing.fromJson).toList();
   }
 
+  Future<ContactInfo> fetchContactInfo() async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('${ApiConfig.baseUrl}/config'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const ContactInfo();
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        final data = decoded['data'];
+        if (data is Map<String, dynamic>) {
+          final contact = data['contact'];
+          if (contact is Map<String, dynamic>) {
+            return ContactInfo.fromJson(contact);
+          }
+        }
+      }
+    } on TimeoutException {
+      return const ContactInfo();
+    } on http.ClientException {
+      return const ContactInfo();
+    } on FormatException {
+      return const ContactInfo();
+    }
+
+    return const ContactInfo();
+  }
+
   Future<List<Map<String, dynamic>>> _fetchItems(String endpoint) async {
     late final http.Response response;
 
@@ -41,13 +76,9 @@ class CatalogApi {
           )
           .timeout(const Duration(seconds: 15));
     } on TimeoutException {
-      throw const CatalogApiException(
-        'Le serveur met trop de temps à répondre.',
-      );
+      throw const CatalogApiException('Vérifiez votre connexion internet.');
     } on http.ClientException {
-      throw const CatalogApiException(
-        'Impossible de joindre le catalogue. Vérifiez votre connexion.',
-      );
+      throw const CatalogApiException('Vérifiez votre connexion internet.');
     }
 
     final decoded = _decodeResponse(response);
