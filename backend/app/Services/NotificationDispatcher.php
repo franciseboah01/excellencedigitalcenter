@@ -10,12 +10,17 @@ use Illuminate\Support\Facades\Log;
 
 class NotificationDispatcher
 {
-    public function notifyAll(string $title, string $body, string $category = 'general'): ClientNotification
-    {
+    public function notifyAll(
+        string $title,
+        string $body,
+        string $category = 'general',
+        ?string $actionUrl = null,
+    ): ClientNotification {
         $notification = ClientNotification::create([
             'user_id' => null,
             'title' => $title,
             'body' => $body,
+            'action_url' => $actionUrl,
             'category' => $category,
         ]);
 
@@ -25,12 +30,18 @@ class NotificationDispatcher
         return $notification;
     }
 
-    public function notifyUser(User $user, string $title, string $body, string $category = 'general'): ClientNotification
-    {
+    public function notifyUser(
+        User $user,
+        string $title,
+        string $body,
+        string $category = 'general',
+        ?string $actionUrl = null,
+    ): ClientNotification {
         $notification = ClientNotification::create([
             'user_id' => $user->id,
             'title' => $title,
             'body' => $body,
+            'action_url' => $actionUrl,
             'category' => $category,
         ]);
 

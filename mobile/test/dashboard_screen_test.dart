@@ -23,6 +23,7 @@ void main() {
           user: _user,
           api: _dashboardApi(),
           onLogout: () {},
+          enableAutoRefresh: false,
         ),
       ),
     );
@@ -50,6 +51,7 @@ void main() {
     expect(find.text('awa@example.com'), findsOneWidget);
     expect(find.text('Compte client #42'), findsNothing);
     expect(find.text('Membre depuis 30/11/2026'), findsOneWidget);
+    expect(find.byKey(const Key('edit-profile-button')), findsOneWidget);
     expect(find.text('Sirasso, Korhogo, Côte d’Ivoire'), findsOneWidget);
     expect(find.byKey(const Key('contact-whatsapp-button')), findsOneWidget);
     expect(find.byKey(const Key('contact-call-button')), findsOneWidget);
@@ -92,7 +94,8 @@ void main() {
           );
         }
         if (request.url.path.endsWith('/actualites') ||
-            request.url.path.endsWith('/notifications')) {
+            request.url.path.endsWith('/notifications') ||
+            request.url.path.endsWith('/messages')) {
           return http.Response(jsonEncode({'data': <dynamic>[]}), 200);
         }
         requests++;
@@ -108,7 +111,12 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: DashboardScreen(user: _user, api: api, onLogout: () {}),
+        home: DashboardScreen(
+          user: _user,
+          api: api,
+          onLogout: () {},
+          enableAutoRefresh: false,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -150,7 +158,8 @@ CatalogApi _dashboardApi() {
       }
 
       if (request.url.path.endsWith('/actualites') ||
-          request.url.path.endsWith('/notifications')) {
+          request.url.path.endsWith('/notifications') ||
+          request.url.path.endsWith('/messages')) {
         return http.Response(
           jsonEncode({'data': <dynamic>[]}),
           200,

@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/authenticated_user.dart';
 import '../models/catalog_item.dart';
 import '../models/contact_info.dart';
 import '../models/news_item.dart';
+import '../services/auth_api.dart';
 import '../services/catalog_api.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/service_requests_api.dart';
 import '../theme/edc_theme.dart';
+import 'edit_profile_screen.dart';
 import 'formation_details_screen.dart';
 import 'my_formations_screen.dart';
 import 'service_request_form_screen.dart';
@@ -20,22 +25,30 @@ class DashboardScreen extends StatefulWidget {
     required this.user,
     required this.api,
     required this.onLogout,
+    this.enableAutoRefresh = true,
   });
 
   final AuthenticatedUser user;
   final CatalogApi api;
   final VoidCallback onLogout;
+  final bool enableAutoRefresh;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  static const _seenAnnouncementKey = 'edc_seen_announcement_id';
+  static const _seenNotificationKey = 'edc_seen_notification_id';
+  static const _seenMessageKey = 'edc_seen_message_id';
+
+  late AuthenticatedUser _currentUser;
   int _selectedTab = 0;
   List<ServiceListing> _services = [];
   List<FormationListing> _formations = [];
   List<AnnouncementItem> _announcements = [];
   List<ClientNotificationItem> _notifications = [];
+  List<ChatMessageItem> _messages = [];
   ContactInfo _contactInfo = const ContactInfo();
   String? _catalogError;
   bool _isLoadingCatalog = true;
@@ -45,10 +58,121 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String _serviceSearch = '';
   int _newsFilterIndex = 0;
 
+  int _lastSeenAnnouncementId = 0;
+  int _lastSeenNotificationId = 0;
+  int _lastSeenMessageId = 0;
+
+  final _messageController = TextEditingController();
+  bool _isSendingMessage = false;
+  Timer? _refreshTimer;
+
   @override
   void initState() {
     super.initState();
-    _loadCatalogSummary();
+    _currentUser = widget.user;
+    _initAndLoad();
+    if (widget.enableAutoRefresh) {
+      _refreshTimer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => _refreshActivitySilently(),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initAndLoad() async {
+    await _loadSeenMarkers();
+    await _loadCatalogSummary();
+  }
+
+  Future<void> _loadSeenMarkers() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _lastSeenAnnouncementId = prefs.getInt(_seenAnnouncementKey) ?? 0;
+        _lastSeenNotificationId = prefs.getInt(_seenNotificationKey) ?? 0;
+        _lastSeenMessageId = prefs.getInt(_seenMessageKey) ?? 0;
+      });
+    } catch (_) {
+      // Ignore en cas de stockage indisponible.
+    }
+  }
+
+  Future<void> _markSubTabAsRead(int subTab) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (subTab == 0 && _announcements.isNotEmpty) {
+        final maxId = _announcements
+            .map((e) => e.id)
+            .reduce((a, b) => a > b ? a : b);
+        if (maxId > _lastSeenAnnouncementId) {
+          await prefs.setInt(_seenAnnouncementKey, maxId);
+          if (mounted) setState(() => _lastSeenAnnouncementId = maxId);
+        }
+      } else if (subTab == 1 && _notifications.isNotEmpty) {
+        final maxId = _notifications
+            .map((e) => e.id)
+            .reduce((a, b) => a > b ? a : b);
+        if (maxId > _lastSeenNotificationId) {
+          await prefs.setInt(_seenNotificationKey, maxId);
+          if (mounted) setState(() => _lastSeenNotificationId = maxId);
+        }
+      } else if (subTab == 2) {
+        final adminMessages = _messages.where((m) => m.isFromAdmin).toList();
+        if (adminMessages.isNotEmpty) {
+          final maxId = adminMessages
+              .map((e) => e.id)
+              .reduce((a, b) => a > b ? a : b);
+          if (maxId > _lastSeenMessageId) {
+            await prefs.setInt(_seenMessageKey, maxId);
+            if (mounted) setState(() => _lastSeenMessageId = maxId);
+          }
+        }
+        await widget.api.markMessagesRead();
+      }
+    } catch (_) {
+      // Ignore en cas de stockage indisponible.
+    }
+  }
+
+  int get _unreadAnnouncementsCount =>
+      _announcements.where((a) => a.id > _lastSeenAnnouncementId).length;
+
+  int get _unreadNotificationsCount =>
+      _notifications.where((n) => n.id > _lastSeenNotificationId).length;
+
+  int get _unreadMessagesCount => _messages
+      .where((m) => m.isFromAdmin && m.id > _lastSeenMessageId)
+      .length;
+
+  int get _totalUnreadCount =>
+      _unreadAnnouncementsCount +
+      _unreadNotificationsCount +
+      _unreadMessagesCount;
+
+  Future<void> _refreshActivitySilently() async {
+    if (!mounted) return;
+    final results = await Future.wait([
+      widget.api.fetchAnnouncements(),
+      widget.api.fetchNotifications(),
+      widget.api.fetchMessages(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _announcements = results[0] as List<AnnouncementItem>;
+      _notifications = results[1] as List<ClientNotificationItem>;
+      _messages = results[2] as List<ChatMessageItem>;
+    });
+    if (_selectedTab == 3) {
+      await _markSubTabAsRead(_newsFilterIndex);
+    }
   }
 
   Future<void> _loadCatalogSummary() async {
@@ -66,6 +190,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         widget.api.fetchContactInfo(),
         widget.api.fetchAnnouncements(),
         widget.api.fetchNotifications(),
+        widget.api.fetchMessages(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -74,9 +199,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _contactInfo = results[2] as ContactInfo;
         _announcements = results[3] as List<AnnouncementItem>;
         _notifications = results[4] as List<ClientNotificationItem>;
+        _messages = results[5] as List<ChatMessageItem>;
         _isLoadingCatalog = false;
         _catalogError = null;
       });
+      if (_selectedTab == 3) {
+        await _markSubTabAsRead(_newsFilterIndex);
+      }
     } on CatalogApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -98,14 +227,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  void _selectTab(int index) {
+  void _selectTab(int index, {int? newsSubTab}) {
     setState(() {
       _selectedTab = index;
+      if (newsSubTab != null) {
+        _newsFilterIndex = newsSubTab;
+      }
     });
+    if (index == 3) {
+      _markSubTabAsRead(newsSubTab ?? _newsFilterIndex);
+    }
+  }
+
+  void _selectNewsSubTab(int subTab) {
+    setState(() {
+      _newsFilterIndex = subTab;
+    });
+    _markSubTabAsRead(subTab);
   }
 
   @override
   Widget build(BuildContext context) {
+    final unread = _totalUnreadCount;
+
     return Scaffold(
       backgroundColor: EdcColors.background,
       appBar: _buildAppBar(),
@@ -122,32 +266,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedTab,
         onDestinationSelected: _selectTab,
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             key: Key('nav-home-tab'),
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: 'Accueil',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             key: Key('nav-formations-tab'),
             icon: Icon(Icons.school_outlined),
             selectedIcon: Icon(Icons.school),
             label: 'Formations',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             key: Key('nav-services-tab'),
             icon: Icon(Icons.grid_view_outlined),
             selectedIcon: Icon(Icons.grid_view_rounded),
             label: 'Services',
           ),
           NavigationDestination(
-            key: Key('nav-news-tab'),
-            icon: Icon(Icons.notifications_outlined),
-            selectedIcon: Icon(Icons.notifications),
+            key: const Key('nav-news-tab'),
+            icon: _BadgeIcon(
+              icon: Icons.notifications_outlined,
+              count: unread,
+            ),
+            selectedIcon: _BadgeIcon(icon: Icons.notifications, count: unread),
             label: 'Actualités',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             key: Key('nav-profile-tab'),
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
@@ -195,11 +342,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Actualités et notifications',
-            onPressed: () => _selectTab(3),
-            icon: const Icon(
-              Icons.notifications_outlined,
+            key: const Key('home-notification-bell'),
+            tooltip: 'Actualités, notifications et messages',
+            onPressed: () {
+              final targetSubTab = _unreadMessagesCount > 0
+                  ? 2
+                  : _unreadNotificationsCount > 0
+                  ? 1
+                  : 0;
+              _selectTab(3, newsSubTab: targetSubTab);
+            },
+            icon: _BadgeIcon(
+              icon: Icons.notifications_outlined,
               color: EdcColors.deepBlue,
+              count: _totalUnreadCount,
             ),
           ),
         ],
@@ -226,7 +382,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildHomeTab(BuildContext context) {
-    final firstName = widget.user.name.trim().split(' ').first;
+    final firstName = _currentUser.name.trim().split(' ').first;
 
     return RefreshIndicator(
       onRefresh: _loadCatalogSummary,
@@ -683,32 +839,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildNewsTab(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: _loadCatalogSummary,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        children: [
-          Row(
-            children: [
-              _AutoScrollChip(
-                label: 'Actualités (${_announcements.length})',
-                selected: _newsFilterIndex == 0,
-                onTap: () => setState(() => _newsFilterIndex = 0),
-              ),
-              _AutoScrollChip(
-                label: 'Notifications (${_notifications.length})',
-                selected: _newsFilterIndex == 1,
-                onTap: () => setState(() => _newsFilterIndex = 1),
-              ),
-            ],
+    final annLabel = _unreadAnnouncementsCount > 0
+        ? 'Actualités ($_unreadAnnouncementsCount)'
+        : 'Actualités';
+    final notifLabel = _unreadNotificationsCount > 0
+        ? 'Notifications ($_unreadNotificationsCount)'
+        : 'Notifications';
+    final msgLabel = _unreadMessagesCount > 0
+        ? 'Messages ($_unreadMessagesCount)'
+        : 'Messages';
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _AutoScrollChip(
+                  label: annLabel,
+                  selected: _newsFilterIndex == 0,
+                  onTap: () => _selectNewsSubTab(0),
+                ),
+                _AutoScrollChip(
+                  label: notifLabel,
+                  selected: _newsFilterIndex == 1,
+                  onTap: () => _selectNewsSubTab(1),
+                ),
+                _AutoScrollChip(
+                  label: msgLabel,
+                  selected: _newsFilterIndex == 2,
+                  onTap: () => _selectNewsSubTab(2),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
-          if (_newsFilterIndex == 0)
-            _buildAnnouncementsList()
-          else
-            _buildNotificationsList(),
-        ],
-      ),
+        ),
+        Expanded(
+          child: _newsFilterIndex == 2
+              ? _buildMessagesView()
+              : RefreshIndicator(
+                  onRefresh: _loadCatalogSummary,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                    children: [
+                      if (_newsFilterIndex == 0)
+                        _buildAnnouncementsList()
+                      else
+                        _buildNotificationsList(),
+                    ],
+                  ),
+                ),
+        ),
+      ],
     );
   }
 
@@ -757,63 +941,85 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Column(
       children: [
         for (final item in _announcements) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
+          Builder(
+            builder: (context) {
+              final url = _extractUrl(item.actionUrl, item.body);
+              return Card(
+                child: InkWell(
+                  onTap: url != null ? () => _openExternalLink(url) : null,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: EdcColors.primaryBlue.withValues(
+                                  alpha: 0.1,
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                item.type.toUpperCase(),
+                                style: const TextStyle(
+                                  color: EdcColors.primaryBlue,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            if (item.publishedAt case final date?)
+                              Text(
+                                _formatDate(date),
+                                style: const TextStyle(
+                                  color: EdcColors.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
                         ),
-                        decoration: BoxDecoration(
-                          color: EdcColors.primaryBlue.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          item.type.toUpperCase(),
+                        const SizedBox(height: 10),
+                        Text(
+                          item.title,
                           style: const TextStyle(
-                            color: EdcColors.primaryBlue,
-                            fontSize: 11,
+                            color: EdcColors.deepBlue,
+                            fontSize: 16,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ),
-                      const Spacer(),
-                      if (item.publishedAt case final date?)
+                        const SizedBox(height: 6),
                         Text(
-                          _formatDate(date),
+                          item.body,
                           style: const TextStyle(
-                            color: EdcColors.textMuted,
-                            fontSize: 12,
+                            color: EdcColors.textPrimary,
+                            height: 1.45,
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    item.title,
-                    style: const TextStyle(
-                      color: EdcColors.deepBlue,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                        if (url != null) ...[
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => _openExternalLink(url),
+                              icon: const Icon(Icons.open_in_new, size: 17),
+                              label: const Text('Ouvrir le lien'),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.body,
-                    style: const TextStyle(
-                      color: EdcColors.textPrimary,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 12),
         ],
@@ -866,72 +1072,373 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Column(
       children: [
         for (final notif in _notifications) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(15),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: _notificationColor(
-                        notif.category,
-                      ).withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      _notificationIcon(notif.category),
-                      color: _notificationColor(notif.category),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
+          Builder(
+            builder: (context) {
+              final url = _extractUrl(notif.actionUrl, notif.body);
+              return Card(
+                child: InkWell(
+                  onTap: () => _handleNotificationTap(notif, url),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                notif.title,
-                                style: const TextStyle(
-                                  color: EdcColors.textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14.5,
-                                ),
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: _notificationColor(
+                              notif.category,
+                            ).withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            _notificationIcon(notif.category),
+                            color: _notificationColor(notif.category),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      notif.title,
+                                      style: const TextStyle(
+                                        color: EdcColors.textPrimary,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14.5,
+                                      ),
+                                    ),
+                                  ),
+                                  if (notif.createdAt case final date?)
+                                    Text(
+                                      _formatDate(date),
+                                      style: const TextStyle(
+                                        color: EdcColors.textMuted,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                ],
                               ),
-                            ),
-                            if (notif.createdAt case final date?)
+                              const SizedBox(height: 4),
                               Text(
-                                _formatDate(date),
+                                notif.body,
                                 style: const TextStyle(
                                   color: EdcColors.textMuted,
-                                  fontSize: 11.5,
+                                  height: 1.4,
                                 ),
                               ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          notif.body,
-                          style: const TextStyle(
-                            color: EdcColors.textMuted,
-                            height: 1.4,
+                              if (url != null) ...[
+                                const SizedBox(height: 8),
+                                const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.open_in_new,
+                                      size: 15,
+                                      color: EdcColors.primaryBlue,
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Ouvrir le lien',
+                                      style: TextStyle(
+                                        color: EdcColors.primaryBlue,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ] else if (notif.category == 'message') ...[
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Ouvrir la messagerie →',
+                                  style: TextStyle(
+                                    color: EdcColors.primaryBlue,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 10),
         ],
       ],
     );
+  }
+
+  Widget _buildMessagesView() {
+    return Column(
+      children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _refreshActivitySilently,
+            child: _messages.isEmpty
+                ? ListView(
+                    padding: const EdgeInsets.all(24),
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  color: EdcColors.primaryBlue.withValues(
+                                    alpha: 0.1,
+                                  ),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                                child: const Icon(
+                                  Icons.forum_outlined,
+                                  color: EdcColors.primaryBlue,
+                                  size: 32,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              const Text(
+                                'Discuter avec l’équipe EDC',
+                                style: TextStyle(
+                                  color: EdcColors.deepBlue,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Envoyez un message ci-dessous, un administrateur vous répondra directement ici.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: EdcColors.textMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    itemCount: _messages.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final msg = _messages[index];
+                      final url = _extractUrl(null, msg.body);
+                      final align = msg.isFromAdmin
+                          ? Alignment.centerLeft
+                          : Alignment.centerRight;
+
+                      return Align(
+                        alignment: align,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.78,
+                          ),
+                          child: InkWell(
+                            onTap: url != null
+                                ? () => _openExternalLink(url)
+                                : null,
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
+                              decoration: BoxDecoration(
+                                color: msg.isFromAdmin
+                                    ? Colors.white
+                                    : EdcColors.primaryBlue,
+                                borderRadius: BorderRadius.circular(16),
+                                border: msg.isFromAdmin
+                                    ? Border.all(color: EdcColors.border)
+                                    : null,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (msg.isFromAdmin) ...[
+                                    const Text(
+                                      'EDC · Administration',
+                                      style: TextStyle(
+                                        color: EdcColors.primaryBlue,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  Text(
+                                    msg.body,
+                                    style: TextStyle(
+                                      color: msg.isFromAdmin
+                                          ? EdcColors.textPrimary
+                                          : Colors.white,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                  if (url != null) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Ouvrir le lien ↗',
+                                      style: TextStyle(
+                                        color: msg.isFromAdmin
+                                            ? EdcColors.primaryBlue
+                                            : EdcColors.accentYellow,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                  if (msg.createdAt case final date?) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      _formatDateTime(date),
+                                      style: TextStyle(
+                                        color: msg.isFromAdmin
+                                            ? EdcColors.textMuted
+                                            : Colors.white70,
+                                        fontSize: 10.5,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: EdcColors.border)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('chat-message-input'),
+                  controller: _messageController,
+                  textCapitalization: TextCapitalization.sentences,
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    hintText: 'Écrire un message à EDC...',
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              IconButton.filled(
+                key: const Key('chat-send-button'),
+                onPressed: _isSendingMessage ? null : _sendChatMessage,
+                style: IconButton.styleFrom(
+                  backgroundColor: EdcColors.primaryBlue,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(48, 48),
+                ),
+                icon: _isSendingMessage
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.send_rounded),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _sendChatMessage() async {
+    final text = _messageController.text.trim();
+    if (text.isEmpty) return;
+
+    setState(() => _isSendingMessage = true);
+    try {
+      final created = await widget.api.sendMessage(text);
+      if (!mounted) return;
+      _messageController.clear();
+      setState(() {
+        _messages = [..._messages, created];
+        _isSendingMessage = false;
+      });
+    } on CatalogApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _isSendingMessage = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  void _handleNotificationTap(ClientNotificationItem notif, String? url) {
+    if (url != null) {
+      _openExternalLink(url);
+      return;
+    }
+
+    switch (notif.category) {
+      case 'message':
+        _selectNewsSubTab(2);
+      case 'inscription':
+        _openMyFormations();
+      case 'demande':
+        _openServiceRequests();
+      case 'formation':
+        _selectTab(1);
+      case 'service':
+        _selectTab(2);
+      default:
+        break;
+    }
+  }
+
+  String? _extractUrl(String? explicitUrl, String body) {
+    if (explicitUrl != null && explicitUrl.isNotEmpty) {
+      return explicitUrl;
+    }
+    final match = RegExp(r'https?://[^\s<>"]+').firstMatch(body);
+    return match?.group(0);
+  }
+
+  Future<void> _openExternalLink(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return;
+
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible d’ouvrir le lien : $rawUrl')),
+      );
+    }
   }
 
   IconData _notificationIcon(String category) {
@@ -941,6 +1448,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'inscription' => Icons.check_circle_rounded,
       'demande' => Icons.receipt_long_rounded,
       'annonce' => Icons.campaign_rounded,
+      'message' => Icons.forum_rounded,
       _ => Icons.notifications_rounded,
     };
   }
@@ -952,6 +1460,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'inscription' => const Color(0xFF059669),
       'demande' => EdcColors.brightBlue,
       'annonce' => const Color(0xFF7C3AED),
+      'message' => const Color(0xFF0284C7),
       _ => EdcColors.deepBlue,
     };
   }
@@ -1029,20 +1538,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: 14),
                   _AccountLine(
                     icon: Icons.person_outline,
-                    label: widget.user.name,
+                    label: _currentUser.name,
                   ),
                   const SizedBox(height: 10),
                   _AccountLine(
                     icon: Icons.email_outlined,
-                    label: widget.user.email,
+                    label: _currentUser.email,
                   ),
-                  if (widget.user.createdAt case final createdAt?) ...[
+                  const SizedBox(height: 10),
+                  _AccountLine(
+                    icon: Icons.phone_outlined,
+                    label: _currentUser.phone ?? 'Téléphone non renseigné',
+                  ),
+                  if (_currentUser.createdAt case final createdAt?) ...[
                     const SizedBox(height: 10),
                     _AccountLine(
                       icon: Icons.calendar_today_outlined,
                       label: 'Membre depuis ${_formatDate(createdAt)}',
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    key: const Key('edit-profile-button'),
+                    onPressed: _openEditProfile,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 19),
+                    label: const Text('Modifier mon profil'),
+                  ),
                 ],
               ),
             ),
@@ -1182,6 +1706,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Future<void> _openEditProfile() async {
+    final updated = await Navigator.of(context).push<AuthenticatedUser>(
+      MaterialPageRoute<AuthenticatedUser>(
+        builder: (_) =>
+            EditProfileScreen(user: _currentUser, api: AuthApi()),
+      ),
+    );
+
+    if (!mounted || updated == null) return;
+    setState(() => _currentUser = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Votre profil a bien été mis à jour.')),
+    );
+  }
+
   Future<void> _openWhatsApp(String rawNumber) async {
     final digits = rawNumber.replaceAll(RegExp(r'[^0-9]'), '');
     if (digits.isEmpty) return;
@@ -1304,7 +1843,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ServiceRequestsScreen(
-          user: widget.user,
+          user: _currentUser,
           api: ServiceRequestsApi(),
           catalogApi: widget.api,
           onLogout: widget.onLogout,
@@ -1317,12 +1856,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MyFormationsScreen(
-          user: widget.user,
+          user: _currentUser,
           api: FormationEnrollmentsApi(),
           catalogApi: widget.api,
           onLogout: widget.onLogout,
         ),
       ),
+    );
+  }
+}
+
+class _BadgeIcon extends StatelessWidget {
+  const _BadgeIcon({required this.icon, required this.count, this.color});
+
+  final IconData icon;
+  final int count;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon, color: color),
+        if (count > 0)
+          Positioned(
+            right: -6,
+            top: -5,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+              decoration: BoxDecoration(
+                color: EdcColors.danger,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                count > 99 ? '99+' : '$count',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -1684,6 +2263,15 @@ String _formatDate(DateTime date) {
   final day = localDate.day.toString().padLeft(2, '0');
   final month = localDate.month.toString().padLeft(2, '0');
   return '$day/$month/${localDate.year}';
+}
+
+String _formatDateTime(DateTime date) {
+  final localDate = date.toLocal();
+  final day = localDate.day.toString().padLeft(2, '0');
+  final month = localDate.month.toString().padLeft(2, '0');
+  final hour = localDate.hour.toString().padLeft(2, '0');
+  final minute = localDate.minute.toString().padLeft(2, '0');
+  return '$day/$month/${localDate.year} $hour:$minute';
 }
 
 String _formatPrice(int price) {

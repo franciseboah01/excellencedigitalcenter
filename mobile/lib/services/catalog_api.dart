@@ -142,6 +142,109 @@ class CatalogApi {
     return const [];
   }
 
+  Future<List<ChatMessageItem>> fetchMessages() async {
+    try {
+      final token = await _tokenStorage.read();
+      if (token == null || token.isEmpty) {
+        return const [];
+      }
+
+      final response = await _client
+          .get(
+            Uri.parse('${ApiConfig.baseUrl}/messages'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const [];
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic> && decoded['data'] is List<dynamic>) {
+        return (decoded['data'] as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .map(ChatMessageItem.fromJson)
+            .toList();
+      }
+    } on TimeoutException {
+      return const [];
+    } on http.ClientException {
+      return const [];
+    } on FormatException {
+      return const [];
+    } on TokenStorageException {
+      return const [];
+    }
+
+    return const [];
+  }
+
+  Future<ChatMessageItem> sendMessage(String body) async {
+    final token = await _tokenStorage.read();
+    if (token == null || token.isEmpty) {
+      throw const CatalogApiException(
+        'Votre session a expiré. Reconnectez-vous.',
+      );
+    }
+
+    late final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/messages'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({'body': body.trim()}),
+          )
+          .timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw const CatalogApiException('Vérifiez votre connexion internet.');
+    } on http.ClientException {
+      throw const CatalogApiException('Vérifiez votre connexion internet.');
+    }
+
+    final decoded = _decodeResponse(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded['message'];
+      throw CatalogApiException(
+        message is String ? message : 'Impossible d’envoyer le message.',
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const CatalogApiException('Réponse serveur invalide.');
+    }
+
+    return ChatMessageItem.fromJson(data);
+  }
+
+  Future<void> markMessagesRead() async {
+    try {
+      final token = await _tokenStorage.read();
+      if (token == null || token.isEmpty) return;
+
+      await _client
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/messages/read'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Silencieux : l'état lu reste synchronisé localement.
+    }
+  }
+
   Future<List<Map<String, dynamic>>> _fetchItems(String endpoint) async {
     late final http.Response response;
 

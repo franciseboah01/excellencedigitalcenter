@@ -573,6 +573,59 @@ class AdminAccessTest extends TestCase
             ->assertJsonFragment(['title' => 'Bienvenue chez EDC']);
     }
 
+    public function test_client_can_update_phone_and_password_and_exchange_messages_with_admin(): void
+    {
+        $admin = $this->createAdmin();
+        $client = User::factory()->create([
+            'name' => 'Awa Traoré',
+            'email' => 'awa.client@example.com',
+            'password' => 'old-password-123',
+        ]);
+        $token = $client->createToken('mobile')->plainTextToken;
+
+        $this->withToken($token)
+            ->patchJson('/api/v1/user/profile', [
+                'name' => 'Nom Interdit',
+                'email' => 'hack@example.com',
+                'phone' => '+225 07 00 11 22 33',
+                'current_password' => 'old-password-123',
+                'password' => 'new-password-456',
+                'password_confirmation' => 'new-password-456',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Awa Traoré')
+            ->assertJsonPath('data.email', 'awa.client@example.com')
+            ->assertJsonPath('data.phone', '+225 07 00 11 22 33');
+
+        $this->assertTrue(Hash::check('new-password-456', $client->fresh()->password));
+
+        $this->withToken($token)
+            ->postJson('/api/v1/messages', [
+                'body' => 'Bonjour EDC, j’ai une question sur la formation.',
+            ])
+            ->assertCreated();
+
+        $this->actingAs($admin)
+            ->post(route('admin.announcements.messages.send'), [
+                'client_id' => $client->id,
+                'body' => 'Bonjour Awa, comment pouvons-nous vous aider ?',
+            ])
+            ->assertRedirect(route('admin.announcements.index', ['tab' => 'messages', 'client_id' => $client->id]));
+
+        auth('web')->logout();
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/messages')
+            ->assertOk()
+            ->assertJsonFragment(['body' => 'Bonjour EDC, j’ai une question sur la formation.'])
+            ->assertJsonFragment(['body' => 'Bonjour Awa, comment pouvons-nous vous aider ?']);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/messages/read')
+            ->assertOk();
+    }
+
     private function createAdmin(): User
     {
         $admin = User::factory()->create(['is_active' => true]);

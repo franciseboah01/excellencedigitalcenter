@@ -71,16 +71,7 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mes demandes'),
-        actions: [
-          IconButton(
-            tooltip: 'Se déconnecter',
-            onPressed: widget.onLogout,
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Mes demandes')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null

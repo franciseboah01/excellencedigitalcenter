@@ -72,16 +72,7 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: EdcColors.background,
-      appBar: AppBar(
-        title: const Text('Mes formations'),
-        actions: [
-          IconButton(
-            tooltip: 'Se déconnecter',
-            onPressed: widget.onLogout,
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Mes formations')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null

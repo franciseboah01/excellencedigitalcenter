@@ -20,6 +20,7 @@ class AnnouncementController extends Controller
                 'id' => $item->id,
                 'title' => $item->title,
                 'body' => $item->body,
+                'action_url' => $item->action_url,
                 'type' => $item->type,
                 'published_at' => ($item->published_at ?? $item->created_at)?->toIso8601String(),
             ]);

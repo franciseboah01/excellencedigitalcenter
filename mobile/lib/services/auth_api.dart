@@ -77,6 +77,34 @@ class AuthApi {
     }
   }
 
+  Future<AuthenticatedUser> updateProfile({
+    String? phone,
+    String? currentPassword,
+    String? newPassword,
+    String? passwordConfirmation,
+  }) async {
+    final token = await _tokenStorage.read();
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Votre session a expiré. Reconnectez-vous.');
+    }
+
+    final body = <String, String>{'phone': phone?.trim() ?? ''};
+    if (newPassword != null && newPassword.isNotEmpty) {
+      body['current_password'] = currentPassword ?? '';
+      body['password'] = newPassword;
+      body['password_confirmation'] = passwordConfirmation ?? '';
+    }
+
+    final response = await _request(
+      'PATCH',
+      '/user/profile',
+      body: body,
+      token: token,
+    );
+
+    return _parseUser(response);
+  }
+
   Future<void> logout() async {
     final token = await _tokenStorage.read();
     if (token == null) {
@@ -137,6 +165,10 @@ class AuthApi {
         case 'POST':
           response = await _client
               .post(uri, headers: headers, body: jsonEncode(body))
+              .timeout(const Duration(seconds: 15));
+        case 'PATCH':
+          response = await _client
+              .patch(uri, headers: headers, body: jsonEncode(body))
               .timeout(const Duration(seconds: 15));
         default:
           throw const ApiException('Méthode API non prise en charge.');

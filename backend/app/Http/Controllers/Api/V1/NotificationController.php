@@ -28,6 +28,7 @@ class NotificationController extends Controller
                 'id' => $item->id,
                 'title' => $item->title,
                 'body' => $item->body,
+                'action_url' => $item->action_url,
                 'category' => $item->category,
                 'created_at' => $item->created_at?->toIso8601String(),
             ]);

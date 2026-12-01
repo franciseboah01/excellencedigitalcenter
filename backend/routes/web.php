@@ -71,5 +71,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('announcements.destroy');
         Route::post('/actualites/notifications', [AnnouncementController::class, 'sendNotification'])
             ->name('announcements.notifications.send');
+        Route::post('/actualites/messages', [AnnouncementController::class, 'sendMessage'])
+            ->name('announcements.messages.send');
     });
 });
