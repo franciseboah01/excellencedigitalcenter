@@ -5,16 +5,76 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Administration EDC')</title>
     <style>
-        :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0f0f1a; color: #f3f4f6; }
+        :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f0f1a; color: #f3f4f6; }
         * { box-sizing: border-box; }
-        body { margin: 0; }
+        body { margin: 0; min-height: 100vh; }
         a { color: #b6b0ff; text-decoration: none; }
         a:hover { color: #fff; }
-        header { background: #1a1a2e; border-bottom: 1px solid #34344d; }
-        .nav, main { width: min(1120px, calc(100% - 32px)); margin: auto; }
-        .nav { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-        .nav-links { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
-        main { padding: 28px 0 56px; }
+        .admin-shell { display: flex; min-height: 100vh; }
+        .sidebar {
+            width: 256px;
+            flex-shrink: 0;
+            background: #1a1a2e;
+            border-right: 1px solid #34344d;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 20px 16px;
+            overflow-y: auto;
+        }
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 4px 8px 18px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #34344d;
+            color: #fff;
+            font-weight: 700;
+        }
+        .brand-mark {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: #6c63ff;
+            display: grid;
+            place-items: center;
+            font-size: .82rem;
+            font-weight: 800;
+            letter-spacing: .03em;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        .sidebar-nav { display: flex; flex-direction: column; gap: 4px; }
+        .sidebar-link {
+            display: block;
+            padding: 10px 12px;
+            border-radius: 8px;
+            color: #c9c6e8;
+            font-weight: 500;
+            transition: background-color .15s ease, color .15s ease;
+        }
+        .sidebar-link:hover { background: #262642; color: #fff; }
+        .sidebar-link.current { background: #6c63ff; color: #fff; font-weight: 600; }
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 16px;
+            border-top: 1px solid #34344d;
+        }
+        .sidebar-user {
+            font-size: .85rem;
+            color: #aaa9bd;
+            margin: 0 0 10px;
+            padding: 0 4px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .sidebar-footer button { width: 100%; }
+        main { flex: 1; min-width: 0; padding: 32px 36px 56px; }
+        .content-inner { width: min(1120px, 100%); margin: 0 auto; }
         h1 { margin-top: 0; }
         .card, table { background: #1a1a2e; border: 1px solid #34344d; border-radius: 12px; }
         .card { padding: 20px; }
@@ -44,44 +104,74 @@
         .badge.inactive { color: #ff9b9b; }
         .muted { color: #aaa9bd; }
         .pagination { margin-top: 18px; }
-        @media (max-width: 700px) { .nav { align-items: flex-start; flex-direction: column; padding: 14px 0; } .toolbar { align-items: flex-start; flex-direction: column; } }
+        @media (max-width: 820px) {
+            .admin-shell { flex-direction: column; }
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: static;
+                border-right: 0;
+                border-bottom: 1px solid #34344d;
+                padding: 16px;
+            }
+            .sidebar-nav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+            .sidebar-link { padding: 8px 11px; font-size: .92rem; }
+            .sidebar-footer { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+            .sidebar-user { margin: 0; }
+            .sidebar-footer button { width: auto; }
+            main { padding: 24px 16px 48px; }
+            .toolbar { align-items: flex-start; flex-direction: column; }
+        }
     </style>
 </head>
 <body>
-    <header>
-        <div class="nav">
-            <a href="{{ route('admin.dashboard') }}"><strong>EDC · Administration</strong></a>
-            <nav class="nav-links" aria-label="Navigation principale">
-                <a href="{{ route('admin.dashboard') }}">Tableau de bord</a>
-                <a href="{{ route('admin.users.index') }}">Utilisateurs</a>
-                <a href="{{ route('admin.categories.index') }}">Catégories</a>
-                <a href="{{ route('admin.services.index') }}">Services</a>
-                <a href="{{ route('admin.modules.index') }}">Modules</a>
-                <a href="{{ route('admin.formations.index') }}">Formations</a>
-                <a href="{{ route('admin.service-requests.index') }}">Demandes</a>
-                <a href="{{ route('admin.formation-enrollments.index') }}">Inscriptions</a>
-                <form method="post" action="{{ route('admin.logout') }}" class="inline">
+    <div class="admin-shell">
+        <aside class="sidebar">
+            <a class="sidebar-brand" href="{{ route('admin.dashboard') }}">
+                <span class="brand-mark" aria-hidden="true">EDC</span>
+                <span>Administration</span>
+            </a>
+
+            <nav class="sidebar-nav" aria-label="Navigation principale">
+                <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'current' : '' }}" href="{{ route('admin.dashboard') }}">Tableau de bord</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.users.*') ? 'current' : '' }}" href="{{ route('admin.users.index') }}">Utilisateurs</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.categories.*') ? 'current' : '' }}" href="{{ route('admin.categories.index') }}">Catégories</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.services.*') ? 'current' : '' }}" href="{{ route('admin.services.index') }}">Services</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.modules.*') ? 'current' : '' }}" href="{{ route('admin.modules.index') }}">Modules</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.formations.*') ? 'current' : '' }}" href="{{ route('admin.formations.index') }}">Formations</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.service-requests.*') ? 'current' : '' }}" href="{{ route('admin.service-requests.index') }}">Demandes</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.formation-enrollments.*') ? 'current' : '' }}" href="{{ route('admin.formation-enrollments.index') }}">Inscriptions</a>
+            </nav>
+
+            <div class="sidebar-footer">
+                @auth
+                    <p class="sidebar-user" title="{{ auth()->user()->email }}">{{ auth()->user()->name }}</p>
+                @endauth
+                <form method="post" action="{{ route('admin.logout') }}">
                     @csrf
                     <button class="secondary" type="submit">Déconnexion</button>
                 </form>
-            </nav>
-        </div>
-    </header>
-    <main>
-        @if (session('success'))
-            <div class="notice" role="status">{{ session('success') }}</div>
-        @endif
-        @if ($errors->any())
-            <div class="error-box" role="alert">
-                <strong>Vérifiez les informations saisies.</strong>
-                <ul>
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
             </div>
-        @endif
-        @yield('content')
-    </main>
+        </aside>
+
+        <main>
+            <div class="content-inner">
+                @if (session('success'))
+                    <div class="notice" role="status">{{ session('success') }}</div>
+                @endif
+                @if ($errors->any())
+                    <div class="error-box" role="alert">
+                        <strong>Vérifiez les informations saisies.</strong>
+                        <ul>
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+                @yield('content')
+            </div>
+        </main>
+    </div>
 </body>
 </html>
