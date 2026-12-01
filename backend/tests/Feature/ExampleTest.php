@@ -14,6 +14,10 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response
+            ->assertStatus(200)
+            ->assertSee('Excellence Digital Center')
+            ->assertSee("Se connecter en tant qu'administrateur", false)
+            ->assertSee(route('admin.login'), false);
     }
 }
