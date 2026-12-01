@@ -311,7 +311,12 @@ class AdminAccessTest extends TestCase
         $this->actingAs($this->createAdmin())
             ->get(route('admin.users.index'))
             ->assertOk()
-            ->assertSee('Créer un administrateur');
+            ->assertSee('Ajouter')
+            ->assertSee(route('admin.users.create'), false);
+
+        $this->get(route('admin.users.create'))
+            ->assertOk()
+            ->assertSee('Ajouter un utilisateur');
 
         $this->post(route('admin.users.admins.store'), [
             'name' => 'Administratrice EDC',
@@ -329,6 +334,92 @@ class AdminAccessTest extends TestCase
             'a-strong-admin-password',
             $admin->password,
         ));
+    }
+
+    public function test_admin_can_create_update_and_delete_user_accounts(): void
+    {
+        $admin = $this->createAdmin();
+        $this->actingAs($admin);
+
+        $this->post(route('admin.users.store'), [
+            'name' => 'Client Test',
+            'email' => 'CLIENT.TEST@EXAMPLE.COM',
+            'role' => 'client',
+            'password' => 'clientpass123',
+            'password_confirmation' => 'clientpass123',
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.users.index'))
+            ->assertSessionHas('success', 'Le compte utilisateur a été créé.');
+
+        $user = User::query()->where('email', 'client.test@example.com')->firstOrFail();
+        $this->assertSame('client', $user->role);
+        $this->assertTrue($user->is_active);
+
+        $this->get(route('admin.users.edit', $user))
+            ->assertOk()
+            ->assertSee('Modifier un utilisateur');
+
+        $this->put(route('admin.users.update', $user), [
+            'name' => 'Client Modifié',
+            'email' => 'client.modifie@example.com',
+            'role' => 'admin',
+            'password' => '',
+            'password_confirmation' => '',
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.users.index'))
+            ->assertSessionHas('success', 'Le compte utilisateur a été mis à jour.');
+
+        $user->refresh();
+        $this->assertSame('Client Modifié', $user->name);
+        $this->assertSame('client.modifie@example.com', $user->email);
+        $this->assertSame('admin', $user->role);
+
+        $this->put(route('admin.users.update', $admin), [
+            'name' => $admin->name,
+            'email' => $admin->email,
+            'role' => 'client',
+            'password' => '',
+            'password_confirmation' => '',
+            'is_active' => '1',
+        ])->assertSessionHasErrors('user');
+
+        $this->delete(route('admin.users.destroy', $admin))
+            ->assertSessionHasErrors('user');
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+
+        $this->delete(route('admin.users.destroy', $user))
+            ->assertRedirect(route('admin.users.index'))
+            ->assertSessionHas('success', 'Le compte utilisateur a été supprimé.');
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    }
+
+    public function test_admin_cannot_delete_user_with_existing_requests_or_enrollments(): void
+    {
+        $admin = $this->createAdmin();
+        $category = Category::create([
+            'name' => 'Web',
+            'slug' => 'web',
+            'is_active' => true,
+        ]);
+        $service = Service::create([
+            'category_id' => $category->id,
+            'title' => 'Site vitrine',
+            'slug' => 'site-vitrine',
+            'description' => 'Création de site.',
+            'is_active' => true,
+        ]);
+        $client = User::factory()->create();
+        $client->serviceRequests()->create([
+            'service_id' => $service->id,
+            'description' => 'Besoin d’un site.',
+            'status' => ServiceRequest::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.users.destroy', $client))
+            ->assertSessionHasErrors('user');
+
+        $this->assertDatabaseHas('users', ['id' => $client->id]);
     }
 
     public function test_admin_creation_rejects_duplicate_emails_short_passwords_and_mismatches(): void

@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -28,8 +29,125 @@ class UserController extends Controller
         return view('admin.users.index', compact('users'));
     }
 
+    public function create(): View
+    {
+        return view('admin.users.form', [
+            'user' => null,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $request->merge([
+            'email' => Str::lower(trim((string) $request->input('email'))),
+        ]);
+
+        $minPasswordLength = $request->input('role') === 'admin' ? 12 : 8;
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
+            'role' => ['required', Rule::in(['client', 'admin'])],
+            'password' => ['required', 'string', 'min:'.$minPasswordLength, 'confirmed'],
+            'is_active' => ['required', 'boolean'],
+        ], [
+            'name.required' => 'Le nom est obligatoire.',
+            'name.max' => 'Le nom ne peut pas dépasser 255 caractères.',
+            'email.required' => 'L’adresse e-mail est obligatoire.',
+            'email.email' => 'Saisissez une adresse e-mail valide.',
+            'email.unique' => 'Cette adresse e-mail est déjà utilisée.',
+            'role.in' => 'Le rôle sélectionné est invalide.',
+            'password.required' => 'Le mot de passe est obligatoire.',
+            'password.min' => $minPasswordLength === 12
+                ? 'Le mot de passe administrateur doit contenir au moins 12 caractères.'
+                : 'Le mot de passe doit contenir au moins 8 caractères.',
+            'password.confirmed' => 'Les mots de passe ne correspondent pas.',
+        ]);
+
+        $user = new User;
+        $user->name = $validated['name'];
+        $user->email = $validated['email'];
+        $user->password = $validated['password'];
+        $user->role = $validated['role'];
+        $user->is_active = (bool) $validated['is_active'];
+        $user->save();
+
+        return redirect()
+            ->route('admin.users.index')
+            ->with('success', $user->role === 'admin'
+                ? 'Le compte administrateur a été créé.'
+                : 'Le compte utilisateur a été créé.');
+    }
+
+    public function edit(User $user): View
+    {
+        return view('admin.users.form', [
+            'user' => $user,
+        ]);
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $request->merge([
+            'email' => Str::lower(trim((string) $request->input('email'))),
+        ]);
+
+        $targetRole = $request->input('role', $user->role);
+        $minPasswordLength = $targetRole === 'admin' ? 12 : 8;
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'role' => ['required', Rule::in(['client', 'admin'])],
+            'password' => ['nullable', 'string', 'min:'.$minPasswordLength, 'confirmed'],
+            'is_active' => ['required', 'boolean'],
+        ], [
+            'name.required' => 'Le nom est obligatoire.',
+            'name.max' => 'Le nom ne peut pas dépasser 255 caractères.',
+            'email.required' => 'L’adresse e-mail est obligatoire.',
+            'email.email' => 'Saisissez une adresse e-mail valide.',
+            'email.unique' => 'Cette adresse e-mail est déjà utilisée.',
+            'role.in' => 'Le rôle sélectionné est invalide.',
+            'password.min' => $minPasswordLength === 12
+                ? 'Le mot de passe administrateur doit contenir au moins 12 caractères.'
+                : 'Le mot de passe doit contenir au moins 8 caractères.',
+            'password.confirmed' => 'Les mots de passe ne correspondent pas.',
+        ]);
+
+        if ($request->user()->is($user) && ($validated['role'] !== 'admin' || ! (bool) $validated['is_active'])) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'user' => 'Vous ne pouvez pas retirer votre propre rôle administrateur ni suspendre votre propre compte.',
+                ]);
+        }
+
+        $user->name = $validated['name'];
+        $user->email = $validated['email'];
+        $user->role = $validated['role'];
+        $user->is_active = (bool) $validated['is_active'];
+
+        if (filled($validated['password'] ?? null)) {
+            $user->password = $validated['password'];
+        }
+
+        $user->save();
+
+        if (! $user->is_active) {
+            $user->tokens()->delete();
+        }
+
+        return redirect()
+            ->route('admin.users.index')
+            ->with('success', 'Le compte utilisateur a été mis à jour.');
+    }
+
     public function storeAdmin(Request $request): RedirectResponse
     {
+        $request->merge([
+            'email' => Str::lower(trim((string) $request->input('email'))),
+        ]);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
@@ -46,7 +164,7 @@ class UserController extends Controller
 
         $admin = new User;
         $admin->name = $validated['name'];
-        $admin->email = Str::lower($validated['email']);
+        $admin->email = $validated['email'];
         $admin->password = $validated['password'];
         $admin->role = 'admin';
         $admin->is_active = true;
@@ -77,5 +195,27 @@ class UserController extends Controller
         }
 
         return back()->with('success', 'Le statut du compte a été mis à jour.');
+    }
+
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        if ($request->user()->is($user)) {
+            return back()->withErrors([
+                'user' => 'Vous ne pouvez pas supprimer votre propre compte.',
+            ]);
+        }
+
+        if ($user->serviceRequests()->exists() || $user->formationEnrollments()->exists()) {
+            return back()->withErrors([
+                'user' => 'Ce compte ne peut pas être supprimé car il possède des demandes ou des inscriptions. Vous pouvez le suspendre à la place.',
+            ]);
+        }
+
+        $user->tokens()->delete();
+        $user->delete();
+
+        return redirect()
+            ->route('admin.users.index')
+            ->with('success', 'Le compte utilisateur a été supprimé.');
     }
 }

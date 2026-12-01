@@ -92,18 +92,75 @@
         textarea { min-height: 120px; resize: vertical; }
         .field { margin-bottom: 16px; }
         .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-        button, .button { display: inline-block; padding: 9px 13px; border: 0; border-radius: 8px; background: #6c63ff; color: #fff; font: inherit; cursor: pointer; }
+        button, .button { display: inline-block; padding: 9px 13px; border: 0; border-radius: 8px; background: #6c63ff; color: #fff; font: inherit; cursor: pointer; transition: background-color .15s ease, opacity .15s ease; }
+        button:hover, .button:hover { background: #7d75ff; color: #fff; }
         button.secondary, .button.secondary { background: #36364d; }
+        button.secondary:hover, .button.secondary:hover { background: #464662; }
         button.danger { background: #a8324a; }
+        button.danger:hover { background: #bf3b56; }
         .inline { display: inline; }
-        .notice { padding: 12px 14px; margin-bottom: 16px; border-radius: 8px; background: #173a32; }
-        .error { color: #ff9b9b; }
-        .error-box { background: #48232b; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; }
+        .notice { padding: 12px 14px; margin-bottom: 16px; border-radius: 8px; background: #173a32; border: 1px solid #255b4e; }
+        .error { color: #ff9b9b; margin-top: 6px; font-size: .9rem; }
+        .error-box { background: #48232b; border: 1px solid #6e3440; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; }
         .badge { display: inline-block; border-radius: 20px; padding: 4px 9px; background: #36364d; font-size: .85rem; }
         .badge.active { color: #8be6bf; }
         .badge.inactive { color: #ff9b9b; }
         .muted { color: #aaa9bd; }
         .pagination { margin-top: 18px; }
+
+        /* Boîte de dialogue de confirmation stylisée */
+        dialog.confirm-dialog {
+            width: min(440px, calc(100% - 32px));
+            padding: 0;
+            border: 1px solid #3c3c5c;
+            border-radius: 16px;
+            background: #1a1a2e;
+            color: #f3f4f6;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+            overflow: hidden;
+        }
+        dialog.confirm-dialog::backdrop {
+            background: rgba(8, 8, 18, 0.72);
+            backdrop-filter: blur(4px);
+        }
+        dialog.confirm-dialog[open] {
+            animation: edc-dialog-in .16s ease-out;
+        }
+        @keyframes edc-dialog-in {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .confirm-body { padding: 24px 24px 18px; }
+        .confirm-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+        .confirm-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            font-weight: 800;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+            background: rgba(108, 99, 255, 0.18);
+            color: #c9c5ff;
+            border: 1px solid rgba(108, 99, 255, 0.35);
+        }
+        .confirm-icon.danger {
+            background: rgba(168, 50, 74, 0.2);
+            color: #ff9b9b;
+            border-color: rgba(168, 50, 74, 0.45);
+        }
+        .confirm-title { margin: 0; font-size: 1.12rem; }
+        .confirm-message { margin: 0; color: #c2c1d6; line-height: 1.55; font-size: .95rem; }
+        .confirm-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 16px 24px;
+            background: #141426;
+            border-top: 1px solid #2b2b44;
+        }
+
         @media (max-width: 820px) {
             .admin-shell { flex-direction: column; }
             .sidebar {
@@ -147,7 +204,14 @@
                 @auth
                     <p class="sidebar-user" title="{{ auth()->user()->email }}">{{ auth()->user()->name }}</p>
                 @endauth
-                <form method="post" action="{{ route('admin.logout') }}">
+                <form
+                    method="post"
+                    action="{{ route('admin.logout') }}"
+                    data-confirm="Voulez-vous vraiment vous déconnecter de l’espace d’administration ?"
+                    data-confirm-title="Déconnexion"
+                    data-confirm-button="Se déconnecter"
+                    data-confirm-variant="primary"
+                >
                     @csrf
                     <button class="secondary" type="submit">Déconnexion</button>
                 </form>
@@ -173,5 +237,85 @@
             </div>
         </main>
     </div>
+
+    <dialog id="edc-confirm-dialog" class="confirm-dialog" aria-labelledby="edc-confirm-title" aria-describedby="edc-confirm-message">
+        <div class="confirm-body">
+            <div class="confirm-header">
+                <span id="edc-confirm-icon" class="confirm-icon" aria-hidden="true">!</span>
+                <h2 id="edc-confirm-title" class="confirm-title">Confirmation</h2>
+            </div>
+            <p id="edc-confirm-message" class="confirm-message"></p>
+        </div>
+        <div class="confirm-footer">
+            <button type="button" class="secondary" id="edc-confirm-cancel">Annuler</button>
+            <button type="button" id="edc-confirm-accept">Confirmer</button>
+        </div>
+    </dialog>
+
+    <script>
+        (function () {
+            const dialog = document.getElementById('edc-confirm-dialog');
+            if (!dialog || typeof dialog.showModal !== 'function') {
+                return;
+            }
+
+            const titleEl = document.getElementById('edc-confirm-title');
+            const messageEl = document.getElementById('edc-confirm-message');
+            const iconEl = document.getElementById('edc-confirm-icon');
+            const cancelBtn = document.getElementById('edc-confirm-cancel');
+            const acceptBtn = document.getElementById('edc-confirm-accept');
+            let pendingForm = null;
+
+            document.addEventListener('submit', function (event) {
+                const form = event.target;
+                if (!(form instanceof HTMLFormElement) || !form.dataset.confirm || form.dataset.confirmed === 'true') {
+                    return;
+                }
+
+                event.preventDefault();
+                pendingForm = form;
+
+                const isDanger = form.dataset.confirmVariant === 'danger';
+                titleEl.textContent = form.dataset.confirmTitle || 'Confirmation';
+                messageEl.textContent = form.dataset.confirm;
+                acceptBtn.textContent = form.dataset.confirmButton || 'Confirmer';
+                acceptBtn.className = isDanger ? 'danger' : '';
+                iconEl.className = isDanger ? 'confirm-icon danger' : 'confirm-icon';
+                iconEl.textContent = isDanger ? '!' : '?';
+
+                dialog.showModal();
+                cancelBtn.focus();
+            });
+
+            cancelBtn.addEventListener('click', function () {
+                pendingForm = null;
+                dialog.close();
+            });
+
+            acceptBtn.addEventListener('click', function () {
+                if (!pendingForm) {
+                    dialog.close();
+                    return;
+                }
+
+                const formToSubmit = pendingForm;
+                pendingForm = null;
+                dialog.close();
+                formToSubmit.dataset.confirmed = 'true';
+                formToSubmit.submit();
+            });
+
+            dialog.addEventListener('click', function (event) {
+                if (event.target === dialog) {
+                    pendingForm = null;
+                    dialog.close();
+                }
+            });
+
+            dialog.addEventListener('cancel', function () {
+                pendingForm = null;
+            });
+        })();
+    </script>
 </body>
 </html>

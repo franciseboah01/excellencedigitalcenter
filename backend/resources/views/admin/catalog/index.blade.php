@@ -42,7 +42,15 @@
                             <td>
                                 <div class="actions">
                                     <a class="button secondary" href="{{ route($routePrefix.'.edit', $item) }}">Modifier</a>
-                                    <form method="post" action="{{ route($routePrefix.'.destroy', $item) }}" class="inline">
+                                    <form
+                                        method="post"
+                                        action="{{ route($routePrefix.'.destroy', $item) }}"
+                                        class="inline"
+                                        data-confirm="Voulez-vous vraiment supprimer cet élément ? Cette action est irréversible."
+                                        data-confirm-title="Supprimer cet élément ?"
+                                        data-confirm-button="Supprimer"
+                                        data-confirm-variant="danger"
+                                    >
                                         @csrf
                                         @method('DELETE')
                                         <button class="danger" type="submit">Supprimer</button>

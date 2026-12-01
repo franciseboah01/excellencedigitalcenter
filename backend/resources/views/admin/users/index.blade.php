@@ -3,40 +3,25 @@
 @section('title', 'Utilisateurs · Administration EDC')
 
 @section('content')
-    <h1>Utilisateurs</h1>
-    <p class="muted">Les comptes administrateur sont distincts des comptes clients et peuvent se connecter à cet espace.</p>
-
-    <section class="card" style="margin-bottom: 18px">
-        <h2>Créer un administrateur</h2>
-        <p class="muted">Un compte dédié sera créé avec le rôle administrateur. Choisissez un mot de passe d’au moins 12 caractères.</p>
-        <form method="post" action="{{ route('admin.users.admins.store') }}">
-            @csrf
-            <div class="field">
-                <label for="admin-name">Nom</label>
-                <input id="admin-name" name="name" value="{{ old('name') }}" autocomplete="name" required>
-            </div>
-            <div class="field">
-                <label for="admin-email">Adresse e-mail</label>
-                <input id="admin-email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required>
-            </div>
-            <div class="field">
-                <label for="admin-password">Mot de passe</label>
-                <input id="admin-password" name="password" type="password" minlength="12" autocomplete="new-password" required>
-            </div>
-            <div class="field">
-                <label for="admin-password-confirmation">Confirmer le mot de passe</label>
-                <input id="admin-password-confirmation" name="password_confirmation" type="password" minlength="12" autocomplete="new-password" required>
-            </div>
-            <button type="submit">Créer le compte administrateur</button>
-        </form>
-    </section>
+    <div class="toolbar">
+        <div>
+            <h1>Utilisateurs</h1>
+            <p class="muted">Gestion des comptes clients et administrateurs EDC.</p>
+        </div>
+        <a class="button" href="{{ route('admin.users.create') }}">Ajouter</a>
+    </div>
 
     <form method="get" class="card" style="margin-bottom: 18px">
-        <div class="field">
-            <label for="search">Rechercher par nom ou e-mail</label>
-            <input id="search" name="search" value="{{ request('search') }}">
+        <div class="actions" style="align-items: flex-end">
+            <div style="flex: 1; min-width: 220px">
+                <label for="search">Rechercher par nom ou e-mail</label>
+                <input id="search" name="search" value="{{ request('search') }}" placeholder="Nom ou adresse e-mail...">
+            </div>
+            <button type="submit">Rechercher</button>
+            @if (request()->filled('search'))
+                <a class="button secondary" href="{{ route('admin.users.index') }}">Réinitialiser</a>
+            @endif
         </div>
-        <button type="submit">Rechercher</button>
     </form>
 
     <div class="table-wrap">
@@ -48,7 +33,7 @@
                     <th>Rôle</th>
                     <th>État</th>
                     <th>Inscription</th>
-                    <th>Action</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -64,18 +49,42 @@
                         </td>
                         <td>{{ $user->created_at?->format('d/m/Y') ?? '—' }}</td>
                         <td>
-                            @if (auth()->id() === $user->id)
-                                <span class="muted">Compte courant</span>
-                            @else
-                                <form method="post" action="{{ route('admin.users.status', $user) }}">
-                                    @csrf
-                                    @method('PATCH')
-                                    <input type="hidden" name="is_active" value="{{ $user->is_active ? '0' : '1' }}">
-                                    <button class="{{ $user->is_active ? 'danger' : 'secondary' }}" type="submit">
-                                        {{ $user->is_active ? 'Suspendre' : 'Réactiver' }}
-                                    </button>
-                                </form>
-                            @endif
+                            <div class="actions">
+                                <a class="button secondary" href="{{ route('admin.users.edit', $user) }}">Modifier</a>
+                                @if (auth()->id() === $user->id)
+                                    <span class="badge">Compte courant</span>
+                                @else
+                                    <form
+                                        method="post"
+                                        action="{{ route('admin.users.status', $user) }}"
+                                        class="inline"
+                                        data-confirm="{{ $user->is_active ? 'Voulez-vous vraiment suspendre le compte de '.$user->name.' ? Ses sessions API actives seront immédiatement révoquées.' : 'Voulez-vous réactiver le compte de '.$user->name.' ?' }}"
+                                        data-confirm-title="{{ $user->is_active ? 'Suspendre ce compte ?' : 'Réactiver ce compte ?' }}"
+                                        data-confirm-button="{{ $user->is_active ? 'Suspendre' : 'Réactiver' }}"
+                                        data-confirm-variant="{{ $user->is_active ? 'danger' : 'primary' }}"
+                                    >
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="is_active" value="{{ $user->is_active ? '0' : '1' }}">
+                                        <button class="secondary" type="submit">
+                                            {{ $user->is_active ? 'Suspendre' : 'Réactiver' }}
+                                        </button>
+                                    </form>
+                                    <form
+                                        method="post"
+                                        action="{{ route('admin.users.destroy', $user) }}"
+                                        class="inline"
+                                        data-confirm="Voulez-vous vraiment supprimer définitivement le compte de {{ $user->name }} ({{ $user->email }}) ? Cette action est irréversible."
+                                        data-confirm-title="Supprimer ce compte ?"
+                                        data-confirm-button="Supprimer"
+                                        data-confirm-variant="danger"
+                                    >
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="danger" type="submit">Supprimer</button>
+                                    </form>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                 @empty
