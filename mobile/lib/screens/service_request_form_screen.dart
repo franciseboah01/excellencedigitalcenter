@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/catalog_item.dart';
 import '../services/service_requests_api.dart';
 import '../services/token_storage.dart';
+import '../theme/edc_theme.dart';
 
 class ServiceRequestFormScreen extends StatefulWidget {
   const ServiceRequestFormScreen({
@@ -72,13 +73,15 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
           children: [
             Text(
               widget.service.title,
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: EdcColors.deepBlue,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 8),
-            Text(
+            const Text(
               'Décrivez votre besoin. L’équipe EDC pourra ensuite vous recontacter.',
-              style: TextStyle(color: Colors.blueGrey.shade200),
+              style: TextStyle(color: EdcColors.textMuted),
             ),
             const SizedBox(height: 24),
             Form(

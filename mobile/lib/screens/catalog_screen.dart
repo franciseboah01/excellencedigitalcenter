@@ -5,6 +5,7 @@ import '../models/catalog_item.dart';
 import '../services/catalog_api.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/service_requests_api.dart';
+import '../theme/edc_theme.dart';
 import 'formation_details_screen.dart';
 import 'service_request_form_screen.dart';
 
@@ -431,7 +432,6 @@ class _CatalogCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: const Color(0xFF1A1A2E),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
@@ -441,10 +441,10 @@ class _CatalogCard extends StatelessWidget {
               height: 48,
               width: 48,
               decoration: BoxDecoration(
-                color: const Color(0xFF6C63FF).withValues(alpha: 0.18),
+                color: EdcColors.primaryBlue.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(icon, color: const Color(0xFF8C84FF)),
+              child: Icon(icon, color: EdcColors.primaryBlue),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -454,28 +454,31 @@ class _CatalogCard extends StatelessWidget {
                   Text(
                     category.toUpperCase(),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: const Color(0xFF00D4FF),
-                      letterSpacing: 0.8,
+                      color: EdcColors.primaryBlue,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     title,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: EdcColors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     description,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.blueGrey.shade200),
+                    style: const TextStyle(color: EdcColors.textMuted),
                   ),
                   const SizedBox(height: 12),
                   Text(
                     price,
                     style: const TextStyle(
-                      color: Color(0xFF10B981),
+                      color: Color(0xFF059669),
                       fontWeight: FontWeight.bold,
                     ),
                   ),

@@ -22,9 +22,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bonjour, Awa'), findsOneWidget);
-    expect(find.text('awa@example.com'), findsOneWidget);
-    expect(find.text('Compte client #42'), findsOneWidget);
-    expect(find.text('Membre depuis 30/11/2026'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
 
@@ -38,10 +35,21 @@ void main() {
     );
     expect(find.text('Mes formations'), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('nav-profile-tab')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('awa@example.com'), findsOneWidget);
+    expect(find.text('Compte client #42'), findsOneWidget);
+    expect(find.text('Membre depuis 30/11/2026'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('nav-home-tab')));
+    await tester.pumpAndSettle();
+
     final formationSummary = find.byKey(
       const Key('dashboard-formations-summary'),
     );
     await tester.ensureVisible(formationSummary);
+    await tester.pumpAndSettle();
     await tester.tap(formationSummary);
     await tester.pumpAndSettle();
 

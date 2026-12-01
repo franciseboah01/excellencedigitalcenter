@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/catalog_item.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/token_storage.dart';
+import '../theme/edc_theme.dart';
 
 class FormationDetailsScreen extends StatefulWidget {
   const FormationDetailsScreen({
@@ -59,50 +60,121 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
     final formation = widget.formation;
 
     return Scaffold(
+      backgroundColor: EdcColors.background,
       appBar: AppBar(title: const Text('Détail de la formation')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(18),
           children: [
-            Text(
-              formation.title,
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                gradient: EdcColors.primaryGradient,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: EdcColors.accentYellow,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      formation.module.name,
+                      style: const TextStyle(
+                        color: EdcColors.deepBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    formation.title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Durée : ${formation.duration} · ${_formatPrice(formation.price)} FCFA',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${formation.module.name} · ${formation.duration}',
-              style: TextStyle(color: Colors.blueGrey.shade200),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Présentation',
+                      style: TextStyle(
+                        color: EdcColors.deepBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      formation.description,
+                      style: const TextStyle(
+                        color: EdcColors.textPrimary,
+                        height: 1.5,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const Divider(height: 28),
+                    _FormationDetailRow(
+                      label: 'Module',
+                      value: formation.module.name,
+                      icon: Icons.school_outlined,
+                    ),
+                    const SizedBox(height: 14),
+                    _FormationDetailRow(
+                      label: 'Durée',
+                      value: formation.duration,
+                      icon: Icons.schedule_outlined,
+                    ),
+                    const SizedBox(height: 14),
+                    _FormationDetailRow(
+                      label: 'Tarif indicatif',
+                      value: '${_formatPrice(formation.price)} FCFA',
+                      icon: Icons.payments_outlined,
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 20),
-            Text(
-              formation.description,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 24),
-            _FormationDetailRow(
-              label: 'Module',
-              value: formation.module.name,
-              icon: Icons.school_outlined,
-            ),
-            const SizedBox(height: 14),
-            _FormationDetailRow(
-              label: 'Durée',
-              value: formation.duration,
-              icon: Icons.schedule_outlined,
-            ),
-            const SizedBox(height: 14),
-            _FormationDetailRow(
-              label: 'Tarif indicatif',
-              value: '${_formatPrice(formation.price)} FCFA',
-              icon: Icons.payments_outlined,
-            ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 22),
             if (_errorMessage != null) ...[
-              Text(
-                _errorMessage!,
-                style: const TextStyle(color: Color(0xFFFF9B9B)),
-                textAlign: TextAlign.center,
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: EdcColors.danger.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: EdcColors.danger.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Text(
+                  _errorMessage!,
+                  style: const TextStyle(color: Color(0xFFB91C1C)),
+                  textAlign: TextAlign.center,
+                ),
               ),
               const SizedBox(height: 12),
             ],
@@ -131,10 +203,9 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
             Text(
               widget.isAuthenticated
                   ? 'Votre inscription sera soumise à validation par l’administration. Le paiement et l’accès aux ressources ne sont pas inclus dans cette étape.'
-                  : 'Connectez-vous depuis le catalogue pour envoyer une demande d’inscription.',
+                  : 'Connectez-vous pour envoyer une demande d’inscription.',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: Colors.blueGrey.shade300),
+              style: const TextStyle(color: EdcColors.textMuted, fontSize: 12.5),
             ),
           ],
         ),
@@ -158,14 +229,35 @@ class _FormationDetailRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF00D4FF)),
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: EdcColors.primaryBlue.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: EdcColors.primaryBlue, size: 21),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: Theme.of(context).textTheme.labelMedium),
-              Text(value, style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: EdcColors.textMuted,
+                  fontSize: 12.5,
+                ),
+              ),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: EdcColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
             ],
           ),
         ),

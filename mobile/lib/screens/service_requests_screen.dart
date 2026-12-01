@@ -5,6 +5,7 @@ import '../models/service_request_entry.dart';
 import '../services/catalog_api.dart';
 import '../services/service_requests_api.dart';
 import '../services/token_storage.dart';
+import '../theme/edc_theme.dart';
 import 'catalog_screen.dart';
 
 class ServiceRequestsScreen extends StatefulWidget {
@@ -184,7 +185,6 @@ class _ServiceRequestCard extends StatelessWidget {
     final status = _statusDetails(request.status);
 
     return Card(
-      color: const Color(0xFF1A1A2E),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -196,8 +196,10 @@ class _ServiceRequestCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     request.serviceTitle,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: EdcColors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -215,7 +217,7 @@ class _ServiceRequestCard extends StatelessWidget {
                     style: TextStyle(
                       color: status.color,
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -224,13 +226,12 @@ class _ServiceRequestCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               request.description,
-              style: TextStyle(color: Colors.blueGrey.shade200),
+              style: const TextStyle(color: EdcColors.textPrimary),
             ),
             const SizedBox(height: 12),
             Text(
               'Envoyée le ${_formatDate(request.createdAt)}',
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: Colors.blueGrey.shade300),
+              style: const TextStyle(color: EdcColors.textMuted, fontSize: 12.5),
             ),
           ],
         ),

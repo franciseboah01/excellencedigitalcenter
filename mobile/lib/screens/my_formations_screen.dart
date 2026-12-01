@@ -5,6 +5,7 @@ import '../models/formation_enrollment.dart';
 import '../services/catalog_api.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/token_storage.dart';
+import '../theme/edc_theme.dart';
 import 'catalog_screen.dart';
 
 class MyFormationsScreen extends StatefulWidget {
@@ -70,6 +71,7 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: EdcColors.background,
       appBar: AppBar(
         title: const Text('Mes formations'),
         actions: [
@@ -92,7 +94,7 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
 
   Widget _buildEnrollmentList() {
     return ListView.separated(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(18),
       itemCount: _enrollments.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) =>
@@ -107,7 +109,11 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined, size: 40),
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: 40,
+              color: EdcColors.textMuted,
+            ),
             const SizedBox(height: 16),
             Text(_errorMessage!, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -130,7 +136,11 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.school_outlined, size: 48),
+            const Icon(
+              Icons.school_outlined,
+              size: 48,
+              color: EdcColors.primaryBlue,
+            ),
             const SizedBox(height: 16),
             Text(
               'Vous n’avez pas encore demandé d’inscription.',
@@ -185,7 +195,6 @@ class _EnrollmentCard extends StatelessWidget {
         '${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}';
 
     return Card(
-      color: const Color(0xFF1A1A2E),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -193,13 +202,16 @@ class _EnrollmentCard extends StatelessWidget {
           children: [
             Text(
               enrollment.formation.title,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: EdcColors.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               '${enrollment.formation.module.name} · ${enrollment.formation.duration}',
-              style: TextStyle(color: Colors.blueGrey.shade200),
+              style: const TextStyle(color: EdcColors.textMuted),
             ),
             const SizedBox(height: 12),
             Row(
@@ -211,19 +223,24 @@ class _EnrollmentCard extends StatelessWidget {
                     status.label,
                     style: TextStyle(
                       color: status.color,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            Text(access.label, style: TextStyle(color: access.color)),
+            Text(
+              access.label,
+              style: TextStyle(
+                color: access.color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
               'Demande envoyée le $date',
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: Colors.blueGrey.shade300),
+              style: const TextStyle(color: EdcColors.textMuted, fontSize: 12.5),
             ),
           ],
         ),
@@ -235,47 +252,47 @@ class _EnrollmentCard extends StatelessWidget {
 ({Color color, String label}) _accessDetails(bool granted, String? reason) {
   if (granted) {
     return (
-      color: const Color(0xFF10B981),
+      color: const Color(0xFF059669),
       label: 'Conditions d’accès remplies.',
     );
   }
 
   return switch (reason) {
     'inscription_non_validee' => (
-      color: const Color(0xFFF59E0B),
+      color: const Color(0xFFD97706),
       label: 'Accès bloqué : inscription non validée.',
     ),
     'paiement_requis' => (
-      color: const Color(0xFFF59E0B),
+      color: const Color(0xFFD97706),
       label: 'Accès bloqué : paiement intégral confirmé requis.',
     ),
     'formation_indisponible' => (
-      color: const Color(0xFFEF4444),
+      color: EdcColors.danger,
       label: 'Accès bloqué : formation indisponible.',
     ),
-    _ => (color: Colors.blueGrey, label: 'Accès non disponible.'),
+    _ => (color: EdcColors.textMuted, label: 'Accès non disponible.'),
   };
 }
 
 ({Color color, IconData icon, String label}) _statusDetails(String status) {
   return switch (status) {
     'validee' => (
-      color: const Color(0xFF10B981),
+      color: const Color(0xFF059669),
       icon: Icons.check_circle_outline,
       label: 'Inscription validée',
     ),
     'refusee' => (
-      color: const Color(0xFFEF4444),
+      color: EdcColors.danger,
       icon: Icons.cancel_outlined,
       label: 'Inscription refusée',
     ),
     'en_attente' => (
-      color: const Color(0xFFF59E0B),
+      color: const Color(0xFFD97706),
       icon: Icons.hourglass_empty,
       label: 'En attente de validation',
     ),
     _ => (
-      color: Colors.blueGrey,
+      color: EdcColors.textMuted,
       icon: Icons.help_outline,
       label: 'Statut inconnu',
     ),

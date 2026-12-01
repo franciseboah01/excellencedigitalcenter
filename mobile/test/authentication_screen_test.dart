@@ -14,9 +14,11 @@ void main() {
     await tester.pumpWidget(const MainApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenue chez EDC'), findsOneWidget);
+    expect(find.text('Bienvenue !'), findsOneWidget);
     expect(find.byKey(const Key('email-field')), findsOneWidget);
     expect(find.byKey(const Key('password-field')), findsOneWidget);
+    expect(find.byKey(const Key('browse-catalog-button')), findsNothing);
+    expect(find.text('Découvrir les services et formations'), findsNothing);
 
     await tester.tap(find.byKey(const Key('auth-mode-toggle')));
     await tester.pumpAndSettle();
