@@ -87,7 +87,16 @@
                         </td>
                         <td>{{ $type === 'service-request' ? $item->service->title : $item->formation->title }}</td>
                         @if ($type === 'service-request')
-                            <td>{{ $item->description }}</td>
+                            <td>
+                                {{ $item->description }}
+                                @if ($item->attachmentUrl())
+                                    <div style="margin-top: 6px;">
+                                        <a href="{{ $item->attachmentUrl() }}" target="_blank" rel="noopener" class="button secondary" style="padding: 4px 10px; font-size: 12px;">
+                                            📎 {{ $item->attachment_name ?: 'Voir la pièce jointe' }}
+                                        </a>
+                                    </div>
+                                @endif
+                            </td>
                             <td>
                                 @php($effectivePrice = $item->quoted_price ?? $item->service?->price)
                                 <form method="post" action="{{ route('admin.service-requests.quote', $item) }}" class="actions" style="gap: 6px;">

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'models/authenticated_user.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/email_verification_screen.dart';
+import 'screens/forgot_password_screen.dart';
 import 'services/auth_api.dart';
 import 'services/catalog_api.dart';
 import 'services/token_storage.dart';
@@ -167,6 +169,21 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
     return null;
   }
 
+  Future<void> _openForgotPassword() async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => ForgotPasswordScreen(
+          api: _api,
+          initialEmail: _emailController.text.trim(),
+        ),
+      ),
+    );
+    if (!mounted || result == null || result.isEmpty) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(result)));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -186,6 +203,16 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
     }
 
     if (_user case final user?) {
+      if (!user.emailVerified) {
+        return EmailVerificationScreen(
+          user: user,
+          api: _api,
+          onVerified: (verifiedUser) {
+            setState(() => _user = verifiedUser);
+          },
+          onLogout: _logout,
+        );
+      }
       return DashboardScreen(api: CatalogApi(), user: user, onLogout: _logout);
     }
 
@@ -415,7 +442,32 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
                                 onFieldSubmitted: (_) => _submit(),
                               ),
                             ],
-                            const SizedBox(height: 22),
+                            if (!_isRegistering) ...[
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  key: const Key('forgot-password-button'),
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 2,
+                                    ),
+                                  ),
+                                  onPressed: _isSubmitting
+                                      ? null
+                                      : _openForgotPassword,
+                                  child: const Text(
+                                    'Mot de passe oublié ?',
+                                    style: TextStyle(
+                                      color: EdcColors.primaryBlue,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 10),
                             ElevatedButton(
                               key: const Key('submit-auth-button'),
                               onPressed: _isSubmitting ? null : _submit,

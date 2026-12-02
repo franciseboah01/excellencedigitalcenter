@@ -6,8 +6,9 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['service_id', 'description', 'quoted_price', 'status'])]
+#[Fillable(['service_id', 'description', 'attachment_path', 'attachment_name', 'quoted_price', 'status'])]
 class ServiceRequest extends Model
 {
     public const STATUS_PENDING = 'en_attente';
@@ -86,6 +87,15 @@ class ServiceRequest extends Model
             'remaining_amount' => $remainingAmount,
             'is_fully_paid' => $paidAmount >= (int) $totalPrice,
         ];
+    }
+
+    public function attachmentUrl(): ?string
+    {
+        if (! is_string($this->attachment_path) || $this->attachment_path === '') {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->attachment_path);
     }
 
     protected function casts(): array

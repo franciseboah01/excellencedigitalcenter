@@ -20,6 +20,7 @@ void main() {
     expect(find.byKey(const Key('browse-catalog-button')), findsNothing);
     expect(find.text('Découvrir les services et formations'), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const Key('auth-mode-toggle')));
     await tester.tap(find.byKey(const Key('auth-mode-toggle')));
     await tester.pumpAndSettle();
 

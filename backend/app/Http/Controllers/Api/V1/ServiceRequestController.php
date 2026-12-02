@@ -33,12 +33,16 @@ class ServiceRequestController extends Controller
         $validated = $request->validate([
             'service_id' => ['required', 'integer', 'exists:services,id'],
             'description' => ['required', 'string', 'min:10', 'max:5000'],
+            'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:8192'],
         ], [
             'service_id.required' => 'Sélectionnez un service.',
             'service_id.exists' => 'Le service sélectionné est introuvable.',
             'description.required' => 'Décrivez votre besoin.',
             'description.min' => 'La description doit contenir au moins 10 caractères.',
             'description.max' => 'La description ne peut pas dépasser 5 000 caractères.',
+            'attachment.file' => 'La pièce jointe est invalide.',
+            'attachment.mimes' => 'La pièce jointe doit être une image (JPG, PNG, WebP) ou un PDF.',
+            'attachment.max' => 'La pièce jointe ne doit pas dépasser 8 Mo.',
         ]);
 
         $service = Service::query()
@@ -53,9 +57,19 @@ class ServiceRequestController extends Controller
             ]);
         }
 
+        $attachmentPath = null;
+        $attachmentName = null;
+        if ($request->hasFile('attachment')) {
+            $file = $request->file('attachment');
+            $attachmentPath = $file->store('service-request-attachments', 'public');
+            $attachmentName = $file->getClientOriginalName();
+        }
+
         $serviceRequest = $request->user()->serviceRequests()->create([
             'service_id' => $validated['service_id'],
             'description' => $validated['description'],
+            'attachment_path' => $attachmentPath,
+            'attachment_name' => $attachmentName,
             'quoted_price' => ($service->price !== null && $service->price > 0) ? $service->price : null,
             'status' => ServiceRequest::STATUS_PENDING,
         ]);

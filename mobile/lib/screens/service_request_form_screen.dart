@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../models/catalog_item.dart';
@@ -24,6 +25,8 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _descriptionController = TextEditingController();
 
+  String? _attachmentPath;
+  String? _attachmentName;
   String? _errorMessage;
   bool _isSubmitting = false;
 
@@ -31,6 +34,22 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
   void dispose() {
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAttachment() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+    );
+    if (files.isEmpty || !mounted) return;
+    final file = files.first;
+    if (file.path == null || file.path!.isEmpty) return;
+
+    setState(() {
+      _attachmentPath = file.path;
+      _attachmentName = file.name;
+      _errorMessage = null;
+    });
   }
 
   Future<void> _submit() async {
@@ -45,6 +64,7 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
       await widget.api.submit(
         serviceId: widget.service.id,
         description: _descriptionController.text,
+        attachmentPath: _attachmentPath,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -66,6 +86,7 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: EdcColors.background,
       appBar: AppBar(title: const Text('Nouvelle demande')),
       body: SafeArea(
         child: ListView(
@@ -80,10 +101,10 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Décrivez votre besoin. L’équipe EDC pourra ensuite vous recontacter.',
+              'Décrivez votre besoin. Vous pouvez joindre une image ou un fichier PDF si utile.',
               style: TextStyle(color: EdcColors.textMuted),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Form(
               key: _formKey,
               child: TextFormField(
@@ -110,17 +131,97 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
                 },
               ),
             ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Pièce jointe (optionnel)',
+                      style: TextStyle(
+                        color: EdcColors.deepBlue,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Formats acceptés : JPG, PNG, WebP ou PDF (max 8 Mo).',
+                      style: TextStyle(
+                        color: EdcColors.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (_attachmentName != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.attach_file,
+                              color: EdcColors.primaryBlue,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _attachmentName!,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: EdcColors.deepBlue,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Retirer la pièce jointe',
+                              onPressed: _isSubmitting
+                                  ? null
+                                  : () => setState(() {
+                                      _attachmentPath = null;
+                                      _attachmentName = null;
+                                    }),
+                              icon: const Icon(
+                                Icons.close,
+                                size: 18,
+                                color: EdcColors.danger,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        key: const Key('service-request-attachment-button'),
+                        onPressed: _isSubmitting ? null : _pickAttachment,
+                        icon: const Icon(Icons.attach_file),
+                        label: const Text('Joindre une image ou un PDF'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                  color: EdcColors.danger.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   _errorMessage!,
-                  style: const TextStyle(color: Color(0xFFFF9B9B)),
+                  style: const TextStyle(color: EdcColors.danger),
                 ),
               ),
             ],
@@ -143,8 +244,9 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
             Text(
               'Votre demande sera enregistrée en attente de traitement. Le paiement n’est pas inclus dans cette étape.',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: Colors.blueGrey.shade300),
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: EdcColors.textMuted),
             ),
           ],
         ),

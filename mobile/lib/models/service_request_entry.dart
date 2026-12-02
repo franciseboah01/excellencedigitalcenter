@@ -8,6 +8,8 @@ class ServiceRequestEntry {
     required this.createdAt,
     required this.serviceTitle,
     this.serviceId,
+    this.attachmentUrl,
+    this.attachmentName,
     this.paymentSummary,
   });
 
@@ -17,6 +19,8 @@ class ServiceRequestEntry {
   final DateTime createdAt;
   final String serviceTitle;
   final int? serviceId;
+  final String? attachmentUrl;
+  final String? attachmentName;
   final PaymentSummary? paymentSummary;
 
   factory ServiceRequestEntry.fromJson(Map<String, dynamic> json) {
@@ -63,6 +67,8 @@ class ServiceRequestEntry {
       createdAt: createdAt,
       serviceTitle: service['title'] as String,
       serviceId: (service['id'] as num?)?.toInt(),
+      attachmentUrl: json['attachment_url'] as String?,
+      attachmentName: json['attachment_name'] as String?,
       paymentSummary: effectiveSummary,
     );
   }

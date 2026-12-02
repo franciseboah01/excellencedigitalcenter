@@ -30,10 +30,14 @@ Route::prefix('v1')->group(function (): void {
     Route::prefix('auth')->middleware('throttle:5,1')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register']);
         Route::post('/login', [AuthController::class, 'login']);
+        Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+        Route::post('/reset-password', [AuthController::class, 'resetPassword']);
     });
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::post('/auth/email/verify', [AuthController::class, 'verifyEmail'])->middleware('throttle:10,1');
+        Route::post('/auth/email/resend', [AuthController::class, 'resendEmailVerification'])->middleware('throttle:3,1');
         Route::get('/user', fn (Request $request) => UserResource::make($request->user()));
 
         Route::middleware('throttle:60,1')->group(function (): void {

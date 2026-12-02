@@ -105,6 +105,71 @@ class AuthApi {
     return _parseUser(response);
   }
 
+  Future<AuthenticatedUser> verifyEmail({required String code}) async {
+    final token = await _tokenStorage.read();
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Votre session a expiré. Reconnectez-vous.');
+    }
+
+    final response = await _request(
+      'POST',
+      '/auth/email/verify',
+      body: {'code': code.trim()},
+      token: token,
+    );
+
+    return _parseUser(response);
+  }
+
+  Future<String> resendEmailVerification() async {
+    final token = await _tokenStorage.read();
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Votre session a expiré. Reconnectez-vous.');
+    }
+
+    final response = await _request(
+      'POST',
+      '/auth/email/resend',
+      body: const {},
+      token: token,
+    );
+
+    return (response['message'] as String?) ??
+        'Un nouveau code a été envoyé par e-mail.';
+  }
+
+  Future<String> forgotPassword({required String email}) async {
+    final response = await _request(
+      'POST',
+      '/auth/forgot-password',
+      body: {'email': email.trim()},
+    );
+
+    return (response['message'] as String?) ??
+        'Un code de réinitialisation a été envoyé par e-mail.';
+  }
+
+  Future<String> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    final response = await _request(
+      'POST',
+      '/auth/reset-password',
+      body: {
+        'email': email.trim(),
+        'code': code.trim(),
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      },
+    );
+
+    return (response['message'] as String?) ??
+        'Mot de passe réinitialisé avec succès.';
+  }
+
   Future<void> logout() async {
     final token = await _tokenStorage.read();
     if (token == null) {

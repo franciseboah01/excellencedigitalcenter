@@ -15,6 +15,8 @@ class ServiceRequestResource extends JsonResource
         return [
             'id' => $this->id,
             'description' => $this->description,
+            'attachment_url' => $this->resource->attachmentUrl(),
+            'attachment_name' => $this->attachment_name,
             'status' => $this->status,
             'created_at' => $this->created_at?->toISOString(),
             'payment_summary' => $this->resource->paymentSummary(),

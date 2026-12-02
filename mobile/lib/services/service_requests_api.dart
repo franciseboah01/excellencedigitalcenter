@@ -53,12 +53,22 @@ class ServiceRequestsApi {
   Future<ServiceRequestEntry> submit({
     required int serviceId,
     required String description,
+    String? attachmentPath,
   }) async {
-    final response = await _request(
-      'POST',
-      '/demandes',
-      body: {'service_id': serviceId, 'description': description.trim()},
-    );
+    final Map<String, dynamic> response;
+    if (attachmentPath != null && attachmentPath.isNotEmpty) {
+      response = await _submitMultipart(
+        serviceId: serviceId,
+        description: description.trim(),
+        attachmentPath: attachmentPath,
+      );
+    } else {
+      response = await _request(
+        'POST',
+        '/demandes',
+        body: {'service_id': serviceId, 'description': description.trim()},
+      );
+    }
     final data = response['data'];
     if (data is! Map<String, dynamic>) {
       throw const ServiceRequestApiException(
@@ -75,6 +85,55 @@ class ServiceRequestsApi {
     } on FormatException catch (error) {
       throw ServiceRequestApiException(error.message);
     }
+  }
+
+  Future<Map<String, dynamic>> _submitMultipart({
+    required int serviceId,
+    required String description,
+    required String attachmentPath,
+  }) async {
+    final token = await _tokenStorage.read();
+    if (token == null) {
+      throw const ServiceRequestApiException(
+        'Connectez-vous pour gérer vos demandes.',
+      );
+    }
+
+    final uri = Uri.parse('${ApiConfig.baseUrl}/demandes');
+    final request = http.MultipartRequest('POST', uri)
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = 'Bearer $token'
+      ..fields['service_id'] = serviceId.toString()
+      ..fields['description'] = description
+      ..files.add(
+        await http.MultipartFile.fromPath('attachment', attachmentPath),
+      );
+
+    late final http.Response response;
+    try {
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      response = await http.Response.fromStream(streamed);
+    } on TimeoutException {
+      throw const ServiceRequestApiException(
+        'Vérifiez votre connexion internet.',
+      );
+    } on http.ClientException {
+      throw const ServiceRequestApiException(
+        'Vérifiez votre connexion internet.',
+      );
+    }
+
+    final decoded = _decodeResponse(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ServiceRequestApiException(
+        _errorMessage(decoded, response.statusCode),
+        statusCode: response.statusCode,
+      );
+    }
+
+    return decoded;
   }
 
   Future<Map<String, dynamic>> _request(

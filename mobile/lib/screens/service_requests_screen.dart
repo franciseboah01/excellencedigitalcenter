@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/authenticated_user.dart';
 import '../models/catalog_item.dart';
@@ -551,6 +552,40 @@ class _ServiceRequestCard extends StatelessWidget {
               request.description,
               style: const TextStyle(color: EdcColors.textPrimary),
             ),
+            if (request.attachmentUrl case final url?) ...[
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: () {
+                  final uri = Uri.tryParse(url);
+                  if (uri != null) {
+                    launchUrl(uri, mode: LaunchMode.externalApplication);
+                  }
+                },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.attach_file,
+                      size: 16,
+                      color: EdcColors.primaryBlue,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        request.attachmentName ?? 'Voir la pièce jointe',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: EdcColors.primaryBlue,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             Text(
               'Envoyée le ${_formatDate(request.createdAt)}',
