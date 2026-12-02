@@ -61,7 +61,7 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
 
     return Scaffold(
       backgroundColor: EdcColors.background,
-      appBar: AppBar(title: Text(formation.title)),
+      appBar: AppBar(title: const Text('Détail de la formation')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(18),

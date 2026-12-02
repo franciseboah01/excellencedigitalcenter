@@ -239,13 +239,35 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _categoryChip(int? categoryId, String label) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: _selectedCategoryId == categoryId,
-        onSelected: (_) => setState(() => _selectedCategoryId = categoryId),
-      ),
+    final selected = _selectedCategoryId == categoryId;
+    return Builder(
+      builder: (chipContext) {
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : EdcColors.deepBlue,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            selected: selected,
+            selectedColor: EdcColors.primaryBlue,
+            backgroundColor: Colors.white,
+            showCheckmark: false,
+            onSelected: (_) {
+              setState(() => _selectedCategoryId = categoryId);
+              Scrollable.ensureVisible(
+                chipContext,
+                alignment: 0.35,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
