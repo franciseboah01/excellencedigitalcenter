@@ -88,35 +88,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final isServices = _selectedTab == 0;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('EDC · Catalogue'),
-        actions: [
-          if (widget.user case final user?) ...[
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Center(
-                child: Text(
-                  user.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            IconButton(
-              key: const Key('catalog-logout-button'),
-              tooltip: 'Se déconnecter',
-              onPressed: widget.onLogout,
-              icon: const Icon(Icons.logout),
-            ),
-          ] else
-            TextButton.icon(
-              key: const Key('catalog-sign-in-button'),
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.login),
-              label: const Text('Connexion'),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('EDC · Catalogue')),
       body: _buildBody(isServices),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedTab,
