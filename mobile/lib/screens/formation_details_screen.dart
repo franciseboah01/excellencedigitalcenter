@@ -61,7 +61,7 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
 
     return Scaffold(
       backgroundColor: EdcColors.background,
-      appBar: AppBar(title: const Text('Détail de la formation')),
+      appBar: AppBar(title: Text(formation.title)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(18),
@@ -205,7 +205,10 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
                   ? 'Votre inscription sera soumise à validation par l’administration. Le paiement et l’accès aux ressources ne sont pas inclus dans cette étape.'
                   : 'Connectez-vous pour envoyer une demande d’inscription.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: EdcColors.textMuted, fontSize: 12.5),
+              style: const TextStyle(
+                color: EdcColors.textMuted,
+                fontSize: 12.5,
+              ),
             ),
           ],
         ),
