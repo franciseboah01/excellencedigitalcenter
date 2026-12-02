@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\Certificate;
 use App\Models\Formation;
 use App\Models\Quiz;
@@ -89,6 +90,37 @@ class QuizController extends Controller
             return $accessError;
         }
 
+        $quizSettings = AppSetting::quizSettings();
+        $previousAttempts = QuizAttempt::query()
+            ->where('quiz_id', $quiz->id)
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('completed_at')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($quizSettings['max_attempts'] > 0 && $previousAttempts->count() >= $quizSettings['max_attempts']) {
+            return response()->json([
+                'message' => "Vous avez atteint le nombre maximal de {$quizSettings['max_attempts']} tentative(s) pour ce quiz.",
+            ], 422);
+        }
+
+        $lastAttempt = $previousAttempts->first();
+        if (
+            $quizSettings['cooldown_minutes'] > 0
+            && $lastAttempt !== null
+            && ! $lastAttempt->passed
+            && $lastAttempt->completed_at !== null
+        ) {
+            $nextAllowedAt = $lastAttempt->completed_at->copy()->addMinutes($quizSettings['cooldown_minutes']);
+            if (now()->lt($nextAllowedAt)) {
+                $remainingMinutes = max(1, (int) ceil(now()->diffInSeconds($nextAllowedAt) / 60));
+
+                return response()->json([
+                    'message' => "Veuillez patienter encore {$remainingMinutes} minute(s) avant de retenter ce quiz.",
+                ], 422);
+            }
+        }
+
         $validated = $request->validate([
             'answers' => ['required', 'array'],
             'answers.*' => ['integer', 'min:0', 'max:10'],
@@ -123,8 +155,9 @@ class QuizController extends Controller
             'completed_at' => now(),
         ]);
 
+        $certSettings = AppSetting::certificateSettings();
         $certificate = null;
-        if ($passed) {
+        if ($passed && $certSettings['auto_issue']) {
             $certificate = Certificate::query()->firstOrCreate(
                 [
                     'user_id' => $request->user()->id,

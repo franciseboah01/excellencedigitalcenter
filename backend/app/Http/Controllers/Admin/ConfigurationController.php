@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ConfigurationController extends Controller
@@ -13,13 +14,15 @@ class ConfigurationController extends Controller
     public function index(Request $request): View
     {
         $activeTab = $request->query('tab', 'contact');
-        if (! in_array($activeTab, ['contact'], true)) {
+        if (! in_array($activeTab, ['contact', 'quiz', 'certificat'], true)) {
             $activeTab = 'contact';
         }
 
         return view('admin.configuration.index', [
             'activeTab' => $activeTab,
             'contact' => AppSetting::contactSettings(),
+            'quiz' => AppSetting::quizSettings(),
+            'certificate' => AppSetting::certificateSettings(),
         ]);
     }
 
@@ -47,5 +50,70 @@ class ConfigurationController extends Controller
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'contact'])
             ->with('success', 'Les informations de contact ont été enregistrées.');
+    }
+
+    public function updateQuiz(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'default_duration_minutes' => ['required', 'integer', 'min:1', 'max:180'],
+            'default_passing_score' => ['required', 'integer', 'min:1', 'max:100'],
+            'max_attempts' => ['required', 'integer', 'min:0', 'max:100'],
+            'cooldown_minutes' => ['required', 'integer', 'min:0', 'max:10080'],
+        ], [
+            'default_duration_minutes.required' => 'Indiquez la durée par défaut en minutes.',
+            'default_passing_score.required' => 'Indiquez le score minimal par défaut (%).',
+            'max_attempts.required' => 'Indiquez le nombre maximal de tentatives (0 pour illimité).',
+            'cooldown_minutes.required' => 'Indiquez le délai d’attente en minutes (0 pour aucun).',
+        ]);
+
+        AppSetting::putMany([
+            AppSetting::KEY_QUIZ_DEFAULT_DURATION => (string) $validated['default_duration_minutes'],
+            AppSetting::KEY_QUIZ_DEFAULT_PASSING_SCORE => (string) $validated['default_passing_score'],
+            AppSetting::KEY_QUIZ_MAX_ATTEMPTS => (string) $validated['max_attempts'],
+            AppSetting::KEY_QUIZ_COOLDOWN_MINUTES => (string) $validated['cooldown_minutes'],
+        ]);
+
+        return redirect()
+            ->route('admin.configuration.index', ['tab' => 'quiz'])
+            ->with('success', 'Les paramètres des quiz ont été enregistrés.');
+    }
+
+    public function updateCertificate(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code_prefix' => ['required', 'string', 'max:16', 'regex:/^[A-Za-z0-9-]+$/'],
+            'organization_name' => ['required', 'string', 'max:150'],
+            'tagline' => ['required', 'string', 'max:150'],
+            'title' => ['required', 'string', 'max:150'],
+            'eyebrow' => ['required', 'string', 'max:150'],
+            'signatory_name' => ['required', 'string', 'max:150'],
+            'signatory_role' => ['nullable', 'string', 'max:150'],
+            'city' => ['nullable', 'string', 'max:150'],
+            'auto_issue' => ['required', 'boolean'],
+            'show_score' => ['required', 'boolean'],
+        ], [
+            'code_prefix.required' => 'Indiquez le préfixe des codes certificats.',
+            'code_prefix.regex' => 'Le préfixe ne doit contenir que des lettres, chiffres ou tirets.',
+            'organization_name.required' => 'Le nom de l’organisme est obligatoire.',
+            'title.required' => 'Le titre du certificat est obligatoire.',
+            'signatory_name.required' => 'Le nom du signataire est obligatoire.',
+        ]);
+
+        AppSetting::putMany([
+            AppSetting::KEY_CERT_CODE_PREFIX => Str::upper(trim($validated['code_prefix'])),
+            AppSetting::KEY_CERT_ORG_NAME => $validated['organization_name'],
+            AppSetting::KEY_CERT_TAGLINE => $validated['tagline'],
+            AppSetting::KEY_CERT_TITLE => $validated['title'],
+            AppSetting::KEY_CERT_EYEBROW => $validated['eyebrow'],
+            AppSetting::KEY_CERT_SIGNATORY_NAME => $validated['signatory_name'],
+            AppSetting::KEY_CERT_SIGNATORY_ROLE => $validated['signatory_role'] ?? null,
+            AppSetting::KEY_CERT_CITY => $validated['city'] ?? null,
+            AppSetting::KEY_CERT_AUTO_ISSUE => $validated['auto_issue'] ? '1' : '0',
+            AppSetting::KEY_CERT_SHOW_SCORE => $validated['show_score'] ? '1' : '0',
+        ]);
+
+        return redirect()
+            ->route('admin.configuration.index', ['tab' => 'certificat'])
+            ->with('success', 'Les paramètres des certificats ont été enregistrés.');
     }
 }

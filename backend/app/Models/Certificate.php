@@ -43,9 +43,10 @@ class Certificate extends Model
 
     public static function generateCode(): string
     {
+        $prefix = Str::upper(AppSetting::certificateSettings()['code_prefix']);
         $year = now()->format('Y');
         do {
-            $code = 'EDC-'.$year.'-'.Str::upper(Str::random(8));
+            $code = $prefix.'-'.$year.'-'.Str::upper(Str::random(8));
         } while (self::query()->where('certificate_code', $code)->exists());
 
         return $code;

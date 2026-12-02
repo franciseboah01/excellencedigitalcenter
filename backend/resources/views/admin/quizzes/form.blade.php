@@ -50,11 +50,11 @@
         <div class="grid" style="margin-bottom: 16px;">
             <div>
                 <label for="duration_minutes">Durée (minutes)</label>
-                <input id="duration_minutes" name="duration_minutes" type="number" min="1" max="180" value="{{ old('duration_minutes', $quiz?->duration_minutes ?? 15) }}" required>
+                <input id="duration_minutes" name="duration_minutes" type="number" min="1" max="180" value="{{ old('duration_minutes', $quiz?->duration_minutes ?? $quizDefaults['default_duration_minutes']) }}" required>
             </div>
             <div>
                 <label for="passing_score">Score minimal de réussite (%)</label>
-                <input id="passing_score" name="passing_score" type="number" min="1" max="100" value="{{ old('passing_score', $quiz?->passing_score ?? 70) }}" required>
+                <input id="passing_score" name="passing_score" type="number" min="1" max="100" value="{{ old('passing_score', $quiz?->passing_score ?? $quizDefaults['default_passing_score']) }}" required>
             </div>
         </div>
 

@@ -81,6 +81,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('configuration.index');
         Route::put('/configuration/contact', [ConfigurationController::class, 'updateContact'])
             ->name('configuration.contact.update');
+        Route::put('/configuration/quiz', [ConfigurationController::class, 'updateQuiz'])
+            ->name('configuration.quiz.update');
+        Route::put('/configuration/certificat', [ConfigurationController::class, 'updateCertificate'])
+            ->name('configuration.certificate.update');
         Route::get('/actualites', [AnnouncementController::class, 'index'])
             ->name('announcements.index');
         Route::post('/actualites', [AnnouncementController::class, 'storeAnnouncement'])

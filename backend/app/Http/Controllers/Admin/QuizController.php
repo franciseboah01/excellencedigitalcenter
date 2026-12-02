@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\Certificate;
 use App\Models\Formation;
 use App\Models\Quiz;
@@ -48,6 +49,7 @@ class QuizController extends Controller
             'quiz' => null,
             'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
             'defaultFormationId' => $request->integer('formation_id') ?: null,
+            'quizDefaults' => AppSetting::quizSettings(),
         ]);
     }
 
@@ -77,6 +79,7 @@ class QuizController extends Controller
             'quiz' => $quiz,
             'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
             'defaultFormationId' => $quiz->formation_id,
+            'quizDefaults' => AppSetting::quizSettings(),
         ]);
     }
 

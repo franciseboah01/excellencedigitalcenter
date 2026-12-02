@@ -6,7 +6,7 @@
     <div class="toolbar">
         <div>
             <h1>Configuration</h1>
-            <p class="muted">Paramètres généraux et coordonnées officielles affichés dans l’application mobile EDC.</p>
+            <p class="muted">Paramètres centralisés de contact, d’évaluation (quiz) et de génération des certificats EDC.</p>
         </div>
     </div>
 
@@ -16,6 +16,18 @@
             href="{{ route('admin.configuration.index', ['tab' => 'contact']) }}"
         >
             Contact
+        </a>
+        <a
+            class="tab-link {{ $activeTab === 'quiz' ? 'active' : '' }}"
+            href="{{ route('admin.configuration.index', ['tab' => 'quiz']) }}"
+        >
+            Quiz
+        </a>
+        <a
+            class="tab-link {{ $activeTab === 'certificat' ? 'active' : '' }}"
+            href="{{ route('admin.configuration.index', ['tab' => 'certificat']) }}"
+        >
+            Certificat
         </a>
     </nav>
 
@@ -81,6 +93,228 @@
                     @error('address')
                         <div class="error">{{ $message }}</div>
                     @enderror
+                </div>
+
+                <div class="actions">
+                    <button type="submit">Enregistrer</button>
+                </div>
+            </form>
+        </section>
+    @elseif ($activeTab === 'quiz')
+        <section class="card">
+            <h2 style="margin-top: 0;">Paramètres des quiz</h2>
+            <p class="muted" style="margin-top: 0;">
+                Définissez les valeurs par défaut lors de la création d’un quiz ainsi que les règles de tentatives appliquées côté serveur.
+            </p>
+
+            <form method="post" action="{{ route('admin.configuration.quiz.update') }}">
+                @csrf
+                @method('PUT')
+
+                <div class="grid" style="margin-bottom: 16px;">
+                    <div>
+                        <label for="default_duration_minutes">Durée par défaut (minutes)</label>
+                        <input
+                            id="default_duration_minutes"
+                            name="default_duration_minutes"
+                            type="number"
+                            min="1"
+                            max="180"
+                            value="{{ old('default_duration_minutes', $quiz['default_duration_minutes']) }}"
+                            required
+                        >
+                        @error('default_duration_minutes')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="default_passing_score">Score minimal de réussite par défaut (%)</label>
+                        <input
+                            id="default_passing_score"
+                            name="default_passing_score"
+                            type="number"
+                            min="1"
+                            max="100"
+                            value="{{ old('default_passing_score', $quiz['default_passing_score']) }}"
+                            required
+                        >
+                        @error('default_passing_score')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="grid" style="margin-bottom: 16px;">
+                    <div>
+                        <label for="max_attempts">Nombre maximal de tentatives (0 = illimité)</label>
+                        <input
+                            id="max_attempts"
+                            name="max_attempts"
+                            type="number"
+                            min="0"
+                            max="100"
+                            value="{{ old('max_attempts', $quiz['max_attempts']) }}"
+                            required
+                        >
+                        @error('max_attempts')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="cooldown_minutes">Délai avant nouvelle tentative après échec (minutes, 0 = aucun)</label>
+                        <input
+                            id="cooldown_minutes"
+                            name="cooldown_minutes"
+                            type="number"
+                            min="0"
+                            max="10080"
+                            value="{{ old('cooldown_minutes', $quiz['cooldown_minutes']) }}"
+                            required
+                        >
+                        @error('cooldown_minutes')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <button type="submit">Enregistrer</button>
+                </div>
+            </form>
+        </section>
+    @else
+        <section class="card">
+            <h2 style="margin-top: 0;">Paramètres des certificats</h2>
+            <p class="muted" style="margin-top: 0;">
+                Personnalisez les mentions officielles, le préfixe de numérotation, le signataire et les règles de délivrance des certificats EDC.
+            </p>
+
+            <form method="post" action="{{ route('admin.configuration.certificate.update') }}">
+                @csrf
+                @method('PUT')
+
+                <div class="grid" style="margin-bottom: 16px;">
+                    <div>
+                        <label for="code_prefix">Préfixe des codes certificats</label>
+                        <input
+                            id="code_prefix"
+                            name="code_prefix"
+                            value="{{ old('code_prefix', $certificate['code_prefix']) }}"
+                            placeholder="Ex. EDC"
+                            required
+                        >
+                        @error('code_prefix')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="organization_name">Nom de l’organisme</label>
+                        <input
+                            id="organization_name"
+                            name="organization_name"
+                            value="{{ old('organization_name', $certificate['organization_name']) }}"
+                            required
+                        >
+                        @error('organization_name')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="grid" style="margin-bottom: 16px;">
+                    <div>
+                        <label for="tagline">Devise / Slogan</label>
+                        <input
+                            id="tagline"
+                            name="tagline"
+                            value="{{ old('tagline', $certificate['tagline']) }}"
+                            required
+                        >
+                        @error('tagline')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="eyebrow">Mention officielle (sur-titre)</label>
+                        <input
+                            id="eyebrow"
+                            name="eyebrow"
+                            value="{{ old('eyebrow', $certificate['eyebrow']) }}"
+                            required
+                        >
+                        @error('eyebrow')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="title">Titre principal du certificat</label>
+                    <input
+                        id="title"
+                        name="title"
+                        value="{{ old('title', $certificate['title']) }}"
+                        required
+                    >
+                    @error('title')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="grid" style="margin-bottom: 16px;">
+                    <div>
+                        <label for="signatory_name">Nom du signataire / Direction</label>
+                        <input
+                            id="signatory_name"
+                            name="signatory_name"
+                            value="{{ old('signatory_name', $certificate['signatory_name']) }}"
+                            required
+                        >
+                        @error('signatory_name')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="signatory_role">Fonction du signataire (facultatif)</label>
+                        <input
+                            id="signatory_role"
+                            name="signatory_role"
+                            value="{{ old('signatory_role', $certificate['signatory_role']) }}"
+                            placeholder="Ex. Directeur Général"
+                        >
+                        @error('signatory_role')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="city">Lieu / Ville de délivrance (facultatif)</label>
+                    <input
+                        id="city"
+                        name="city"
+                        value="{{ old('city', $certificate['city']) }}"
+                        placeholder="Ex. Korhogo, Côte d’Ivoire"
+                    >
+                    @error('city')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="field">
+                    <input type="hidden" name="auto_issue" value="0">
+                    <label>
+                        <input type="checkbox" name="auto_issue" value="1" @checked((bool) old('auto_issue', $certificate['auto_issue']))>
+                        Délivrer automatiquement le certificat dès qu’un apprenant réussit le quiz
+                    </label>
+                </div>
+
+                <div class="field">
+                    <input type="hidden" name="show_score" value="0">
+                    <label>
+                        <input type="checkbox" name="show_score" value="1" @checked((bool) old('show_score', $certificate['show_score']))>
+                        Afficher le score obtenu sur le certificat officiel
+                    </label>
                 </div>
 
                 <div class="actions">

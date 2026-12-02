@@ -143,25 +143,25 @@
 </head>
 <body>
     <div class="toolbar">
-        <span style="color: #475569; font-weight: 600;">Certificat authentifié · Excellence Digital Center</span>
+        <span style="color: #475569; font-weight: 600;">Certificat authentifié · {{ $settings['organization_name'] }}</span>
         <button class="btn" type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
     </div>
 
     <article class="certificate">
         <header class="header">
             <div class="brand">
-                <div class="mark">EDC</div>
+                <div class="mark">{{ $settings['code_prefix'] }}</div>
                 <div>
-                    <div class="brand-title">Excellence Digital Center</div>
-                    <div class="brand-sub">Former • Créer • Réussir</div>
+                    <div class="brand-title">{{ $settings['organization_name'] }}</div>
+                    <div class="brand-sub">{{ $settings['tagline'] }}</div>
                 </div>
             </div>
             <span class="verified-pill">Certificat vérifié ✓</span>
         </header>
 
         <section class="center">
-            <div class="eyebrow">Attestation officielle de réussite</div>
-            <h1>Certificat de Formation</h1>
+            <div class="eyebrow">{{ $settings['eyebrow'] }}</div>
+            <h1>{{ $settings['title'] }}</h1>
             <p class="presented">Décerné à</p>
             <div class="learner">{{ $certificate->user?->name }}</div>
             <p class="presented">Pour avoir suivi et validé avec succès la formation</p>
@@ -170,7 +170,7 @@
                 @if ($certificate->formation?->module?->name)
                     Niveau / Module : <strong>{{ $certificate->formation->module->name }}</strong>
                 @endif
-                @if ($certificate->quizAttempt?->score !== null)
+                @if ($settings['show_score'] && $certificate->quizAttempt?->score !== null)
                     · Score obtenu : <strong>{{ $certificate->quizAttempt->score }}%</strong>
                 @endif
             </p>
@@ -179,8 +179,18 @@
         <footer class="footer">
             <div class="code-box">
                 <div>Code unique : <strong>{{ $certificate->certificate_code }}</strong></div>
-                <div>Délivré le : <strong>{{ $certificate->issued_at?->format('d/m/Y') }}</strong></div>
-                <div>Direction · Excellence Digital Center</div>
+                <div>
+                    Délivré le : <strong>{{ $certificate->issued_at?->format('d/m/Y') }}</strong>
+                    @if ($settings['city'])
+                        · {{ $settings['city'] }}
+                    @endif
+                </div>
+                <div>
+                    <strong>{{ $settings['signatory_name'] }}</strong>
+                    @if ($settings['signatory_role'])
+                        — {{ $settings['signatory_role'] }}
+                    @endif
+                </div>
             </div>
             <div class="qr-box">
                 <img

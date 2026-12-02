@@ -149,4 +149,43 @@ class QuizAndCertificateTest extends TestCase
 
         $this->assertNotNull(Certificate::query()->where('certificate_code', $code)->firstOrFail()->downloaded_at);
     }
+
+    public function test_admin_can_configure_quiz_and_certificate_settings(): void
+    {
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->role = 'admin';
+        $admin->save();
+
+        $this->actingAs($admin)
+            ->get(route('admin.configuration.index', ['tab' => 'quiz']))
+            ->assertOk()
+            ->assertSee('Paramètres des quiz');
+
+        $this->put(route('admin.configuration.quiz.update'), [
+            'default_duration_minutes' => 25,
+            'default_passing_score' => 80,
+            'max_attempts' => 2,
+            'cooldown_minutes' => 0,
+        ])->assertRedirect(route('admin.configuration.index', ['tab' => 'quiz']));
+
+        $this->get(route('admin.configuration.index', ['tab' => 'certificat']))
+            ->assertOk()
+            ->assertSee('Paramètres des certificats');
+
+        $this->put(route('admin.configuration.certificate.update'), [
+            'code_prefix' => 'CERT-EDC',
+            'organization_name' => 'Excellence Digital Center CI',
+            'tagline' => 'Former • Innover • Réussir',
+            'title' => 'Attestation Officielle',
+            'eyebrow' => 'Certification EDC',
+            'signatory_name' => 'Francis Eboah',
+            'signatory_role' => 'Directeur',
+            'city' => 'Korhogo',
+            'auto_issue' => '1',
+            'show_score' => '1',
+        ])->assertRedirect(route('admin.configuration.index', ['tab' => 'certificat']));
+
+        $code = Certificate::generateCode();
+        $this->assertStringStartsWith('CERT-EDC-', $code);
+    }
 }

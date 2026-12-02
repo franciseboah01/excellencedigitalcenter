@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppSetting;
 use App\Models\Certificate;
 use Illuminate\View\View;
 
@@ -20,6 +21,7 @@ class CertificatePublicController extends Controller
 
         return view('certificates.show', [
             'certificate' => $certificate,
+            'settings' => AppSetting::certificateSettings(),
             'verifyUrl' => route('certificates.show', ['code' => $certificate->certificate_code]),
         ]);
     }
