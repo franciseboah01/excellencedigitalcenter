@@ -1,0 +1,100 @@
+import 'dart:convert';
+
+import 'package:edc_mobile/screens/course_content_screen.dart';
+import 'package:edc_mobile/services/course_content_api.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'auth_token': 'test-token'});
+  });
+
+  testWidgets('displays course tabs and updates live completion progress', (
+    tester,
+  ) async {
+    final api = CourseContentApi(
+      client: MockClient((request) async {
+        if (request.method == 'POST' &&
+            request.url.path.endsWith('/cours/10/complete')) {
+          return http.Response(
+            jsonEncode({
+              'data': {'course_resource_id': 10, 'completed': true},
+            }),
+            200,
+          );
+        }
+
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'formation': {
+                'id': 1,
+                'title': 'Bureautique',
+                'duration': '3 semaines',
+                'module_name': 'Débutant',
+              },
+              'progress': {
+                'completed_count': 0,
+                'total_count': 2,
+                'percent': 0,
+              },
+              'resources': [
+                {
+                  'id': 10,
+                  'section': 'lecon',
+                  'title': 'Leçon 1 : Découvrir Word',
+                  'description': 'Introduction à Word.',
+                  'duration': '15 min',
+                  'resource_url': 'https://video.example.com/word',
+                  'file_url': null,
+                  'completed': false,
+                },
+                {
+                  'id': 11,
+                  'section': 'ressource',
+                  'title': 'Support PDF Word',
+                  'description': 'Fiche récapitulative.',
+                  'duration': null,
+                  'resource_url': null,
+                  'file_url': 'https://excellencedc.alwaysdata.net/word.pdf',
+                  'completed': false,
+                },
+              ],
+            },
+          }),
+          200,
+        );
+      }),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CourseContentScreen(
+          formationId: 1,
+          formationTitle: 'Bureautique',
+          api: api,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cours : Bureautique'), findsOneWidget);
+    expect(find.text('0/2 (0%)'), findsOneWidget);
+    expect(find.text('Leçon 1 : Découvrir Word'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('toggle-complete-10')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1/2 (50%)'), findsOneWidget);
+
+    await tester.tap(find.text('Ressources'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Support PDF Word'), findsOneWidget);
+    expect(find.text('Télécharger le support'), findsOneWidget);
+  });
+}

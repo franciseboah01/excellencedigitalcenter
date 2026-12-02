@@ -200,6 +200,7 @@
                 <a class="sidebar-link {{ request()->routeIs('admin.services.*') ? 'current' : '' }}" href="{{ route('admin.services.index') }}">Services</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.modules.*') ? 'current' : '' }}" href="{{ route('admin.modules.index') }}">Modules</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.formations.*') ? 'current' : '' }}" href="{{ route('admin.formations.index') }}">Formations</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.courses.*') ? 'current' : '' }}" href="{{ route('admin.courses.index') }}">Cours &amp; Ressources</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.service-requests.*') ? 'current' : '' }}" href="{{ route('admin.service-requests.index') }}">Demandes</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.formation-enrollments.*') ? 'current' : '' }}" href="{{ route('admin.formation-enrollments.index') }}">Inscriptions</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.announcements.*') ? 'current' : '' }}" href="{{ route('admin.announcements.index') }}">Actualités &amp; Notifs</a>

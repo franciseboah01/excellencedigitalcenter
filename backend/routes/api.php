@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ConfigController;
+use App\Http\Controllers\Api\V1\CourseContentController;
 use App\Http\Controllers\Api\V1\FormationController;
 use App\Http\Controllers\Api\V1\FormationEnrollmentController;
 use App\Http\Controllers\Api\V1\MessageController;
@@ -34,9 +35,11 @@ Route::prefix('v1')->group(function (): void {
         Route::middleware('throttle:60,1')->group(function (): void {
             Route::get('/notifications', [NotificationController::class, 'index']);
             Route::get('/messages', [MessageController::class, 'index']);
+            Route::get('/formations/{formation}/cours', [CourseContentController::class, 'show']);
         });
 
         Route::middleware('throttle:30,1')->group(function (): void {
+            Route::post('/cours/{courseResource}/complete', [CourseContentController::class, 'toggleComplete']);
             Route::patch('/user/profile', [ProfileController::class, 'update']);
             Route::post('/messages', [MessageController::class, 'store']);
             Route::post('/messages/read', [MessageController::class, 'markRead']);

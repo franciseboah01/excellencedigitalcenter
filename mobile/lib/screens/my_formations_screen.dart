@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../models/authenticated_user.dart';
 import '../models/formation_enrollment.dart';
 import '../services/catalog_api.dart';
+import '../services/course_content_api.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import 'catalog_screen.dart';
+import 'course_content_screen.dart';
 
 class MyFormationsScreen extends StatefulWidget {
   const MyFormationsScreen({
@@ -88,8 +90,15 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
       padding: const EdgeInsets.all(18),
       itemCount: _enrollments.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) =>
-          _EnrollmentCard(enrollment: _enrollments[index]),
+      itemBuilder: (context, index) {
+        final enrollment = _enrollments[index];
+        return _EnrollmentCard(
+          enrollment: enrollment,
+          onOpenCourse: enrollment.accessGranted
+              ? () => _openCourse(enrollment)
+              : null,
+        );
+      },
     );
   }
 
@@ -166,12 +175,25 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
       await _loadEnrollments();
     }
   }
+
+  void _openCourse(FormationEnrollment enrollment) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CourseContentScreen(
+          formationId: enrollment.formation.id,
+          formationTitle: enrollment.formation.title,
+          api: CourseContentApi(),
+        ),
+      ),
+    );
+  }
 }
 
 class _EnrollmentCard extends StatelessWidget {
-  const _EnrollmentCard({required this.enrollment});
+  const _EnrollmentCard({required this.enrollment, this.onOpenCourse});
 
   final FormationEnrollment enrollment;
+  final VoidCallback? onOpenCourse;
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +255,26 @@ class _EnrollmentCard extends StatelessWidget {
               'Demande envoyée le $date',
               style: const TextStyle(color: EdcColors.textMuted, fontSize: 12.5),
             ),
+            if (onOpenCourse != null) ...[
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                key: Key('open-course-${enrollment.formation.id}'),
+                onPressed: onOpenCourse,
+                style: FilledButton.styleFrom(
+                  backgroundColor: EdcColors.primaryBlue,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(44),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.play_lesson_rounded, size: 19),
+                label: const Text(
+                  'Accéder au cours',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
           ],
         ),
       ),

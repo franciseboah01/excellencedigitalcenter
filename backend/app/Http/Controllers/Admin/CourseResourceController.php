@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\CourseResource;
+use App\Models\Formation;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class CourseResourceController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $formationId = $request->integer('formation_id') ?: null;
+
+        $resources = CourseResource::query()
+            ->with('formation:id,title')
+            ->when($formationId !== null, fn ($query) => $query->where('formation_id', $formationId))
+            ->orderBy('formation_id')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.courses.index', [
+            'resources' => $resources,
+            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'selectedFormationId' => $formationId,
+            'sectionLabels' => CourseResource::SECTION_LABELS,
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        return view('admin.courses.form', [
+            'resource' => null,
+            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'sectionLabels' => CourseResource::SECTION_LABELS,
+            'defaultFormationId' => $request->integer('formation_id') ?: null,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $this->validateResource($request);
+
+        $filePath = null;
+        if ($request->hasFile('file')) {
+            $filePath = $request->file('file')->store('course-resources', 'public');
+        }
+
+        CourseResource::create([
+            'formation_id' => $validated['formation_id'],
+            'section' => $validated['section'],
+            'title' => trim($validated['title']),
+            'description' => filled($validated['description'] ?? null) ? trim((string) $validated['description']) : null,
+            'duration' => filled($validated['duration'] ?? null) ? trim((string) $validated['duration']) : null,
+            'resource_url' => filled($validated['resource_url'] ?? null) ? trim((string) $validated['resource_url']) : null,
+            'file_path' => $filePath,
+            'sort_order' => (int) $validated['sort_order'],
+            'is_active' => (bool) $validated['is_active'],
+        ]);
+
+        return redirect()
+            ->route('admin.courses.index', ['formation_id' => $validated['formation_id']])
+            ->with('success', 'La ressource pédagogique a été ajoutée.');
+    }
+
+    public function edit(CourseResource $course): View
+    {
+        return view('admin.courses.form', [
+            'resource' => $course,
+            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'sectionLabels' => CourseResource::SECTION_LABELS,
+            'defaultFormationId' => $course->formation_id,
+        ]);
+    }
+
+    public function update(Request $request, CourseResource $course): RedirectResponse
+    {
+        $validated = $this->validateResource($request);
+
+        $filePath = $course->file_path;
+        if ($request->boolean('remove_file') && is_string($filePath) && $filePath !== '') {
+            Storage::disk('public')->delete($filePath);
+            $filePath = null;
+        }
+
+        if ($request->hasFile('file')) {
+            if (is_string($filePath) && $filePath !== '') {
+                Storage::disk('public')->delete($filePath);
+            }
+            $filePath = $request->file('file')->store('course-resources', 'public');
+        }
+
+        $course->update([
+            'formation_id' => $validated['formation_id'],
+            'section' => $validated['section'],
+            'title' => trim($validated['title']),
+            'description' => filled($validated['description'] ?? null) ? trim((string) $validated['description']) : null,
+            'duration' => filled($validated['duration'] ?? null) ? trim((string) $validated['duration']) : null,
+            'resource_url' => filled($validated['resource_url'] ?? null) ? trim((string) $validated['resource_url']) : null,
+            'file_path' => $filePath,
+            'sort_order' => (int) $validated['sort_order'],
+            'is_active' => (bool) $validated['is_active'],
+        ]);
+
+        return redirect()
+            ->route('admin.courses.index', ['formation_id' => $validated['formation_id']])
+            ->with('success', 'La ressource pédagogique a été mise à jour.');
+    }
+
+    public function destroy(CourseResource $course): RedirectResponse
+    {
+        if (is_string($course->file_path) && $course->file_path !== '') {
+            Storage::disk('public')->delete($course->file_path);
+        }
+
+        $course->delete();
+
+        return redirect()
+            ->route('admin.courses.index')
+            ->with('success', 'La ressource pédagogique a été supprimée.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateResource(Request $request): array
+    {
+        return $request->validate([
+            'formation_id' => ['required', 'integer', 'exists:formations,id'],
+            'section' => ['required', Rule::in(array_keys(CourseResource::SECTION_LABELS))],
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'duration' => ['nullable', 'string', 'max:60'],
+            'resource_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip', 'max:10240'],
+            'sort_order' => ['required', 'integer', 'min:0', 'max:65535'],
+            'is_active' => ['required', 'boolean'],
+        ], [
+            'formation_id.required' => 'Sélectionnez une formation.',
+            'section.required' => 'Sélectionnez une section (Leçon, Ressource ou Exercice).',
+            'title.required' => 'Le titre est obligatoire.',
+            'resource_url.url' => 'Saisissez un lien valide commençant par http:// ou https://.',
+            'file.mimes' => 'Formats acceptés : PDF, Word, PowerPoint, Excel ou ZIP.',
+            'file.max' => 'Le fichier ne doit pas dépasser 10 Mo.',
+        ]);
+    }
+}

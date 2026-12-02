@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdminSessionController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ConfigurationController;
+use App\Http\Controllers\Admin\CourseResourceController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FormationController;
 use App\Http\Controllers\Admin\FormationEnrollmentController;
@@ -59,6 +60,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::resource('formations', FormationController::class)
             ->except('show')
             ->names('formations');
+        Route::resource('cours', CourseResourceController::class)
+            ->parameters(['cours' => 'course'])
+            ->except('show')
+            ->names('courses');
         Route::get('/configuration', [ConfigurationController::class, 'index'])
             ->name('configuration.index');
         Route::put('/configuration/contact', [ConfigurationController::class, 'updateContact'])

@@ -37,6 +37,14 @@ class Formation extends Model
     }
 
     /**
+     * @return HasMany<CourseResource, $this>
+     */
+    public function resources(): HasMany
+    {
+        return $this->hasMany(CourseResource::class);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
