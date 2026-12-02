@@ -5,8 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['service_id', 'description', 'status'])]
+#[Fillable(['service_id', 'description', 'quoted_price', 'status'])]
 class ServiceRequest extends Model
 {
     public const STATUS_PENDING = 'en_attente';
@@ -33,5 +34,63 @@ class ServiceRequest extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    /**
+     * @return HasMany<FormationPayment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(FormationPayment::class);
+    }
+
+    /**
+     * @return array{
+     *     total_price: ?int,
+     *     paid_amount: int,
+     *     remaining_amount: ?int,
+     *     is_fully_paid: bool
+     * }
+     */
+    public function paymentSummary(): array
+    {
+        $totalPrice = $this->quoted_price ?? $this->service?->price;
+
+        if ($this->relationLoaded('payments')) {
+            $paidAmount = (int) $this->payments
+                ->filter(fn (FormationPayment $payment): bool => $payment->status === FormationPayment::STATUS_PAID
+                    && $payment->currency === 'XOF'
+                    && $payment->provider !== null
+                    && $payment->provider_transaction_id !== null
+                    && $payment->paid_at !== null)
+                ->sum('amount');
+        } else {
+            $paidAmount = (int) $this->payments()->successful()->sum('amount');
+        }
+
+        if ($totalPrice === null) {
+            return [
+                'total_price' => null,
+                'paid_amount' => $paidAmount,
+                'remaining_amount' => null,
+                'is_fully_paid' => false,
+            ];
+        }
+
+        $remainingAmount = max(0, (int) $totalPrice - $paidAmount);
+
+        return [
+            'total_price' => (int) $totalPrice,
+            'paid_amount' => $paidAmount,
+            'remaining_amount' => $remainingAmount,
+            'is_fully_paid' => $paidAmount >= (int) $totalPrice,
+        ];
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'quoted_price' => 'integer',
+        ];
     }
 }

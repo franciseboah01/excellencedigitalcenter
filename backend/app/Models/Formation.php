@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'slug',
     'description',
     'price',
+    'min_payment_amount',
     'duration',
     'image_path',
     'is_active',
@@ -51,6 +52,7 @@ class Formation extends Model
     {
         return [
             'price' => 'integer',
+            'min_payment_amount' => 'integer',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];

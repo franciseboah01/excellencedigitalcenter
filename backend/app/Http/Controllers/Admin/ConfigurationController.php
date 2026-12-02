@@ -14,13 +14,14 @@ class ConfigurationController extends Controller
     public function index(Request $request): View
     {
         $activeTab = $request->query('tab', 'contact');
-        if (! in_array($activeTab, ['contact', 'quiz', 'certificat'], true)) {
+        if (! in_array($activeTab, ['contact', 'paiement', 'quiz', 'certificat'], true)) {
             $activeTab = 'contact';
         }
 
         return view('admin.configuration.index', [
             'activeTab' => $activeTab,
             'contact' => AppSetting::contactSettings(),
+            'payment' => AppSetting::paymentSettings(),
             'quiz' => AppSetting::quizSettings(),
             'certificate' => AppSetting::certificateSettings(),
         ]);
@@ -50,6 +51,31 @@ class ConfigurationController extends Controller
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'contact'])
             ->with('success', 'Les informations de contact ont été enregistrées.');
+    }
+
+    public function updatePayment(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'provider_name' => ['required', 'string', 'max:60'],
+            'base_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'fee_percent' => ['required', 'numeric', 'min:0', 'max:50'],
+            'instructions' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'provider_name.required' => 'Indiquez le nom du moyen de paiement (ex. Wave).',
+            'base_url.url' => 'Saisissez un lien de paiement valide commençant par https://.',
+            'fee_percent.required' => 'Indiquez le taux des frais de transaction (0 pour aucun frais).',
+        ]);
+
+        AppSetting::putMany([
+            AppSetting::KEY_PAYMENT_PROVIDER_NAME => $validated['provider_name'],
+            AppSetting::KEY_PAYMENT_BASE_URL => $validated['base_url'] ?? null,
+            AppSetting::KEY_PAYMENT_FEE_PERCENT => (string) $validated['fee_percent'],
+            AppSetting::KEY_PAYMENT_INSTRUCTIONS => $validated['instructions'] ?? null,
+        ]);
+
+        return redirect()
+            ->route('admin.configuration.index', ['tab' => 'paiement'])
+            ->with('success', 'Les paramètres de paiement ont été enregistrés.');
     }
 
     public function updateQuiz(Request $request): RedirectResponse

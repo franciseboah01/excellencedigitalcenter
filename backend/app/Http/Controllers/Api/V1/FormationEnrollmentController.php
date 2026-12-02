@@ -20,11 +20,16 @@ class FormationEnrollmentController extends Controller
             ->with('formation.module:id,name,slug,is_active')
             ->with([
                 'payments' => fn ($query) => $query
-                    ->successfulTotal()
+                    ->successful()
                     ->select([
                         'id',
                         'formation_enrollment_id',
                         'amount',
+                        'currency',
+                        'provider',
+                        'provider_transaction_id',
+                        'status',
+                        'paid_at',
                     ]),
             ])
             ->orderByDesc('created_at')

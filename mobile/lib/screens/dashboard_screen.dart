@@ -11,6 +11,7 @@ import '../models/news_item.dart';
 import '../services/auth_api.dart';
 import '../services/catalog_api.dart';
 import '../services/formation_enrollments_api.dart';
+import '../services/payment_api.dart';
 import '../services/quiz_api.dart';
 import '../services/service_requests_api.dart';
 import '../theme/edc_theme.dart';
@@ -18,6 +19,7 @@ import 'certificates_screen.dart';
 import 'edit_profile_screen.dart';
 import 'formation_details_screen.dart';
 import 'my_formations_screen.dart';
+import 'payment_history_screen.dart';
 import 'service_request_form_screen.dart';
 import 'service_requests_screen.dart';
 
@@ -1578,6 +1580,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     icon: const Icon(Icons.edit_outlined, size: 19),
                     label: const Text('Modifier mon profil'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    key: const Key('profile-payment-history-button'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              PaymentHistoryScreen(api: PaymentApi()),
+                        ),
+                      );
+                    },
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                    icon: const Icon(Icons.payments_outlined, size: 19),
+                    label: const Text('Historique des paiements'),
                   ),
                 ],
               ),

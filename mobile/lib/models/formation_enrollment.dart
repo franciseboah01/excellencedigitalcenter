@@ -1,4 +1,5 @@
 import 'catalog_item.dart';
+import 'payment_models.dart';
 
 class FormationEnrollment {
   const FormationEnrollment({
@@ -8,6 +9,7 @@ class FormationEnrollment {
     required this.formation,
     required this.accessGranted,
     required this.accessReason,
+    this.paymentSummary,
   });
 
   final int id;
@@ -16,6 +18,7 @@ class FormationEnrollment {
   final FormationListing formation;
   final bool accessGranted;
   final String? accessReason;
+  final PaymentSummary? paymentSummary;
 
   factory FormationEnrollment.fromJson(Map<String, dynamic> json) {
     final formation = json['formation'];
@@ -42,13 +45,25 @@ class FormationEnrollment {
       throw const FormatException('La date d’inscription est invalide.');
     }
 
+    final rawSummary = json['payment_summary'];
+    final parsedFormation = FormationListing.fromJson(formation);
+
     return FormationEnrollment(
       id: json['id'] as int,
       status: json['status'] as String,
       createdAt: createdAt,
-      formation: FormationListing.fromJson(formation),
+      formation: parsedFormation,
       accessGranted: access['granted'] as bool,
       accessReason: accessReason as String?,
+      paymentSummary: rawSummary is Map<String, dynamic>
+          ? PaymentSummary.fromJson(rawSummary)
+          : PaymentSummary(
+              totalPrice: parsedFormation.price,
+              paidAmount: access['granted'] == true ? parsedFormation.price : 0,
+              remainingAmount:
+                  access['granted'] == true ? 0 : parsedFormation.price,
+              isFullyPaid: access['granted'] == true,
+            ),
     );
   }
 }

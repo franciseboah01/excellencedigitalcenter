@@ -1,0 +1,151 @@
+@extends('admin.layout')
+
+@section('title', 'Paiements · Administration EDC')
+
+@section('content')
+    <div class="toolbar">
+        <div>
+            <h1>Paiements</h1>
+            <p class="muted">Vérifiez les captures de paiement envoyées par les clients, validez ou refusez les versements et suivez les soldes.</p>
+        </div>
+        <a class="button secondary" href="{{ route('admin.configuration.index', ['tab' => 'paiement']) }}">
+            Configurer le lien &amp; frais
+        </a>
+    </div>
+
+    <form method="get" class="card" style="margin-bottom: 18px;">
+        <div class="grid" style="align-items: end;">
+            <div>
+                <label for="filter-status">Statut</label>
+                <select id="filter-status" name="status">
+                    <option value="">---------------</option>
+                    <option value="en_attente" @selected($selectedStatus === 'en_attente')>En attente</option>
+                    <option value="paye" @selected($selectedStatus === 'paye')>Validé</option>
+                    <option value="echoue" @selected($selectedStatus === 'echoue')>Refusé</option>
+                </select>
+            </div>
+            <div>
+                <label for="filter-kind">Type</label>
+                <select id="filter-kind" name="kind">
+                    <option value="">---------------</option>
+                    <option value="formation" @selected($selectedKind === 'formation')>Formations</option>
+                    <option value="service" @selected($selectedKind === 'service')>Services</option>
+                </select>
+            </div>
+            <div class="actions">
+                <button type="submit">Filtrer</button>
+                @if ($selectedStatus !== '' || $selectedKind !== '')
+                    <a class="button secondary" href="{{ route('admin.payments.index') }}">Réinitialiser</a>
+                @endif
+            </div>
+        </div>
+    </form>
+
+    @if ($payments->isEmpty())
+        <div class="card">Aucun paiement enregistré pour le moment.</div>
+    @else
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Client</th>
+                        <th>Objet</th>
+                        <th>Montants (FCFA)</th>
+                        <th>Preuve</th>
+                        <th>Statut</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($payments as $payment)
+                        @php($client = $payment->user ?? $payment->formationEnrollment?->user ?? $payment->serviceRequest?->user)
+                        @php($isFormation = $payment->formation_enrollment_id !== null)
+                        @php($targetTitle = $isFormation ? ($payment->formationEnrollment?->formation?->title ?? 'Formation') : ($payment->serviceRequest?->service?->title ?? 'Service'))
+                        @php($summary = $isFormation ? $payment->formationEnrollment?->paymentSummary() : $payment->serviceRequest?->paymentSummary())
+                        <tr>
+                            <td>
+                                <strong>{{ $client?->name ?? '—' }}</strong><br>
+                                <span class="muted">{{ $client?->email ?? '' }}</span>
+                            </td>
+                            <td>
+                                <span class="badge">{{ $isFormation ? 'Formation' : 'Service' }}</span><br>
+                                <strong>{{ $targetTitle }}</strong>
+                                @if ($payment->client_note)
+                                    <div class="muted" style="font-size: .83rem; margin-top: 4px;">Note : {{ $payment->client_note }}</div>
+                                @endif
+                            </td>
+                            <td>
+                                <div>Crédité : <strong>{{ number_format($payment->amount, 0, ',', ' ') }} F</strong></div>
+                                @if ($payment->fee_amount > 0)
+                                    <div class="muted" style="font-size: .83rem;">Frais : {{ number_format($payment->fee_amount, 0, ',', ' ') }} F · Total : {{ number_format($payment->total_amount, 0, ',', ' ') }} F</div>
+                                @endif
+                                @if ($summary && $summary['remaining_amount'] !== null)
+                                    <div class="muted" style="font-size: .83rem; margin-top: 3px;">
+                                        Reste : <strong>{{ number_format($summary['remaining_amount'], 0, ',', ' ') }} F</strong>
+                                    </div>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($payment->proofUrl())
+                                    <a href="{{ $payment->proofUrl() }}" target="_blank" rel="noopener noreferrer" class="button secondary" style="padding: 6px 10px; font-size: .85rem;">
+                                        Voir la capture
+                                    </a>
+                                @else
+                                    <span class="muted">Aucune</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($payment->status === 'paye')
+                                    <span class="badge active">Validé</span>
+                                @elseif ($payment->status === 'echoue')
+                                    <span class="badge inactive">Refusé</span>
+                                @else
+                                    <span class="badge">En attente</span>
+                                @endif
+                            </td>
+                            <td>{{ $payment->created_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                            <td>
+                                @if ($payment->status === 'en_attente')
+                                    <div class="actions">
+                                        <form
+                                            method="post"
+                                            action="{{ route('admin.payments.status', $payment) }}"
+                                            class="inline"
+                                            data-confirm="Confirmer la validation de ce paiement de {{ number_format($payment->amount, 0, ',', ' ') }} FCFA pour {{ $client?->name ?? 'ce client' }} ?"
+                                            data-confirm-title="Valider le paiement ?"
+                                            data-confirm-button="Valider"
+                                            data-confirm-variant="primary"
+                                        >
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="decision" value="approve">
+                                            <button type="submit">Valider</button>
+                                        </form>
+                                        <form
+                                            method="post"
+                                            action="{{ route('admin.payments.status', $payment) }}"
+                                            class="inline"
+                                            data-confirm="Voulez-vous vraiment refuser ce paiement de {{ number_format($payment->amount, 0, ',', ' ') }} FCFA ? Le client en sera notifié."
+                                            data-confirm-title="Refuser le paiement ?"
+                                            data-confirm-button="Refuser"
+                                            data-confirm-variant="danger"
+                                        >
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="decision" value="reject">
+                                            <button class="danger" type="submit">Refuser</button>
+                                        </form>
+                                    </div>
+                                @else
+                                    <span class="muted">Traité</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination">{{ $payments->links() }}</div>
+    @endif
+@endsection

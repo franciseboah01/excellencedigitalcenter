@@ -417,6 +417,25 @@ class _QuizScreenState extends State<QuizScreen> {
                     icon: const Icon(Icons.workspace_premium_rounded),
                     label: const Text('Voir / Télécharger le certificat'),
                   ),
+                ] else if (result.passed &&
+                    result.certificateBlockedReason ==
+                        'paiement_incomplet') ...[
+                  const Divider(height: 30),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: EdcColors.accentYellow.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Soldez le reste à payer (${result.remainingAmount} FCFA) depuis « Mes formations » pour débloquer automatiquement votre certificat officiel.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: EdcColors.deepBlue,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 14),
                 OutlinedButton.icon(

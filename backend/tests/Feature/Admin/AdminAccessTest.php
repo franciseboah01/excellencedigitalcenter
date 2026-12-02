@@ -497,16 +497,13 @@ class AdminAccessTest extends TestCase
 
         $this->getJson('/api/v1/config')
             ->assertOk()
-            ->assertExactJson([
-                'data' => [
-                    'contact' => [
-                        'whatsapp' => null,
-                        'phone' => null,
-                        'email' => null,
-                        'address' => null,
-                    ],
-                ],
-            ]);
+            ->assertJsonPath('data.contact', [
+                'whatsapp' => null,
+                'phone' => null,
+                'email' => null,
+                'address' => null,
+            ])
+            ->assertJsonPath('data.payment.provider_name', 'Wave');
 
         $this->actingAs($this->createAdmin())
             ->get(route('admin.configuration.index'))
@@ -524,15 +521,11 @@ class AdminAccessTest extends TestCase
 
         $this->getJson('/api/v1/config')
             ->assertOk()
-            ->assertExactJson([
-                'data' => [
-                    'contact' => [
-                        'whatsapp' => '+225 07 48 74 61 40',
-                        'phone' => '+225 07 48 74 61 40',
-                        'email' => 'contact@excellencedc.com',
-                        'address' => 'Sirasso, Korhogo, Côte d’Ivoire',
-                    ],
-                ],
+            ->assertJsonPath('data.contact', [
+                'whatsapp' => '+225 07 48 74 61 40',
+                'phone' => '+225 07 48 74 61 40',
+                'email' => 'contact@excellencedc.com',
+                'address' => 'Sirasso, Korhogo, Côte d’Ivoire',
             ]);
     }
 

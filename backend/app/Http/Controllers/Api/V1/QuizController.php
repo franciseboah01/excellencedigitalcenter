@@ -155,29 +155,43 @@ class QuizController extends Controller
             'completed_at' => now(),
         ]);
 
+        $enrollment = $request->user()
+            ->formationEnrollments()
+            ->where('formation_id', $quiz->formation->id)
+            ->with('formation.module:id,name,slug,is_active')
+            ->first();
+        $paymentSummary = $enrollment?->paymentSummary();
+        $isFullyPaid = $paymentSummary['is_fully_paid'] ?? false;
+
         $certSettings = AppSetting::certificateSettings();
         $certificate = null;
-        if ($passed && $certSettings['auto_issue']) {
-            $certificate = Certificate::query()->firstOrCreate(
-                [
-                    'user_id' => $request->user()->id,
-                    'formation_id' => $quiz->formation->id,
-                ],
-                [
-                    'quiz_attempt_id' => $attempt->id,
-                    'certificate_code' => Certificate::generateCode(),
-                    'issued_at' => now(),
-                ],
-            );
+        $certificateBlockedReason = null;
 
-            if ($certificate->wasRecentlyCreated) {
-                $dispatcher->notifyUser(
-                    $request->user(),
-                    'Certificat EDC obtenu !',
-                    "Félicitations ! Vous avez réussi le quiz « {$quiz->title} » avec {$score}% et obtenu votre certificat pour « {$quiz->formation->title} ».",
-                    'formation',
-                    route('certificates.show', ['code' => $certificate->certificate_code]),
+        if ($passed && $certSettings['auto_issue']) {
+            if ($isFullyPaid) {
+                $certificate = Certificate::query()->firstOrCreate(
+                    [
+                        'user_id' => $request->user()->id,
+                        'formation_id' => $quiz->formation->id,
+                    ],
+                    [
+                        'quiz_attempt_id' => $attempt->id,
+                        'certificate_code' => Certificate::generateCode(),
+                        'issued_at' => now(),
+                    ],
                 );
+
+                if ($certificate->wasRecentlyCreated) {
+                    $dispatcher->notifyUser(
+                        $request->user(),
+                        'Certificat EDC obtenu !',
+                        "Félicitations ! Vous avez réussi le quiz « {$quiz->title} » avec {$score}% et obtenu votre certificat pour « {$quiz->formation->title} ».",
+                        'formation',
+                        route('certificates.show', ['code' => $certificate->certificate_code]),
+                    );
+                }
+            } else {
+                $certificateBlockedReason = 'paiement_incomplet';
             }
         }
 
@@ -190,6 +204,8 @@ class QuizController extends Controller
                 'passed' => $passed,
                 'completed_at' => $attempt->completed_at?->toIso8601String(),
                 'certificate' => $certificate !== null ? $this->serializeCertificate($certificate, $quiz->formation) : null,
+                'certificate_blocked_reason' => $certificateBlockedReason,
+                'remaining_amount' => $paymentSummary['remaining_amount'] ?? 0,
             ],
         ]);
     }

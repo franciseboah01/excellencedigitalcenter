@@ -18,6 +18,12 @@
             Contact
         </a>
         <a
+            class="tab-link {{ $activeTab === 'paiement' ? 'active' : '' }}"
+            href="{{ route('admin.configuration.index', ['tab' => 'paiement']) }}"
+        >
+            Paiement
+        </a>
+        <a
             class="tab-link {{ $activeTab === 'quiz' ? 'active' : '' }}"
             href="{{ route('admin.configuration.index', ['tab' => 'quiz']) }}"
         >
@@ -91,6 +97,76 @@
                         placeholder="Ex. Sirasso, Korhogo, Côte d’Ivoire"
                     >
                     @error('address')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="actions">
+                    <button type="submit">Enregistrer</button>
+                </div>
+            </form>
+        </section>
+    @elseif ($activeTab === 'paiement')
+        <section class="card">
+            <h2 style="margin-top: 0;">Paramètres de paiement (Lien Wave &amp; frais)</h2>
+            <p class="muted" style="margin-top: 0;">
+                Configurez le lien de paiement qui ouvre l’application de paiement avec le montant pré-rempli (<code>?amount=...</code>) ainsi que les frais de transaction à la charge du client (arrondis au multiple de 5 FCFA supérieur).
+            </p>
+
+            <form method="post" action="{{ route('admin.configuration.payment.update') }}">
+                @csrf
+                @method('PUT')
+
+                <div class="grid" style="margin-bottom: 16px;">
+                    <div>
+                        <label for="provider_name">Moyen de paiement</label>
+                        <input
+                            id="provider_name"
+                            name="provider_name"
+                            value="{{ old('provider_name', $payment['provider_name']) }}"
+                            placeholder="Ex. Wave"
+                            required
+                        >
+                        @error('provider_name')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="fee_percent">Frais de transaction client (%)</label>
+                        <input
+                            id="fee_percent"
+                            name="fee_percent"
+                            type="number"
+                            step="0.1"
+                            min="0"
+                            max="50"
+                            value="{{ old('fee_percent', $payment['fee_percent']) }}"
+                            required
+                        >
+                        @error('fee_percent')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="base_url">Lien de paiement de base (sans <code>?amount=...</code>)</label>
+                    <input
+                        id="base_url"
+                        name="base_url"
+                        type="url"
+                        value="{{ old('base_url', $payment['base_url']) }}"
+                        placeholder="Ex. https://pay.wave.com/m/M_.../c/ci/"
+                    >
+                    @error('base_url')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="field">
+                    <label for="instructions">Instructions affichées au client (facultatif)</label>
+                    <textarea id="instructions" name="instructions" placeholder="Ex. Effectuez le paiement sur Wave puis envoyez la capture d’écran du reçu ici.">{{ old('instructions', $payment['instructions']) }}</textarea>
+                    @error('instructions')
                         <div class="error">{{ $message }}</div>
                     @enderror
                 </div>

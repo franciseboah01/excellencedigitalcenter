@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../models/authenticated_user.dart';
+import '../models/payment_models.dart';
 import '../models/service_request_entry.dart';
 import '../services/catalog_api.dart';
+import '../services/payment_api.dart';
 import '../services/service_requests_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import 'catalog_screen.dart';
+import 'payment_screen.dart';
 
 class ServiceRequestsScreen extends StatefulWidget {
   const ServiceRequestsScreen({
@@ -93,8 +96,15 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
       itemCount: _requests.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) =>
-          _ServiceRequestCard(request: _requests[index]),
+      itemBuilder: (context, index) {
+        final request = _requests[index];
+        final summary = request.paymentSummary ?? const PaymentSummary();
+        final canPay = request.status != 'annule' && !summary.isFullyPaid;
+        return _ServiceRequestCard(
+          request: request,
+          onPay: canPay ? () => _openPayment(request, summary) : null,
+        );
+      },
     );
   }
 
@@ -164,12 +174,40 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
       ),
     );
   }
+
+  Future<void> _openPayment(
+    ServiceRequestEntry request,
+    PaymentSummary summary,
+  ) async {
+    final submitted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => PaymentScreen(
+          targetType: 'service',
+          targetId: request.id,
+          targetTitle: request.serviceTitle,
+          summary: summary,
+          api: PaymentApi(),
+        ),
+      ),
+    );
+
+    if (!mounted || submitted != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Preuve de paiement envoyée. En attente de validation par EDC.',
+        ),
+      ),
+    );
+    await _loadRequests();
+  }
 }
 
 class _ServiceRequestCard extends StatelessWidget {
-  const _ServiceRequestCard({required this.request});
+  const _ServiceRequestCard({required this.request, this.onPay});
 
   final ServiceRequestEntry request;
+  final VoidCallback? onPay;
 
   @override
   Widget build(BuildContext context) {
@@ -224,6 +262,45 @@ class _ServiceRequestCard extends StatelessWidget {
               'Envoyée le ${_formatDate(request.createdAt)}',
               style: const TextStyle(color: EdcColors.textMuted, fontSize: 12.5),
             ),
+            if (request.paymentSummary case final summary?) ...[
+              if (summary.totalPrice != null || summary.paidAmount > 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  summary.isFullyPaid
+                      ? 'Paiement : Soldé (${_formatPrice(summary.paidAmount)} FCFA)'
+                      : summary.remainingAmount != null
+                      ? 'Payé : ${_formatPrice(summary.paidAmount)} FCFA · Reste : ${_formatPrice(summary.remainingAmount!)} FCFA'
+                      : 'Payé : ${_formatPrice(summary.paidAmount)} FCFA',
+                  style: TextStyle(
+                    color: summary.isFullyPaid
+                        ? EdcColors.success
+                        : EdcColors.primaryBlue,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ],
+            if (onPay != null) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: Key('pay-service-request-${request.id}'),
+                onPressed: onPay,
+                style: FilledButton.styleFrom(
+                  backgroundColor: EdcColors.accentYellow,
+                  foregroundColor: EdcColors.deepBlue,
+                  minimumSize: const Size.fromHeight(42),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.payments_outlined, size: 18),
+                label: const Text(
+                  'Payer ce service',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -245,4 +322,11 @@ String _formatDate(DateTime date) {
   final day = localDate.day.toString().padLeft(2, '0');
   final month = localDate.month.toString().padLeft(2, '0');
   return '$day/$month/${localDate.year}';
+}
+
+String _formatPrice(int price) {
+  return price.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ' ',
+  );
 }

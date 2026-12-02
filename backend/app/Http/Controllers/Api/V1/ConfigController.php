@@ -13,6 +13,7 @@ class ConfigController extends Controller
         return response()->json([
             'data' => [
                 'contact' => AppSetting::contactSettings(),
+                'payment' => AppSetting::paymentSettings(),
             ],
         ]);
     }

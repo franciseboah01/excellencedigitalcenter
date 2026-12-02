@@ -17,10 +17,12 @@ class ServiceRequestResource extends JsonResource
             'description' => $this->description,
             'status' => $this->status,
             'created_at' => $this->created_at?->toISOString(),
+            'payment_summary' => $this->resource->paymentSummary(),
             'service' => [
                 'id' => $this->service->id,
                 'title' => $this->service->title,
                 'slug' => $this->service->slug,
+                'price' => $this->service->price,
             ],
         ];
     }

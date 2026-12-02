@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../models/authenticated_user.dart';
 import '../models/formation_enrollment.dart';
+import '../models/payment_models.dart';
 import '../services/catalog_api.dart';
 import '../services/course_content_api.dart';
 import '../services/formation_enrollments_api.dart';
+import '../services/payment_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import 'catalog_screen.dart';
 import 'course_content_screen.dart';
+import 'payment_screen.dart';
 
 class MyFormationsScreen extends StatefulWidget {
   const MyFormationsScreen({
@@ -92,11 +95,18 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final enrollment = _enrollments[index];
+        final summary = enrollment.paymentSummary;
+        final canPay =
+            enrollment.status == 'validee' &&
+            summary != null &&
+            !summary.isFullyPaid &&
+            (summary.remainingAmount ?? 0) > 0;
         return _EnrollmentCard(
           enrollment: enrollment,
           onOpenCourse: enrollment.accessGranted
               ? () => _openCourse(enrollment)
               : null,
+          onPay: canPay ? () => _openPayment(enrollment, summary) : null,
         );
       },
     );
@@ -187,13 +197,45 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
       ),
     );
   }
+
+  Future<void> _openPayment(
+    FormationEnrollment enrollment,
+    PaymentSummary summary,
+  ) async {
+    final submitted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => PaymentScreen(
+          targetType: 'formation',
+          targetId: enrollment.id,
+          targetTitle: enrollment.formation.title,
+          summary: summary,
+          api: PaymentApi(),
+        ),
+      ),
+    );
+
+    if (!mounted || submitted != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Preuve de paiement envoyée. En attente de validation par EDC.',
+        ),
+      ),
+    );
+    await _loadEnrollments();
+  }
 }
 
 class _EnrollmentCard extends StatelessWidget {
-  const _EnrollmentCard({required this.enrollment, this.onOpenCourse});
+  const _EnrollmentCard({
+    required this.enrollment,
+    this.onOpenCourse,
+    this.onPay,
+  });
 
   final FormationEnrollment enrollment;
   final VoidCallback? onOpenCourse;
+  final VoidCallback? onPay;
 
   @override
   Widget build(BuildContext context) {
@@ -255,24 +297,68 @@ class _EnrollmentCard extends StatelessWidget {
               'Demande envoyée le $date',
               style: const TextStyle(color: EdcColors.textMuted, fontSize: 12.5),
             ),
-            if (onOpenCourse != null) ...[
+            if (enrollment.paymentSummary case final summary?) ...[
+              const SizedBox(height: 8),
+              Text(
+                summary.isFullyPaid
+                    ? 'Paiement : Soldé (${_formatPrice(summary.paidAmount)} FCFA)'
+                    : 'Payé : ${_formatPrice(summary.paidAmount)} FCFA · Reste : ${_formatPrice(summary.remainingAmount ?? 0)} FCFA',
+                style: TextStyle(
+                  color: summary.isFullyPaid
+                      ? EdcColors.success
+                      : EdcColors.primaryBlue,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+            if (onOpenCourse != null || onPay != null) ...[
               const SizedBox(height: 14),
-              FilledButton.icon(
-                key: Key('open-course-${enrollment.formation.id}'),
-                onPressed: onOpenCourse,
-                style: FilledButton.styleFrom(
-                  backgroundColor: EdcColors.primaryBlue,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.play_lesson_rounded, size: 19),
-                label: const Text(
-                  'Accéder au cours',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
+              Row(
+                children: [
+                  if (onOpenCourse != null)
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: Key('open-course-${enrollment.formation.id}'),
+                        onPressed: onOpenCourse,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: EdcColors.primaryBlue,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.play_lesson_rounded, size: 18),
+                        label: const Text(
+                          'Cours',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  if (onOpenCourse != null && onPay != null)
+                    const SizedBox(width: 10),
+                  if (onPay != null)
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: Key('pay-enrollment-${enrollment.id}'),
+                        onPressed: onPay,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: EdcColors.accentYellow,
+                          foregroundColor: EdcColors.deepBlue,
+                          minimumSize: const Size(0, 44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.payments_outlined, size: 18),
+                        label: const Text(
+                          'Payer',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ],
           ],
@@ -330,4 +416,11 @@ class _EnrollmentCard extends StatelessWidget {
       label: 'Statut inconnu',
     ),
   };
+}
+
+String _formatPrice(int price) {
+  return price.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ' ',
+  );
 }

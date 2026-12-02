@@ -49,7 +49,47 @@ class FormationEnrollment extends Model
     }
 
     /**
-     * @return array{granted: bool, reason: ?string}
+     * @return array{
+     *     total_price: int,
+     *     min_payment_amount: ?int,
+     *     paid_amount: int,
+     *     remaining_amount: int,
+     *     has_payment: bool,
+     *     is_fully_paid: bool
+     * }
+     */
+    public function paymentSummary(): array
+    {
+        $totalPrice = (int) ($this->formation?->price ?? 0);
+
+        if ($this->relationLoaded('payments')) {
+            $paidAmount = (int) $this->payments
+                ->filter(fn (FormationPayment $payment): bool => $payment->status === FormationPayment::STATUS_PAID
+                    && $payment->currency === 'XOF'
+                    && $payment->provider !== null
+                    && $payment->provider_transaction_id !== null
+                    && $payment->paid_at !== null)
+                ->sum('amount');
+        } else {
+            $paidAmount = (int) $this->payments()->successful()->sum('amount');
+        }
+
+        $remainingAmount = max(0, $totalPrice - $paidAmount);
+
+        return [
+            'total_price' => $totalPrice,
+            'min_payment_amount' => $this->formation?->min_payment_amount,
+            'paid_amount' => $paidAmount,
+            'remaining_amount' => $remainingAmount,
+            'has_payment' => $paidAmount > 0 || $totalPrice === 0,
+            'is_fully_paid' => $paidAmount >= $totalPrice,
+        ];
+    }
+
+    /**
+     * Cours & Quiz accessibles dès le 1er paiement validé ; Certificat uniquement après paiement total.
+     *
+     * @return array{granted: bool, reason: ?string, certificate_eligible: bool}
      */
     public function accessAssessment(): array
     {
@@ -59,6 +99,7 @@ class FormationEnrollment extends Model
             return [
                 'granted' => false,
                 'reason' => self::ACCESS_REASON_FORMATION_UNAVAILABLE,
+                'certificate_eligible' => false,
             ];
         }
 
@@ -66,27 +107,24 @@ class FormationEnrollment extends Model
             return [
                 'granted' => false,
                 'reason' => self::ACCESS_REASON_ENROLLMENT_PENDING,
+                'certificate_eligible' => false,
             ];
         }
 
-        if ($this->relationLoaded('payments')) {
-            $hasFullPayment = $this->payments->contains(
-                fn (FormationPayment $payment): bool => $payment->amount >= $formation->price
-            );
-        } else {
-            $hasFullPayment = $this->payments()
-                ->successfulTotal()
-                ->where('amount', '>=', $formation->price)
-                ->exists();
-        }
+        $summary = $this->paymentSummary();
 
-        if (! $hasFullPayment) {
+        if (! $summary['has_payment']) {
             return [
                 'granted' => false,
                 'reason' => self::ACCESS_REASON_PAYMENT_REQUIRED,
+                'certificate_eligible' => false,
             ];
         }
 
-        return ['granted' => true, 'reason' => null];
+        return [
+            'granted' => true,
+            'reason' => null,
+            'certificate_eligible' => $summary['is_fully_paid'],
+        ];
     }
 }

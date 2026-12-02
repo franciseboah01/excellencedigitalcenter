@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\FormationController;
 use App\Http\Controllers\Api\V1\FormationEnrollmentController;
 use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\QuizController;
 use App\Http\Controllers\Api\V1\ServiceController;
@@ -38,12 +39,14 @@ Route::prefix('v1')->group(function (): void {
         Route::middleware('throttle:60,1')->group(function (): void {
             Route::get('/notifications', [NotificationController::class, 'index']);
             Route::get('/messages', [MessageController::class, 'index']);
+            Route::get('/paiements', [PaymentController::class, 'index']);
             Route::get('/formations/{formation}/cours', [CourseContentController::class, 'show']);
             Route::get('/formations/{formation}/quiz', [QuizController::class, 'showForFormation']);
             Route::get('/certificats', [CertificateController::class, 'index']);
         });
 
         Route::middleware('throttle:30,1')->group(function (): void {
+            Route::post('/paiements', [PaymentController::class, 'store']);
             Route::post('/cours/{courseResource}/complete', [CourseContentController::class, 'toggleComplete']);
             Route::post('/quiz/{quiz}/submit', [QuizController::class, 'submit']);
             Route::patch('/user/profile', [ProfileController::class, 'update']);

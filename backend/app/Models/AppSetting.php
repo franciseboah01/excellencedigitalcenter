@@ -44,6 +44,14 @@ class AppSetting extends Model
 
     public const KEY_CERT_SHOW_SCORE = 'certificate_show_score';
 
+    public const KEY_PAYMENT_PROVIDER_NAME = 'payment_provider_name';
+
+    public const KEY_PAYMENT_BASE_URL = 'payment_base_url';
+
+    public const KEY_PAYMENT_FEE_PERCENT = 'payment_fee_percent';
+
+    public const KEY_PAYMENT_INSTRUCTIONS = 'payment_instructions';
+
     /**
      * @return array{whatsapp: ?string, phone: ?string, email: ?string, address: ?string}
      */
@@ -130,6 +138,63 @@ class AppSetting extends Model
             'city' => self::normalizeValue($rows->get(self::KEY_CERT_CITY)),
             'auto_issue' => self::boolSetting($rows->get(self::KEY_CERT_AUTO_ISSUE), true),
             'show_score' => self::boolSetting($rows->get(self::KEY_CERT_SHOW_SCORE), true),
+        ];
+    }
+
+    /**
+     * @return array{provider_name: string, base_url: ?string, fee_percent: float, instructions: ?string}
+     */
+    public static function paymentSettings(): array
+    {
+        $rows = self::query()
+            ->whereIn('key', [
+                self::KEY_PAYMENT_PROVIDER_NAME,
+                self::KEY_PAYMENT_BASE_URL,
+                self::KEY_PAYMENT_FEE_PERCENT,
+                self::KEY_PAYMENT_INSTRUCTIONS,
+            ])
+            ->pluck('value', 'key');
+
+        $rawFee = $rows->get(self::KEY_PAYMENT_FEE_PERCENT);
+        $feePercent = is_numeric($rawFee) ? max(0.0, min(50.0, (float) $rawFee)) : 0.0;
+
+        return [
+            'provider_name' => self::normalizeValue($rows->get(self::KEY_PAYMENT_PROVIDER_NAME)) ?? 'Wave',
+            'base_url' => self::normalizeValue($rows->get(self::KEY_PAYMENT_BASE_URL)),
+            'fee_percent' => $feePercent,
+            'instructions' => self::normalizeValue($rows->get(self::KEY_PAYMENT_INSTRUCTIONS)),
+        ];
+    }
+
+    /**
+     * Calcule les frais et le total à payer, arrondi au multiple de 5 FCFA supérieur (sans décimale).
+     *
+     * @return array{net_amount: int, fee_amount: int, total_amount: int}
+     */
+    public static function calculatePaymentAmounts(int $netAmount, float $feePercent): array
+    {
+        if ($netAmount <= 0) {
+            return ['net_amount' => 0, 'fee_amount' => 0, 'total_amount' => 0];
+        }
+
+        if ($feePercent <= 0) {
+            $rounded = (int) (ceil($netAmount / 5) * 5);
+
+            return [
+                'net_amount' => $netAmount,
+                'fee_amount' => $rounded - $netAmount,
+                'total_amount' => $rounded,
+            ];
+        }
+
+        $rawTotal = $netAmount * (1 + ($feePercent / 100));
+        $totalAmount = (int) (ceil(($rawTotal - 0.000001) / 5) * 5);
+        $feeAmount = max(0, $totalAmount - $netAmount);
+
+        return [
+            'net_amount' => $netAmount,
+            'fee_amount' => $feeAmount,
+            'total_amount' => $totalAmount,
         ];
     }
 

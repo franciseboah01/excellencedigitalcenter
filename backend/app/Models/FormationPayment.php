@@ -6,20 +6,32 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
+    'user_id',
     'formation_enrollment_id',
+    'service_request_id',
     'type',
     'amount',
+    'fee_amount',
+    'total_amount',
     'currency',
     'provider',
     'provider_transaction_id',
     'status',
+    'proof_path',
+    'client_note',
+    'admin_note',
+    'validated_by',
+    'validated_at',
     'paid_at',
 ])]
 class FormationPayment extends Model
 {
     public const TYPE_TOTAL = 'total';
+
+    public const TYPE_PARTIAL = 'partiel';
 
     public const STATUS_PENDING = 'en_attente';
 
@@ -32,6 +44,14 @@ class FormationPayment extends Model
     protected $table = 'paiements';
 
     /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
      * @return BelongsTo<FormationEnrollment, $this>
      */
     public function formationEnrollment(): BelongsTo
@@ -40,18 +60,52 @@ class FormationPayment extends Model
     }
 
     /**
+     * @return BelongsTo<ServiceRequest, $this>
+     */
+    public function serviceRequest(): BelongsTo
+    {
+        return $this->belongsTo(ServiceRequest::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function validator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'validated_by');
+    }
+
+    /**
      * @param  Builder<FormationPayment>  $query
      * @return Builder<FormationPayment>
      */
-    public function scopeSuccessfulTotal(Builder $query): Builder
+    public function scopeSuccessful(Builder $query): Builder
     {
         return $query
-            ->where('type', self::TYPE_TOTAL)
             ->where('status', self::STATUS_PAID)
             ->where('currency', 'XOF')
             ->whereNotNull('provider')
             ->whereNotNull('provider_transaction_id')
             ->whereNotNull('paid_at');
+    }
+
+    /**
+     * @param  Builder<FormationPayment>  $query
+     * @return Builder<FormationPayment>
+     */
+    public function scopeSuccessfulTotal(Builder $query): Builder
+    {
+        return $this->scopeSuccessful($query)
+            ->where('type', self::TYPE_TOTAL);
+    }
+
+    public function proofUrl(): ?string
+    {
+        if (! is_string($this->proof_path) || trim($this->proof_path) === '') {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->proof_path);
     }
 
     /**
@@ -61,7 +115,10 @@ class FormationPayment extends Model
     {
         return [
             'amount' => 'integer',
+            'fee_amount' => 'integer',
+            'total_amount' => 'integer',
             'paid_at' => 'datetime',
+            'validated_at' => 'datetime',
         ];
     }
 }

@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FormationController;
 use App\Http\Controllers\Admin\FormationEnrollmentController;
 use App\Http\Controllers\Admin\ModuleController;
+use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\ServiceRequestController;
@@ -77,10 +78,16 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('quizzes.questions.store');
         Route::delete('/quiz/{quiz}/questions/{question}', [QuizController::class, 'destroyQuestion'])
             ->name('quizzes.questions.destroy');
+        Route::get('/paiements', [PaymentController::class, 'index'])
+            ->name('payments.index');
+        Route::patch('/paiements/{payment}/status', [PaymentController::class, 'updateStatus'])
+            ->name('payments.status');
         Route::get('/configuration', [ConfigurationController::class, 'index'])
             ->name('configuration.index');
         Route::put('/configuration/contact', [ConfigurationController::class, 'updateContact'])
             ->name('configuration.contact.update');
+        Route::put('/configuration/paiement', [ConfigurationController::class, 'updatePayment'])
+            ->name('configuration.payment.update');
         Route::put('/configuration/quiz', [ConfigurationController::class, 'updateQuiz'])
             ->name('configuration.quiz.update');
         Route::put('/configuration/certificat', [ConfigurationController::class, 'updateCertificate'])

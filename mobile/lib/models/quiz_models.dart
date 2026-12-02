@@ -105,6 +105,8 @@ class QuizSubmitResult {
     required this.passingScore,
     required this.passed,
     this.certificate,
+    this.certificateBlockedReason,
+    this.remainingAmount = 0,
   });
 
   final int score;
@@ -113,6 +115,8 @@ class QuizSubmitResult {
   final int passingScore;
   final bool passed;
   final CertificateItem? certificate;
+  final String? certificateBlockedReason;
+  final int remainingAmount;
 
   factory QuizSubmitResult.fromJson(Map<String, dynamic> json) {
     final rawCert = json['certificate'];
@@ -125,6 +129,8 @@ class QuizSubmitResult {
       certificate: rawCert is Map<String, dynamic>
           ? CertificateItem.fromJson(rawCert)
           : null,
+      certificateBlockedReason: json['certificate_blocked_reason'] as String?,
+      remainingAmount: (json['remaining_amount'] as num?)?.toInt() ?? 0,
     );
   }
 }

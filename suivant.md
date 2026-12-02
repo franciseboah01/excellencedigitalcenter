@@ -11,12 +11,9 @@
 ## Liste des fonctionnalités restantes (Cahier des charges V6)
 
 ### 1. Paiements & Monétisation *(Sections 6.4, 6.5 & 6.6 — Priorité n°1)*
-- [ ] **Paiement reçu sur place / en agence (Admin)** : permettre à un administrateur d'enregistrer un paiement confirmé avec référence/reçu depuis l'administration pour débloquer immédiatement l'accès aux cours et quiz d'un apprenant.
-- [ ] **Intégration prestataire Mobile Money / Carte** (CinetPay, Wave, FedaPay, PayDunya… après choix explicite) : initiation de paiement depuis l'app + vérification serveur sécurisée par webhook avant tout déblocage.
-- [ ] **Paiement fractionné par module** : possibilité de payer par module et débloquer uniquement les ressources correspondantes.
-- [ ] **Paiement des demandes de services** : devis/montant et règlement des prestations numériques.
-- [ ] **Historique des paiements** dans l'application mobile (onglet Profil).
-- [ ] **Onglet « Paiements » dans Admin → Configuration** (activation fractionnement, prestataire, seuils).
+- [x] **Paiement par lien (Wave `?amount=...`) + frais arrondis au multiple de 5 FCFA** : onglet **Paiement** dans Admin → Configuration, paiement partiel ou total (Formations & Services), montant minimum par formation, envoi de capture d'écran, validation/refus admin dans `/admin/paiements` avec notifications automatiques, accès Cours/Quiz dès le 1er paiement validé et certificat après paiement total, historique des paiements dans l'app.
+- [ ] **Paiement en ligne automatisé par webhook API** *(optionnel plus tard si passage d'un lien Wave à une API directe CinetPay/Wave/FedaPay)*.
+- [ ] **Montant sur devis modifiable par l'admin** dans `/admin/demandes` (colonne `quoted_price` déjà prête en base).
 - [ ] **Duplicata payant de certificat** (si téléchargement unique activé dans la configuration Certificat).
 
 ### 2. Visioconférence — Sessions dédiées *(Section 6.7)*
