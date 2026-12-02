@@ -11,8 +11,10 @@ import '../models/news_item.dart';
 import '../services/auth_api.dart';
 import '../services/catalog_api.dart';
 import '../services/formation_enrollments_api.dart';
+import '../services/quiz_api.dart';
 import '../services/service_requests_api.dart';
 import '../theme/edc_theme.dart';
+import 'certificates_screen.dart';
 import 'edit_profile_screen.dart';
 import 'formation_details_screen.dart';
 import 'my_formations_screen.dart';
@@ -443,6 +445,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 title: 'Mes demandes de services',
                 subtitle: 'Consultez le suivi de vos demandes numériques',
                 onTap: _openServiceRequests,
+              ),
+              const SizedBox(height: 10),
+              _QuickActionTile(
+                key: const Key('dashboard-certificates-button'),
+                icon: Icons.workspace_premium_rounded,
+                iconBg: EdcColors.success.withValues(alpha: 0.14),
+                iconColor: EdcColors.success,
+                title: 'Mes certificats',
+                subtitle: 'Consultez et téléchargez vos certificats obtenus',
+                onTap: _openCertificates,
               ),
             ],
           ),
@@ -1861,6 +1873,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
           catalogApi: widget.api,
           onLogout: widget.onLogout,
         ),
+      ),
+    );
+  }
+
+  void _openCertificates() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CertificatesScreen(api: QuizApi()),
       ),
     );
   }

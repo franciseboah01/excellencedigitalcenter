@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CertificateController;
 use App\Http\Controllers\Api\V1\ConfigController;
 use App\Http\Controllers\Api\V1\CourseContentController;
 use App\Http\Controllers\Api\V1\FormationController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Api\V1\FormationEnrollmentController;
 use App\Http\Controllers\Api\V1\MessageController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\QuizController;
 use App\Http\Controllers\Api\V1\ServiceController;
 use App\Http\Controllers\Api\V1\ServiceRequestController;
 use App\Http\Resources\UserResource;
@@ -19,6 +21,7 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware('throttle:60,1')->group(function (): void {
         Route::get('/config', [ConfigController::class, 'index']);
         Route::get('/actualites', [AnnouncementController::class, 'index']);
+        Route::get('/certificats/verify/{code}', [CertificateController::class, 'verify']);
         Route::get('/services', [ServiceController::class, 'index']);
         Route::get('/formations', [FormationController::class, 'index']);
     });
@@ -36,10 +39,13 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/notifications', [NotificationController::class, 'index']);
             Route::get('/messages', [MessageController::class, 'index']);
             Route::get('/formations/{formation}/cours', [CourseContentController::class, 'show']);
+            Route::get('/formations/{formation}/quiz', [QuizController::class, 'showForFormation']);
+            Route::get('/certificats', [CertificateController::class, 'index']);
         });
 
         Route::middleware('throttle:30,1')->group(function (): void {
             Route::post('/cours/{courseResource}/complete', [CourseContentController::class, 'toggleComplete']);
+            Route::post('/quiz/{quiz}/submit', [QuizController::class, 'submit']);
             Route::patch('/user/profile', [ProfileController::class, 'update']);
             Route::post('/messages', [MessageController::class, 'store']);
             Route::post('/messages/read', [MessageController::class, 'markRead']);

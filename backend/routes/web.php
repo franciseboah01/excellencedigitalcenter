@@ -9,14 +9,19 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FormationController;
 use App\Http\Controllers\Admin\FormationEnrollmentController;
 use App\Http\Controllers\Admin\ModuleController;
+use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\ServiceRequestController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\CertificatePublicController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::get('/certificats/{code}', [CertificatePublicController::class, 'show'])
+    ->name('certificates.show');
 
 Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/login', [AdminSessionController::class, 'create'])->name('login');
@@ -64,6 +69,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->parameters(['cours' => 'course'])
             ->except('show')
             ->names('courses');
+        Route::resource('quiz', QuizController::class)
+            ->parameters(['quiz' => 'quiz'])
+            ->except('show')
+            ->names('quizzes');
+        Route::post('/quiz/{quiz}/questions', [QuizController::class, 'storeQuestion'])
+            ->name('quizzes.questions.store');
+        Route::delete('/quiz/{quiz}/questions/{question}', [QuizController::class, 'destroyQuestion'])
+            ->name('quizzes.questions.destroy');
         Route::get('/configuration', [ConfigurationController::class, 'index'])
             ->name('configuration.index');
         Route::put('/configuration/contact', [ConfigurationController::class, 'updateContact'])

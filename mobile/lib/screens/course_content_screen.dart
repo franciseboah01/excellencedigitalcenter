@@ -3,8 +3,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/course_content.dart';
 import '../services/course_content_api.dart';
+import '../services/quiz_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+import 'quiz_screen.dart';
 
 class CourseContentScreen extends StatefulWidget {
   const CourseContentScreen({
@@ -217,6 +219,34 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     valueColor: const AlwaysStoppedAnimation<Color>(
                       EdcColors.accentYellow,
                     ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  key: const Key('open-course-quiz-button'),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => QuizScreen(
+                          formationId: widget.formationId,
+                          formationTitle: widget.formationTitle,
+                          api: QuizApi(),
+                        ),
+                      ),
+                    );
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: EdcColors.accentYellow,
+                    foregroundColor: EdcColors.deepBlue,
+                    minimumSize: const Size.fromHeight(42),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.quiz_rounded, size: 19),
+                  label: const Text(
+                    'Passer le quiz d’évaluation',
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
