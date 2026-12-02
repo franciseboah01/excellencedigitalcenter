@@ -41,13 +41,13 @@ class ServiceRequestController extends Controller
             'description.max' => 'La description ne peut pas dépasser 5 000 caractères.',
         ]);
 
-        $serviceIsAvailable = Service::query()
+        $service = Service::query()
             ->whereKey($validated['service_id'])
             ->where('is_active', true)
             ->whereHas('category', fn ($query) => $query->where('is_active', true))
-            ->exists();
+            ->first(['id', 'price']);
 
-        if (! $serviceIsAvailable) {
+        if ($service === null) {
             throw ValidationException::withMessages([
                 'service_id' => 'Ce service n’est plus disponible.',
             ]);
@@ -56,6 +56,7 @@ class ServiceRequestController extends Controller
         $serviceRequest = $request->user()->serviceRequests()->create([
             'service_id' => $validated['service_id'],
             'description' => $validated['description'],
+            'quoted_price' => ($service->price !== null && $service->price > 0) ? $service->price : null,
             'status' => ServiceRequest::STATUS_PENDING,
         ]);
 

@@ -71,6 +71,7 @@
                     <th>{{ $type === 'service-request' ? 'Service' : 'Formation' }}</th>
                     @if ($type === 'service-request')
                         <th>Description</th>
+                        <th>Montant (FCFA)</th>
                     @endif
                     <th>Date</th>
                     <th>Statut</th>
@@ -87,6 +88,24 @@
                         <td>{{ $type === 'service-request' ? $item->service->title : $item->formation->title }}</td>
                         @if ($type === 'service-request')
                             <td>{{ $item->description }}</td>
+                            <td>
+                                @php($effectivePrice = $item->quoted_price ?? $item->service?->price)
+                                <form method="post" action="{{ route('admin.service-requests.quote', $item) }}" class="actions" style="gap: 6px;">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input
+                                        type="number"
+                                        name="quoted_price"
+                                        min="5"
+                                        step="5"
+                                        value="{{ $effectivePrice ?? '' }}"
+                                        placeholder="Tarif FCFA"
+                                        style="width: 115px; margin: 0;"
+                                        required
+                                    >
+                                    <button type="submit" class="secondary">Fixer</button>
+                                </form>
+                            </td>
                         @endif
                         <td>{{ $item->created_at?->format('d/m/Y H:i') ?? '—' }}</td>
                         <td><span class="badge">{{ $statusOptions[$item->status] ?? $item->status }}</span></td>

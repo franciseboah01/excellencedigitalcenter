@@ -99,7 +99,12 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
       itemBuilder: (context, index) {
         final request = _requests[index];
         final summary = request.paymentSummary ?? const PaymentSummary();
-        final canPay = request.status != 'annule' && !summary.isFullyPaid;
+        final hasKnownPrice =
+            summary.totalPrice != null && (summary.remainingAmount ?? 0) > 0;
+        final canPay =
+            request.status != 'annule' &&
+            !summary.isFullyPaid &&
+            hasKnownPrice;
         return _ServiceRequestCard(
           request: request,
           onPay: canPay ? () => _openPayment(request, summary) : null,
@@ -269,7 +274,7 @@ class _ServiceRequestCard extends StatelessWidget {
                   summary.isFullyPaid
                       ? 'Paiement : Soldé (${_formatPrice(summary.paidAmount)} FCFA)'
                       : summary.remainingAmount != null
-                      ? 'Payé : ${_formatPrice(summary.paidAmount)} FCFA · Reste : ${_formatPrice(summary.remainingAmount!)} FCFA'
+                      ? 'Tarif : ${_formatPrice(summary.totalPrice ?? 0)} FCFA · Payé : ${_formatPrice(summary.paidAmount)} FCFA · Reste : ${_formatPrice(summary.remainingAmount!)} FCFA'
                       : 'Payé : ${_formatPrice(summary.paidAmount)} FCFA',
                   style: TextStyle(
                     color: summary.isFullyPaid
@@ -277,6 +282,16 @@ class _ServiceRequestCard extends StatelessWidget {
                         : EdcColors.primaryBlue,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
+                  ),
+                ),
+              ] else if (request.status != 'annule') ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Tarif en attente de confirmation par EDC.',
+                  style: TextStyle(
+                    color: EdcColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
                   ),
                 ),
               ],

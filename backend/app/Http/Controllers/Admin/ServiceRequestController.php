@@ -48,7 +48,7 @@ class ServiceRequestController extends Controller
         return view('admin.operations.index', [
             'title' => 'Demandes de services',
             'items' => ServiceRequest::query()
-                ->with(['user:id,name,email', 'service:id,title'])
+                ->with(['user:id,name,email', 'service:id,title,price'])
                 ->when($selectedEntityId !== null, fn ($q) => $q->where('service_id', $selectedEntityId))
                 ->when($selectedStatus !== '', fn ($q) => $q->where('status', $selectedStatus))
                 ->orderByDesc('created_at')
@@ -99,6 +99,38 @@ class ServiceRequestController extends Controller
         $this->applyStatus($serviceRequest, $validated['status'], $dispatcher);
 
         return back()->with('success', 'Le statut de la demande a été mis à jour.');
+    }
+
+    public function updateQuote(
+        Request $request,
+        ServiceRequest $serviceRequest,
+        NotificationDispatcher $dispatcher,
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'quoted_price' => ['required', 'integer', 'min:5'],
+        ], [
+            'quoted_price.required' => 'Saisissez le montant du service en FCFA.',
+            'quoted_price.integer' => 'Le montant doit être un nombre entier.',
+            'quoted_price.min' => 'Le montant doit être supérieur ou égal à 5 FCFA.',
+        ]);
+
+        $serviceRequest->update([
+            'quoted_price' => (int) $validated['quoted_price'],
+        ]);
+        $serviceRequest->loadMissing(['user', 'service']);
+
+        $serviceTitle = $serviceRequest->service?->title ?? 'votre service';
+        $formatted = number_format((int) $validated['quoted_price'], 0, ',', ' ');
+        if ($serviceRequest->user !== null) {
+            $dispatcher->notifyUser(
+                $serviceRequest->user,
+                'Tarif de votre service fixé',
+                "Le montant pour « {$serviceTitle} » a été fixé à {$formatted} FCFA. Vous pouvez désormais procéder au paiement.",
+                'demande',
+            );
+        }
+
+        return back()->with('success', 'Le montant du service a été enregistré.');
     }
 
     public function bulkUpdateStatus(Request $request, NotificationDispatcher $dispatcher): RedirectResponse

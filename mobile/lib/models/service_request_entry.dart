@@ -34,6 +34,25 @@ class ServiceRequestEntry {
     }
 
     final rawSummary = json['payment_summary'];
+    final parsedSummary = rawSummary is Map<String, dynamic>
+        ? PaymentSummary.fromJson(rawSummary)
+        : null;
+    final servicePrice = (service['price'] as num?)?.toInt();
+
+    PaymentSummary? effectiveSummary = parsedSummary;
+    if ((effectiveSummary == null || effectiveSummary.totalPrice == null) &&
+        servicePrice != null &&
+        servicePrice > 0) {
+      final paid = effectiveSummary?.paidAmount ?? 0;
+      final remaining = (servicePrice - paid) < 0 ? 0 : (servicePrice - paid);
+      effectiveSummary = PaymentSummary(
+        totalPrice: servicePrice,
+        paidAmount: paid,
+        remainingAmount: remaining,
+        minPaymentAmount: effectiveSummary?.minPaymentAmount,
+        isFullyPaid: paid >= servicePrice,
+      );
+    }
 
     return ServiceRequestEntry(
       id: json['id'] as int,
@@ -41,9 +60,7 @@ class ServiceRequestEntry {
       status: json['status'] as String,
       createdAt: createdAt,
       serviceTitle: service['title'] as String,
-      paymentSummary: rawSummary is Map<String, dynamic>
-          ? PaymentSummary.fromJson(rawSummary)
-          : null,
+      paymentSummary: effectiveSummary,
     );
   }
 }

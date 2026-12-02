@@ -128,19 +128,25 @@ class PaymentController extends Controller
             }
 
             $summary = $serviceRequest->paymentSummary();
-            if ($summary['remaining_amount'] !== null) {
-                if ($summary['remaining_amount'] <= 0) {
-                    return response()->json(['message' => 'Cette demande de service est déjà entièrement payée.'], 422);
-                }
-                if ($netAmount > $summary['remaining_amount']) {
-                    return response()->json([
-                        'message' => 'Le montant dépasse le reste à payer ('.$summary['remaining_amount'].' FCFA).',
-                    ], 422);
-                }
-                $paymentType = $netAmount >= $summary['remaining_amount']
-                    ? FormationPayment::TYPE_TOTAL
-                    : FormationPayment::TYPE_PARTIAL;
+            if ($summary['total_price'] === null || $summary['remaining_amount'] === null) {
+                return response()->json([
+                    'message' => 'Le tarif de ce service n’est pas encore défini par EDC. Patientez le temps que le devis soit fixé.',
+                ], 422);
             }
+
+            if ($summary['remaining_amount'] <= 0) {
+                return response()->json(['message' => 'Cette demande de service est déjà entièrement payée.'], 422);
+            }
+
+            if ($netAmount > $summary['remaining_amount']) {
+                return response()->json([
+                    'message' => 'Le montant dépasse le reste à payer ('.number_format($summary['remaining_amount'], 0, ',', ' ').' FCFA).',
+                ], 422);
+            }
+
+            $paymentType = $netAmount >= $summary['remaining_amount']
+                ? FormationPayment::TYPE_TOTAL
+                : FormationPayment::TYPE_PARTIAL;
 
             $serviceRequestId = $serviceRequest->id;
         }

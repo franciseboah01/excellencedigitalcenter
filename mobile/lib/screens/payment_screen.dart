@@ -93,6 +93,25 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return min;
   }
 
+  String? get _amountValidationError {
+    final net = _enteredNetAmount;
+    final remaining = widget.summary.remainingAmount;
+    if (remaining != null && net > remaining) {
+      return 'Le montant ne peut pas dépasser le reste à payer (${_formatMoney(remaining)} FCFA).';
+    }
+    final minAllowed = _effectiveMinPayment;
+    if (!_payFull && minAllowed != null && net > 0 && net < minAllowed) {
+      return 'Le montant minimum à payer est de ${_formatMoney(minAllowed)} FCFA.';
+    }
+    return null;
+  }
+
+  bool get _isAmountValid {
+    final net = _enteredNetAmount;
+    if (net < 5) return false;
+    return _amountValidationError == null;
+  }
+
   Future<void> _openPaymentApp() async {
     final net = _enteredNetAmount;
     if (net < 5) {
@@ -348,15 +367,22 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             controller: _amountController,
                             keyboardType: TextInputType.number,
                             onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: 'Montant à créditer (FCFA)',
                               suffixText: 'FCFA',
+                              errorText: _amountValidationError,
+                              errorMaxLines: 2,
                             ),
                           ),
-                          if (minAllowed != null) ...[
+                          if (minAllowed != null || remaining != null) ...[
                             const SizedBox(height: 6),
                             Text(
-                              'Montant minimum : ${_formatMoney(minAllowed)} FCFA',
+                              [
+                                if (minAllowed != null)
+                                  'Min : ${_formatMoney(minAllowed)} FCFA',
+                                if (remaining != null)
+                                  'Max : ${_formatMoney(remaining)} FCFA',
+                              ].join(' · '),
                               style: const TextStyle(
                                 color: EdcColors.textMuted,
                                 fontSize: 12,
@@ -395,7 +421,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         const SizedBox(height: 14),
                         FilledButton.icon(
                           key: const Key('open-payment-link-button'),
-                          onPressed: _config.isConfigured
+                          onPressed: (_config.isConfigured && _isAmountValid)
                               ? _openPaymentApp
                               : null,
                           style: FilledButton.styleFrom(
@@ -497,7 +523,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         const SizedBox(height: 16),
                         ElevatedButton(
                           key: const Key('submit-payment-proof-button'),
-                          onPressed: _isSubmitting ? null : _submitProof,
+                          onPressed: (_isSubmitting || !_isAmountValid)
+                              ? null
+                              : _submitProof,
                           child: _isSubmitting
                               ? const SizedBox(
                                   height: 22,

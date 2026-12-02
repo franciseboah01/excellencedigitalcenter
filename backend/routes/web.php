@@ -52,6 +52,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('service-requests.bulk-status');
         Route::patch('/demandes/{serviceRequest}/status', [ServiceRequestController::class, 'updateStatus'])
             ->name('service-requests.status');
+        Route::patch('/demandes/{serviceRequest}/devis', [ServiceRequestController::class, 'updateQuote'])
+            ->name('service-requests.quote');
         Route::get('/inscriptions', [FormationEnrollmentController::class, 'index'])
             ->name('formation-enrollments.index');
         Route::post('/inscriptions/bulk-status', [FormationEnrollmentController::class, 'bulkUpdateStatus'])

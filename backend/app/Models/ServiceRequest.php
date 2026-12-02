@@ -54,7 +54,8 @@ class ServiceRequest extends Model
      */
     public function paymentSummary(): array
     {
-        $totalPrice = $this->quoted_price ?? $this->service?->price;
+        $rawPrice = $this->quoted_price ?? $this->service?->price;
+        $totalPrice = ($rawPrice !== null && (int) $rawPrice > 0) ? (int) $rawPrice : null;
 
         if ($this->relationLoaded('payments')) {
             $paidAmount = (int) $this->payments
