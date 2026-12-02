@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
 use App\Models\Certificate;
+use App\Models\Formation;
 use App\Models\FormationPayment;
 use App\Models\QuizAttempt;
+use App\Models\Service;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +22,8 @@ class PaymentController extends Controller
     {
         $status = $request->string('status')->trim()->toString();
         $kind = $request->string('kind')->trim()->toString();
+        $formationId = $request->integer('formation_id') ?: null;
+        $serviceId = $request->integer('service_id') ?: null;
 
         $payments = FormationPayment::query()
             ->with([
@@ -34,6 +38,8 @@ class PaymentController extends Controller
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->when($kind === 'formation', fn ($q) => $q->whereNotNull('formation_enrollment_id'))
             ->when($kind === 'service', fn ($q) => $q->whereNotNull('service_request_id'))
+            ->when($formationId !== null, fn ($q) => $q->whereHas('formationEnrollment', fn ($sq) => $sq->where('formation_id', $formationId)))
+            ->when($serviceId !== null, fn ($q) => $q->whereHas('serviceRequest', fn ($sq) => $sq->where('service_id', $serviceId)))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(20)
@@ -41,9 +47,61 @@ class PaymentController extends Controller
 
         return view('admin.payments.index', [
             'payments' => $payments,
+            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'services' => Service::query()->orderBy('title')->get(['id', 'title']),
             'selectedStatus' => $status,
             'selectedKind' => $kind,
+            'selectedFormationId' => $formationId,
+            'selectedServiceId' => $serviceId,
         ]);
+    }
+
+    public function bulkApprove(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
+    {
+        $kind = $request->string('kind')->trim()->toString();
+        $formationId = $request->integer('formation_id') ?: null;
+        $serviceId = $request->integer('service_id') ?: null;
+
+        $pendingPayments = FormationPayment::query()
+            ->where('status', FormationPayment::STATUS_PENDING)
+            ->when($kind === 'formation', fn ($q) => $q->whereNotNull('formation_enrollment_id'))
+            ->when($kind === 'service', fn ($q) => $q->whereNotNull('service_request_id'))
+            ->when($formationId !== null, fn ($q) => $q->whereHas('formationEnrollment', fn ($sq) => $sq->where('formation_id', $formationId)))
+            ->when($serviceId !== null, fn ($q) => $q->whereHas('serviceRequest', fn ($sq) => $sq->where('service_id', $serviceId)))
+            ->with([
+                'user',
+                'formationEnrollment.user',
+                'formationEnrollment.formation',
+                'serviceRequest.user',
+                'serviceRequest.service',
+            ])
+            ->get();
+
+        if ($pendingPayments->isEmpty()) {
+            return back()->withErrors([
+                'payment' => 'Aucun paiement en attente ne correspond à ce filtre.',
+            ]);
+        }
+
+        foreach ($pendingPayments as $payment) {
+            $payment->status = FormationPayment::STATUS_PAID;
+            $payment->paid_at = now();
+            $payment->validated_by = $request->user()->id;
+            $payment->validated_at = now();
+            $payment->save();
+
+            $client = $payment->user
+                ?? $payment->formationEnrollment?->user
+                ?? $payment->serviceRequest?->user;
+
+            if ($client !== null) {
+                $this->notifyClient($payment, $client, true, $dispatcher);
+            }
+        }
+
+        $count = $pendingPayments->count();
+
+        return back()->with('success', "{$count} paiement(s) validé(s) en masse.");
     }
 
     public function updateStatus(

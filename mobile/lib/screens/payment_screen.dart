@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -37,6 +39,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _payFull = true;
   bool _isSubmitting = false;
   XFile? _proofFile;
+  Uint8List? _proofBytes;
   String? _errorMessage;
 
   @override
@@ -139,11 +142,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Future<void> _pickProof() async {
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 85,
+      maxWidth: 1280,
+      maxHeight: 1280,
+      imageQuality: 70,
     );
     if (picked == null || !mounted) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
     setState(() {
       _proofFile = picked;
+      _proofBytes = bytes;
       _errorMessage = null;
     });
   }
@@ -434,6 +442,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
+                        if (_proofBytes case final bytes?) ...[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(color: EdcColors.border),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Image.memory(
+                                bytes,
+                                height: 220,
+                                width: double.infinity,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Image compressée (${(bytes.lengthInBytes / 1024).round()} Ko)',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: EdcColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         OutlinedButton.icon(
                           key: const Key('pick-proof-button'),
                           onPressed: _isSubmitting ? null : _pickProof,
@@ -441,7 +476,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           label: Text(
                             _proofFile == null
                                 ? 'Choisir la capture d’écran'
-                                : 'Capture sélectionnée : ${_proofFile!.name}',
+                                : 'Changer la capture d’écran',
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),

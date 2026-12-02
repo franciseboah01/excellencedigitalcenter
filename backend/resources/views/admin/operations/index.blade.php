@@ -4,6 +4,65 @@
 
 @section('content')
     <h1>{{ $title }}</h1>
+
+    <form method="get" class="card" style="margin-bottom: 16px;">
+        <div class="grid" style="align-items: end;">
+            <div>
+                <label for="filter-entity">Filtrer par {{ strtolower($entityLabel) }}</label>
+                <select id="filter-entity" name="entity_id">
+                    <option value="">---------------</option>
+                    @foreach ($entities as $entity)
+                        <option value="{{ $entity->id }}" @selected($selectedEntityId === $entity->id)>
+                            {{ $entity->title }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="filter-status">Filtrer par statut</label>
+                <select id="filter-status" name="status">
+                    <option value="">---------------</option>
+                    @foreach ($statusOptions as $value => $label)
+                        <option value="{{ $value }}" @selected($selectedStatus === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="actions">
+                <button type="submit">Filtrer</button>
+                @if ($selectedEntityId !== null || $selectedStatus !== '')
+                    <a class="button secondary" href="{{ route($indexRoute) }}">Réinitialiser</a>
+                @endif
+            </div>
+        </div>
+    </form>
+
+    <form
+        method="post"
+        action="{{ route($bulkRoute) }}"
+        class="card"
+        style="margin-bottom: 18px;"
+        data-confirm="Appliquer cette action en masse à tous les éléments éligibles correspondant au filtre actuel ?"
+        data-confirm-title="Validation en masse"
+        data-confirm-button="Confirmer en masse"
+        data-confirm-variant="primary"
+    >
+        @csrf
+        <input type="hidden" name="entity_id" value="{{ $selectedEntityId ?? '' }}">
+        <input type="hidden" name="current_status" value="{{ $selectedStatus }}">
+        <div class="actions" style="align-items: flex-end;">
+            <div style="flex: 1; min-width: 240px;">
+                <label for="bulk-target-status">Action en masse (selon le filtre ci-dessus)</label>
+                <select id="bulk-target-status" name="target_status" required>
+                    <option value="">---------------</option>
+                    @foreach ($bulkTargetStatuses as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <button type="submit">Valider en masse</button>
+        </div>
+    </form>
+
     <div class="table-wrap">
         <table>
             <thead>

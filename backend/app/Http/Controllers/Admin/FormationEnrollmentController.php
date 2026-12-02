@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Formation;
 use App\Models\FormationEnrollment;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
@@ -33,12 +34,17 @@ class FormationEnrollmentController extends Controller
         FormationEnrollment::STATUS_REJECTED => [],
     ];
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $selectedEntityId = $request->integer('entity_id') ?: null;
+        $selectedStatus = $request->string('status')->trim()->toString();
+
         return view('admin.operations.index', [
             'title' => 'Inscriptions aux formations',
             'items' => FormationEnrollment::query()
                 ->with(['user:id,name,email', 'formation:id,title'])
+                ->when($selectedEntityId !== null, fn ($q) => $q->where('formation_id', $selectedEntityId))
+                ->when($selectedStatus !== '', fn ($q) => $q->where('status', $selectedStatus))
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
                 ->paginate(20)
@@ -46,6 +52,16 @@ class FormationEnrollmentController extends Controller
             'statusOptions' => self::STATUS_LABELS,
             'allowedTransitions' => self::ALLOWED_TRANSITIONS,
             'statusRoute' => 'admin.formation-enrollments.status',
+            'bulkRoute' => 'admin.formation-enrollments.bulk-status',
+            'indexRoute' => 'admin.formation-enrollments.index',
+            'entityLabel' => 'Formation',
+            'entities' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'selectedEntityId' => $selectedEntityId,
+            'selectedStatus' => $selectedStatus,
+            'bulkTargetStatuses' => [
+                FormationEnrollment::STATUS_APPROVED => 'Valider en masse (inscriptions en attente)',
+                FormationEnrollment::STATUS_REJECTED => 'Refuser en masse (inscriptions en attente)',
+            ],
             'type' => 'formation-enrollment',
         ]);
     }
@@ -73,20 +89,64 @@ class FormationEnrollmentController extends Controller
             'status.in' => 'Cette transition de statut n’est pas autorisée.',
         ]);
 
-        $formationEnrollment->update($validated);
-        $formationEnrollment->loadMissing(['user', 'formation']);
+        $this->applyStatus($formationEnrollment, $validated['status'], $dispatcher);
 
-        $statusLabel = self::STATUS_LABELS[$formationEnrollment->status] ?? $formationEnrollment->status;
-        $formationTitle = $formationEnrollment->formation?->title ?? 'votre formation';
-        if ($formationEnrollment->user !== null) {
+        return back()->with('success', 'Le statut de l’inscription a été mis à jour.');
+    }
+
+    public function bulkUpdateStatus(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
+    {
+        $validated = $request->validate([
+            'target_status' => [
+                'required',
+                Rule::in([
+                    FormationEnrollment::STATUS_APPROVED,
+                    FormationEnrollment::STATUS_REJECTED,
+                ]),
+            ],
+            'entity_id' => ['nullable', 'integer', 'exists:formations,id'],
+        ], [
+            'target_status.required' => 'Choisissez une action de validation en masse.',
+        ]);
+
+        $enrollments = FormationEnrollment::query()
+            ->where('status', FormationEnrollment::STATUS_PENDING)
+            ->when(filled($validated['entity_id'] ?? null), fn ($q) => $q->where('formation_id', (int) $validated['entity_id']))
+            ->with(['user', 'formation'])
+            ->get();
+
+        if ($enrollments->isEmpty()) {
+            return back()->withErrors([
+                'bulk' => 'Aucune inscription en attente ne correspond à ce filtre.',
+            ]);
+        }
+
+        foreach ($enrollments as $enrollment) {
+            $this->applyStatus($enrollment, $validated['target_status'], $dispatcher);
+        }
+
+        $count = $enrollments->count();
+
+        return back()->with('success', "{$count} inscription(s) mise(s) à jour en masse.");
+    }
+
+    private function applyStatus(
+        FormationEnrollment $enrollment,
+        string $status,
+        NotificationDispatcher $dispatcher,
+    ): void {
+        $enrollment->update(['status' => $status]);
+        $enrollment->loadMissing(['user', 'formation']);
+
+        $statusLabel = self::STATUS_LABELS[$status] ?? $status;
+        $formationTitle = $enrollment->formation?->title ?? 'votre formation';
+        if ($enrollment->user !== null) {
             $dispatcher->notifyUser(
-                $formationEnrollment->user,
+                $enrollment->user,
                 'Inscription mise à jour',
                 "Votre inscription à « {$formationTitle} » est désormais : {$statusLabel}.",
                 'inscription',
             );
         }
-
-        return back()->with('success', 'Le statut de l’inscription a été mis à jour.');
     }
 }

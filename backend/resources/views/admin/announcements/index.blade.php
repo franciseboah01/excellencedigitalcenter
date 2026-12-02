@@ -58,6 +58,10 @@
                     <input id="announcement-url" name="action_url" type="url" value="{{ old('action_url') }}" placeholder="https://...">
                 </div>
                 <div class="field">
+                    <label for="announcement-expires">Date d’expiration dans l’app (facultatif — reste conservée en base)</label>
+                    <input id="announcement-expires" name="expires_at" type="datetime-local" value="{{ old('expires_at') }}">
+                </div>
+                <div class="field">
                     <input type="hidden" name="notify_clients" value="0">
                     <label>
                         <input type="checkbox" name="notify_clients" value="1" checked>
@@ -93,7 +97,14 @@
                                     <span class="muted">—</span>
                                 @endif
                             </td>
-                            <td>{{ ($item->published_at ?? $item->created_at)?->format('d/m/Y H:i') ?? '—' }}</td>
+                            <td>
+                                {{ ($item->published_at ?? $item->created_at)?->format('d/m/Y H:i') ?? '—' }}
+                                @if ($item->expires_at)
+                                    <div style="margin-top: 4px; font-size: .8rem;" class="{{ $item->expires_at->isPast() ? 'error' : 'muted' }}">
+                                        {{ $item->expires_at->isPast() ? 'Expirée le ' : 'Expire le ' }}{{ $item->expires_at->format('d/m/Y H:i') }}
+                                    </div>
+                                @endif
+                            </td>
                             <td>
                                 <form
                                     method="post"
@@ -204,6 +215,10 @@
                 <div class="field">
                     <label for="notif-url">Lien cliquable (facultatif, ex. lien webinaire)</label>
                     <input id="notif-url" name="action_url" type="url" value="{{ old('action_url') }}" placeholder="https://...">
+                </div>
+                <div class="field">
+                    <label for="notif-expires">Date d’expiration dans l’app (facultatif — reste conservée en base)</label>
+                    <input id="notif-expires" name="expires_at" type="datetime-local" value="{{ old('expires_at') }}">
                 </div>
                 <button type="submit">Envoyer la notification</button>
             </form>

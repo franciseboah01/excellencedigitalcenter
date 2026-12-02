@@ -48,10 +48,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('users.status');
         Route::get('/demandes', [ServiceRequestController::class, 'index'])
             ->name('service-requests.index');
+        Route::post('/demandes/bulk-status', [ServiceRequestController::class, 'bulkUpdateStatus'])
+            ->name('service-requests.bulk-status');
         Route::patch('/demandes/{serviceRequest}/status', [ServiceRequestController::class, 'updateStatus'])
             ->name('service-requests.status');
         Route::get('/inscriptions', [FormationEnrollmentController::class, 'index'])
             ->name('formation-enrollments.index');
+        Route::post('/inscriptions/bulk-status', [FormationEnrollmentController::class, 'bulkUpdateStatus'])
+            ->name('formation-enrollments.bulk-status');
         Route::patch('/inscriptions/{formationEnrollment}/status', [FormationEnrollmentController::class, 'updateStatus'])
             ->name('formation-enrollments.status');
         Route::resource('categories', CategoryController::class)
@@ -80,6 +84,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('quizzes.questions.destroy');
         Route::get('/paiements', [PaymentController::class, 'index'])
             ->name('payments.index');
+        Route::post('/paiements/bulk-approve', [PaymentController::class, 'bulkApprove'])
+            ->name('payments.bulk-approve');
         Route::patch('/paiements/{payment}/status', [PaymentController::class, 'updateStatus'])
             ->name('payments.status');
         Route::get('/configuration', [ConfigurationController::class, 'index'])

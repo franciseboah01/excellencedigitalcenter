@@ -13,7 +13,7 @@
         </a>
     </div>
 
-    <form method="get" class="card" style="margin-bottom: 18px;">
+    <form method="get" class="card" style="margin-bottom: 16px;">
         <div class="grid" style="align-items: end;">
             <div>
                 <label for="filter-status">Statut</label>
@@ -32,13 +32,53 @@
                     <option value="service" @selected($selectedKind === 'service')>Services</option>
                 </select>
             </div>
+            <div>
+                <label for="filter-formation">Formation</label>
+                <select id="filter-formation" name="formation_id">
+                    <option value="">---------------</option>
+                    @foreach ($formations as $formation)
+                        <option value="{{ $formation->id }}" @selected($selectedFormationId === $formation->id)>
+                            {{ $formation->title }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="filter-service">Service</label>
+                <select id="filter-service" name="service_id">
+                    <option value="">---------------</option>
+                    @foreach ($services as $service)
+                        <option value="{{ $service->id }}" @selected($selectedServiceId === $service->id)>
+                            {{ $service->title }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
             <div class="actions">
                 <button type="submit">Filtrer</button>
-                @if ($selectedStatus !== '' || $selectedKind !== '')
+                @if ($selectedStatus !== '' || $selectedKind !== '' || $selectedFormationId !== null || $selectedServiceId !== null)
                     <a class="button secondary" href="{{ route('admin.payments.index') }}">Réinitialiser</a>
                 @endif
             </div>
         </div>
+    </form>
+
+    <form
+        method="post"
+        action="{{ route('admin.payments.bulk-approve') }}"
+        class="card"
+        style="margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;"
+        data-confirm="Valider en masse tous les paiements en attente correspondant au filtre actuel ?"
+        data-confirm-title="Valider les paiements en masse ?"
+        data-confirm-button="Valider en masse"
+        data-confirm-variant="primary"
+    >
+        @csrf
+        <input type="hidden" name="kind" value="{{ $selectedKind }}">
+        <input type="hidden" name="formation_id" value="{{ $selectedFormationId ?? '' }}">
+        <input type="hidden" name="service_id" value="{{ $selectedServiceId ?? '' }}">
+        <span class="muted">Validation groupée : valide tous les paiements <strong>en attente</strong> correspondant aux filtres ci-dessus.</span>
+        <button type="submit">Valider en masse</button>
     </form>
 
     @if ($payments->isEmpty())

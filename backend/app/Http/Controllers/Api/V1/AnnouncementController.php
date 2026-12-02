@@ -12,6 +12,10 @@ class AnnouncementController extends Controller
     {
         $items = Announcement::query()
             ->where('is_published', true)
+            ->where(function ($query): void {
+                $query->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
             ->orderByDesc('published_at')
             ->orderByDesc('id')
             ->limit(30)

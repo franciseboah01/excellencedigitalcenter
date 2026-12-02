@@ -15,6 +15,7 @@ class NotificationDispatcher
         string $body,
         string $category = 'general',
         ?string $actionUrl = null,
+        ?\DateTimeInterface $expiresAt = null,
     ): ClientNotification {
         $notification = ClientNotification::create([
             'user_id' => null,
@@ -22,6 +23,7 @@ class NotificationDispatcher
             'body' => $body,
             'action_url' => $actionUrl,
             'category' => $category,
+            'expires_at' => $expiresAt,
         ]);
 
         $tokens = DeviceToken::query()->pluck('token')->all();
@@ -36,6 +38,7 @@ class NotificationDispatcher
         string $body,
         string $category = 'general',
         ?string $actionUrl = null,
+        ?\DateTimeInterface $expiresAt = null,
     ): ClientNotification {
         $notification = ClientNotification::create([
             'user_id' => $user->id,
@@ -43,6 +46,7 @@ class NotificationDispatcher
             'body' => $body,
             'action_url' => $actionUrl,
             'category' => $category,
+            'expires_at' => $expiresAt,
         ]);
 
         $tokens = DeviceToken::query()

@@ -6,13 +6,14 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['user_id', 'title', 'body', 'action_url', 'category', 'read_at'])]
+#[Fillable(['user_id', 'title', 'body', 'action_url', 'category', 'read_at', 'expires_at'])]
 class ClientNotification extends Model
 {
     protected function casts(): array
     {
         return [
             'read_at' => 'datetime',
+            'expires_at' => 'datetime',
         ];
     }
 

@@ -15,6 +15,7 @@ use App\Services\NotificationDispatcher;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -97,6 +98,7 @@ class AnnouncementController extends Controller
             ])],
             'body' => ['required', 'string', 'max:5000'],
             'action_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'expires_at' => ['nullable', 'date'],
             'notify_clients' => ['nullable', 'boolean'],
         ], [
             'title.required' => 'Le titre de l’actualité est obligatoire.',
@@ -106,6 +108,7 @@ class AnnouncementController extends Controller
         ]);
 
         $actionUrl = filled($validated['action_url'] ?? null) ? trim((string) $validated['action_url']) : null;
+        $expiresAt = filled($validated['expires_at'] ?? null) ? Carbon::parse((string) $validated['expires_at']) : null;
 
         $announcement = Announcement::create([
             'title' => trim($validated['title']),
@@ -114,6 +117,7 @@ class AnnouncementController extends Controller
             'action_url' => $actionUrl,
             'is_published' => true,
             'published_at' => now(),
+            'expires_at' => $expiresAt,
         ]);
 
         if ((bool) ($validated['notify_clients'] ?? true)) {
@@ -122,6 +126,7 @@ class AnnouncementController extends Controller
                 $announcement->body,
                 'annonce',
                 $actionUrl,
+                $expiresAt,
             );
         }
 
@@ -168,6 +173,7 @@ class AnnouncementController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:2000'],
             'action_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'expires_at' => ['nullable', 'date'],
         ], [
             'target_type.required' => 'Choisissez une cible pour cette notification.',
             'title.required' => 'Le titre de la notification est obligatoire.',
@@ -178,10 +184,11 @@ class AnnouncementController extends Controller
         $title = trim($validated['title']);
         $body = trim($validated['body']);
         $actionUrl = filled($validated['action_url'] ?? null) ? trim((string) $validated['action_url']) : null;
+        $expiresAt = filled($validated['expires_at'] ?? null) ? Carbon::parse((string) $validated['expires_at']) : null;
         $targetType = $validated['target_type'];
 
         if ($targetType === 'all') {
-            $dispatcher->notifyAll($title, $body, 'general', $actionUrl);
+            $dispatcher->notifyAll($title, $body, 'general', $actionUrl, $expiresAt);
 
             return redirect()
                 ->route('admin.announcements.index', ['tab' => 'notifications'])
@@ -232,7 +239,7 @@ class AnnouncementController extends Controller
         };
 
         foreach ($recipients as $recipient) {
-            $dispatcher->notifyUser($recipient, $title, $body, $category, $actionUrl);
+            $dispatcher->notifyUser($recipient, $title, $body, $category, $actionUrl, $expiresAt);
         }
 
         $count = $recipients->count();

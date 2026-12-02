@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/authenticated_user.dart';
+import '../models/catalog_item.dart';
 import '../models/formation_enrollment.dart';
 import '../models/payment_models.dart';
 import '../services/catalog_api.dart';
@@ -11,6 +12,7 @@ import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import 'catalog_screen.dart';
 import 'course_content_screen.dart';
+import 'formation_details_screen.dart';
 import 'payment_screen.dart';
 
 class MyFormationsScreen extends StatefulWidget {
@@ -33,13 +35,21 @@ class MyFormationsScreen extends StatefulWidget {
 
 class _MyFormationsScreenState extends State<MyFormationsScreen> {
   List<FormationEnrollment> _enrollments = [];
+  List<FormationListing> _catalogFormations = [];
   String? _errorMessage;
   bool _isLoading = true;
+  bool _showPaidTab = true;
+  bool _userSelectedTab = false;
 
   @override
   void initState() {
     super.initState();
     _loadEnrollments();
+  }
+
+  bool _isPaid(FormationEnrollment enrollment) {
+    return enrollment.accessGranted ||
+        (enrollment.paymentSummary?.paidAmount ?? 0) > 0;
   }
 
   Future<void> _loadEnrollments() async {
@@ -52,9 +62,21 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
 
     try {
       final enrollments = await widget.api.fetchMine();
+      List<FormationListing> catalog = _catalogFormations;
+      try {
+        catalog = await widget.catalogApi.fetchFormations();
+      } catch (_) {
+        // Keep enrollment view functional even if catalog fetch fails.
+      }
       if (!mounted) return;
+      final hasPaid = enrollments.any(_isPaid);
+      final hasUnpaid = enrollments.any((item) => !_isPaid(item));
       setState(() {
         _enrollments = enrollments;
+        _catalogFormations = catalog;
+        if (!_userSelectedTab) {
+          _showPaidTab = hasPaid || !hasUnpaid;
+        }
         _isLoading = false;
         _errorMessage = null;
       });
@@ -82,33 +104,206 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
           ? _buildError()
-          : _enrollments.isEmpty
-          ? _buildEmptyState()
-          : _buildEnrollmentList(),
+          : _buildContent(),
     );
   }
 
-  Widget _buildEnrollmentList() {
-    return ListView.separated(
-      padding: const EdgeInsets.all(18),
-      itemCount: _enrollments.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final enrollment = _enrollments[index];
-        final summary = enrollment.paymentSummary;
-        final canPay =
-            enrollment.status == 'validee' &&
-            summary != null &&
-            !summary.isFullyPaid &&
-            (summary.remainingAmount ?? 0) > 0;
-        return _EnrollmentCard(
-          enrollment: enrollment,
-          onOpenCourse: enrollment.accessGranted
-              ? () => _openCourse(enrollment)
-              : null,
-          onPay: canPay ? () => _openPayment(enrollment, summary) : null,
-        );
-      },
+  Widget _buildContent() {
+    final paidEnrollments = _enrollments.where(_isPaid).toList();
+    final unpaidEnrollments = _enrollments
+        .where((item) => !_isPaid(item))
+        .toList();
+    final activeEnrollments = _showPaidTab
+        ? paidEnrollments
+        : unpaidEnrollments;
+    final enrolledIds = _enrollments.map((item) => item.formation.id).toSet();
+    final unenrolledFormations = _catalogFormations
+        .where((formation) => !enrolledIds.contains(formation.id))
+        .toList();
+
+    return RefreshIndicator(
+      onRefresh: _loadEnrollments,
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          _buildFilterRow(
+            paidCount: paidEnrollments.length,
+            unpaidCount: unpaidEnrollments.length,
+          ),
+          const SizedBox(height: 16),
+          if (_enrollments.isEmpty)
+            _buildEmptyStateCard()
+          else if (activeEnrollments.isEmpty)
+            _buildTabEmptyCard()
+          else
+            ...activeEnrollments.map((enrollment) {
+              final summary = enrollment.paymentSummary;
+              final canPay =
+                  enrollment.status == 'validee' &&
+                  summary != null &&
+                  !summary.isFullyPaid &&
+                  (summary.remainingAmount ?? 0) > 0;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _EnrollmentCard(
+                  enrollment: enrollment,
+                  onOpenCourse: enrollment.accessGranted
+                      ? () => _openCourse(enrollment)
+                      : null,
+                  onPay: canPay ? () => _openPayment(enrollment, summary) : null,
+                ),
+              );
+            }),
+          if (unenrolledFormations.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Autres formations disponibles',
+                    style: TextStyle(
+                      color: EdcColors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${unenrolledFormations.length}',
+                    style: const TextStyle(
+                      color: EdcColors.primaryBlue,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ...unenrolledFormations.map(
+              (formation) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _UnenrolledFormationCard(
+                  formation: formation,
+                  onTap: () => _openFormationDetails(formation),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterRow({required int paidCount, required int unpaidCount}) {
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            key: const Key('my-formations-paid-tab'),
+            onPressed: () {
+              setState(() {
+                _showPaidTab = true;
+                _userSelectedTab = true;
+              });
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: _showPaidTab
+                  ? EdcColors.primaryBlue
+                  : Colors.white,
+              foregroundColor: _showPaidTab
+                  ? Colors.white
+                  : EdcColors.textPrimary,
+              side: BorderSide(
+                color: _showPaidTab ? EdcColors.primaryBlue : EdcColors.border,
+              ),
+              minimumSize: const Size(0, 46),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.play_lesson_rounded, size: 17),
+            label: Text(
+              'Payées ($paidCount)',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: FilledButton.icon(
+            key: const Key('my-formations-unpaid-tab'),
+            onPressed: () {
+              setState(() {
+                _showPaidTab = false;
+                _userSelectedTab = true;
+              });
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: !_showPaidTab
+                  ? EdcColors.accentYellow
+                  : Colors.white,
+              foregroundColor: !_showPaidTab
+                  ? EdcColors.deepBlue
+                  : EdcColors.textPrimary,
+              side: BorderSide(
+                color: !_showPaidTab
+                    ? EdcColors.accentYellow
+                    : EdcColors.border,
+              ),
+              minimumSize: const Size(0, 46),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.payments_outlined, size: 17),
+            label: Text(
+              'Non payées ($unpaidCount)',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTabEmptyCard() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Icon(
+              _showPaidTab
+                  ? Icons.play_lesson_outlined
+                  : Icons.check_circle_outline,
+              size: 38,
+              color: EdcColors.primaryBlue,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _showPaidTab
+                  ? 'Aucune formation payée pour le moment. Effectuez un premier paiement pour accéder aux cours.'
+                  : 'Toutes vos formations inscrites ont déjà un paiement enregistré.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: EdcColors.textMuted),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -139,8 +334,8 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
-    return Center(
+  Widget _buildEmptyStateCard() {
+    return Card(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -148,16 +343,16 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
           children: [
             const Icon(
               Icons.school_outlined,
-              size: 48,
+              size: 44,
               color: EdcColors.primaryBlue,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Text(
               'Vous n’avez pas encore demandé d’inscription.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             OutlinedButton.icon(
               key: const Key('formation-catalog-button'),
               onPressed: _openFormationCatalog,
@@ -182,6 +377,27 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
       ),
     );
     if (mounted) {
+      await _loadEnrollments();
+    }
+  }
+
+  Future<void> _openFormationDetails(FormationListing formation) async {
+    final enrolled = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => FormationDetailsScreen(
+          formation: formation,
+          api: widget.api,
+          isAuthenticated: true,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (enrolled == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demande d’inscription envoyée avec succès.'),
+        ),
+      );
       await _loadEnrollments();
     }
   }
@@ -223,6 +439,84 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
       ),
     );
     await _loadEnrollments();
+  }
+}
+
+class _UnenrolledFormationCard extends StatelessWidget {
+  const _UnenrolledFormationCard({
+    required this.formation,
+    required this.onTap,
+  });
+
+  final FormationListing formation;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      formation.title,
+                      style: const TextStyle(
+                        color: EdcColors.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${formation.module.name} · ${formation.duration}',
+                      style: const TextStyle(
+                        color: EdcColors.textMuted,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${_formatPrice(formation.price)} FCFA',
+                      style: const TextStyle(
+                        color: EdcColors.primaryBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'S’inscrire',
+                  style: TextStyle(
+                    color: EdcColors.primaryBlue,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -383,7 +677,7 @@ class _EnrollmentCard extends StatelessWidget {
     ),
     'paiement_requis' => (
       color: const Color(0xFFD97706),
-      label: 'Accès bloqué : paiement intégral confirmé requis.',
+      label: 'Accès bloqué : premier paiement confirmé requis.',
     ),
     'formation_indisponible' => (
       color: EdcColors.danger,

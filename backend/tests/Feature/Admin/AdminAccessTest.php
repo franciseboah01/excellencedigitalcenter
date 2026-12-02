@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Announcement;
 use App\Models\Category;
+use App\Models\ClientNotification;
 use App\Models\Formation;
 use App\Models\FormationEnrollment;
+use App\Models\FormationPayment;
 use App\Models\Module;
 use App\Models\Service;
 use App\Models\ServiceRequest;
@@ -647,6 +650,161 @@ class AdminAccessTest extends TestCase
         $this->withToken($token)
             ->postJson('/api/v1/messages/read')
             ->assertOk();
+    }
+
+    public function test_expired_announcements_and_notifications_are_hidden_from_mobile_api_but_kept_in_database(): void
+    {
+        $client = User::factory()->create();
+        $token = $client->createToken('mobile')->plainTextToken;
+
+        $activeAnnouncement = Announcement::create([
+            'title' => 'Annonce active',
+            'body' => 'Contenu toujours valable.',
+            'type' => 'actualite',
+            'is_published' => true,
+            'published_at' => now()->subHour(),
+            'expires_at' => now()->addDays(2),
+        ]);
+        $expiredAnnouncement = Announcement::create([
+            'title' => 'Annonce expirée',
+            'body' => 'Ne doit plus apparaître dans l’app.',
+            'type' => 'actualite',
+            'is_published' => true,
+            'published_at' => now()->subDays(2),
+            'expires_at' => now()->subMinute(),
+        ]);
+
+        $activeNotification = ClientNotification::create([
+            'user_id' => $client->id,
+            'title' => 'Notif active',
+            'body' => 'Visible.',
+            'category' => 'general',
+            'expires_at' => now()->addDay(),
+        ]);
+        $expiredNotification = ClientNotification::create([
+            'user_id' => $client->id,
+            'title' => 'Notif expirée',
+            'body' => 'Masquée.',
+            'category' => 'general',
+            'expires_at' => now()->subMinute(),
+        ]);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/actualites')
+            ->assertOk()
+            ->assertJsonFragment(['title' => $activeAnnouncement->title])
+            ->assertJsonMissing(['title' => $expiredAnnouncement->title]);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/notifications')
+            ->assertOk()
+            ->assertJsonFragment(['title' => $activeNotification->title])
+            ->assertJsonMissing(['title' => $expiredNotification->title]);
+
+        $this->assertDatabaseHas('announcements', ['id' => $expiredAnnouncement->id]);
+        $this->assertDatabaseHas('client_notifications', ['id' => $expiredNotification->id]);
+    }
+
+    public function test_admin_can_bulk_validate_enrollments_and_payments(): void
+    {
+        $admin = $this->createAdmin();
+        $module = Module::create([
+            'name' => 'Bureautique',
+            'slug' => 'bureautique',
+            'is_active' => true,
+        ]);
+        $formation = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Pack Office',
+            'slug' => 'pack-office',
+            'description' => 'Formation complète.',
+            'price' => 20000,
+            'duration' => '4 semaines',
+            'is_active' => true,
+        ]);
+        $client1 = User::factory()->create();
+        $client2 = User::factory()->create();
+
+        $e1 = $client1->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_PENDING,
+        ]);
+        $e2 = $client2->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.formation-enrollments.bulk-status'), [
+                'entity_id' => $formation->id,
+                'target_status' => FormationEnrollment::STATUS_APPROVED,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('inscriptions_formation', [
+            'id' => $e1->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+        $this->assertDatabaseHas('inscriptions_formation', [
+            'id' => $e2->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+
+        $p1 = FormationPayment::create([
+            'user_id' => $client1->id,
+            'formation_enrollment_id' => $e1->id,
+            'type' => FormationPayment::TYPE_PARTIAL,
+            'amount' => 10000,
+            'fee_amount' => 100,
+            'total_amount' => 10100,
+            'currency' => 'XOF',
+            'status' => FormationPayment::STATUS_PENDING,
+            'provider' => 'wave_link',
+            'provider_transaction_id' => 'EDC-BULK-001',
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.payments.bulk-approve'), [
+                'kind' => 'formation',
+                'formation_id' => $formation->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('paiements', [
+            'id' => $p1->id,
+            'status' => FormationPayment::STATUS_PAID,
+        ]);
+    }
+
+    public function test_service_requests_api_exposes_service_price_in_payment_summary(): void
+    {
+        $category = Category::create([
+            'name' => 'Design',
+            'slug' => 'design',
+            'is_active' => true,
+        ]);
+        $service = Service::create([
+            'category_id' => $category->id,
+            'title' => 'Logo Pro',
+            'slug' => 'logo-pro',
+            'description' => 'Création de logo.',
+            'price' => 15000,
+            'is_active' => true,
+        ]);
+        $client = User::factory()->create();
+        $client->serviceRequests()->create([
+            'service_id' => $service->id,
+            'description' => 'Besoin d’un logo moderne.',
+            'status' => ServiceRequest::STATUS_IN_PROGRESS,
+        ]);
+        $token = $client->createToken('mobile')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/v1/demandes')
+            ->assertOk()
+            ->assertJsonPath('data.0.service.price', 15000)
+            ->assertJsonPath('data.0.payment_summary.total_price', 15000)
+            ->assertJsonPath('data.0.payment_summary.remaining_amount', 15000);
     }
 
     private function createAdmin(): User

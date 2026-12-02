@@ -106,6 +106,7 @@ class PaymentRecordItem {
     required this.totalAmount,
     required this.status,
     this.provider,
+    this.proofUrl,
     this.clientNote,
     this.adminNote,
     this.createdAt,
@@ -120,12 +121,14 @@ class PaymentRecordItem {
   final int totalAmount;
   final String status;
   final String? provider;
+  final String? proofUrl;
   final String? clientNote;
   final String? adminNote;
   final DateTime? createdAt;
 
   factory PaymentRecordItem.fromJson(Map<String, dynamic> json) {
     final rawDate = json['created_at'];
+    final rawProof = json['proof_url'];
     return PaymentRecordItem(
       id: (json['id'] as num).toInt(),
       targetType: json['target_type'] as String? ?? 'formation',
@@ -136,6 +139,9 @@ class PaymentRecordItem {
       totalAmount: (json['total_amount'] as num?)?.toInt() ?? 0,
       status: json['status'] as String? ?? 'en_attente',
       provider: json['provider'] as String?,
+      proofUrl: rawProof is String && rawProof.trim().isNotEmpty
+          ? rawProof.trim()
+          : null,
       clientNote: json['client_note'] as String?,
       adminNote: json['admin_note'] as String?,
       createdAt: rawDate is String ? DateTime.tryParse(rawDate) : null,

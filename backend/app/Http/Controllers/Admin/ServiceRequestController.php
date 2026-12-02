@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Service;
 use App\Models\ServiceRequest;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
@@ -39,12 +40,17 @@ class ServiceRequestController extends Controller
         ServiceRequest::STATUS_CANCELLED => [],
     ];
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $selectedEntityId = $request->integer('entity_id') ?: null;
+        $selectedStatus = $request->string('status')->trim()->toString();
+
         return view('admin.operations.index', [
             'title' => 'Demandes de services',
             'items' => ServiceRequest::query()
                 ->with(['user:id,name,email', 'service:id,title'])
+                ->when($selectedEntityId !== null, fn ($q) => $q->where('service_id', $selectedEntityId))
+                ->when($selectedStatus !== '', fn ($q) => $q->where('status', $selectedStatus))
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
                 ->paginate(20)
@@ -52,6 +58,17 @@ class ServiceRequestController extends Controller
             'statusOptions' => self::STATUS_LABELS,
             'allowedTransitions' => self::ALLOWED_TRANSITIONS,
             'statusRoute' => 'admin.service-requests.status',
+            'bulkRoute' => 'admin.service-requests.bulk-status',
+            'indexRoute' => 'admin.service-requests.index',
+            'entityLabel' => 'Service',
+            'entities' => Service::query()->orderBy('title')->get(['id', 'title']),
+            'selectedEntityId' => $selectedEntityId,
+            'selectedStatus' => $selectedStatus,
+            'bulkTargetStatuses' => [
+                ServiceRequest::STATUS_IN_PROGRESS => 'Passer « En cours » en masse',
+                ServiceRequest::STATUS_COMPLETED => 'Marquer « Terminée » en masse',
+                ServiceRequest::STATUS_CANCELLED => 'Annuler en masse',
+            ],
             'type' => 'service-request',
         ]);
     }
@@ -79,10 +96,73 @@ class ServiceRequestController extends Controller
             'status.in' => 'Cette transition de statut n’est pas autorisée.',
         ]);
 
-        $serviceRequest->update($validated);
+        $this->applyStatus($serviceRequest, $validated['status'], $dispatcher);
+
+        return back()->with('success', 'Le statut de la demande a été mis à jour.');
+    }
+
+    public function bulkUpdateStatus(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
+    {
+        $validated = $request->validate([
+            'target_status' => [
+                'required',
+                Rule::in([
+                    ServiceRequest::STATUS_IN_PROGRESS,
+                    ServiceRequest::STATUS_COMPLETED,
+                    ServiceRequest::STATUS_CANCELLED,
+                ]),
+            ],
+            'entity_id' => ['nullable', 'integer', 'exists:services,id'],
+            'current_status' => ['nullable', 'string'],
+        ], [
+            'target_status.required' => 'Choisissez une action de mise à jour en masse.',
+        ]);
+
+        $targetStatus = $validated['target_status'];
+        $eligibleCurrentStatuses = match ($targetStatus) {
+            ServiceRequest::STATUS_IN_PROGRESS => [ServiceRequest::STATUS_PENDING],
+            default => [ServiceRequest::STATUS_PENDING, ServiceRequest::STATUS_IN_PROGRESS],
+        };
+
+        $filterStatus = $validated['current_status'] ?? '';
+        if ($filterStatus !== '' && in_array($filterStatus, $eligibleCurrentStatuses, true)) {
+            $eligibleCurrentStatuses = [$filterStatus];
+        } elseif ($filterStatus !== '') {
+            return back()->withErrors([
+                'bulk' => 'Aucune demande ne peut effectuer cette transition depuis le statut filtré.',
+            ]);
+        }
+
+        $requests = ServiceRequest::query()
+            ->whereIn('status', $eligibleCurrentStatuses)
+            ->when(filled($validated['entity_id'] ?? null), fn ($q) => $q->where('service_id', (int) $validated['entity_id']))
+            ->with(['user', 'service'])
+            ->get();
+
+        if ($requests->isEmpty()) {
+            return back()->withErrors([
+                'bulk' => 'Aucune demande éligible ne correspond à ce filtre.',
+            ]);
+        }
+
+        foreach ($requests as $item) {
+            $this->applyStatus($item, $targetStatus, $dispatcher);
+        }
+
+        $count = $requests->count();
+
+        return back()->with('success', "{$count} demande(s) mise(s) à jour en masse.");
+    }
+
+    private function applyStatus(
+        ServiceRequest $serviceRequest,
+        string $status,
+        NotificationDispatcher $dispatcher,
+    ): void {
+        $serviceRequest->update(['status' => $status]);
         $serviceRequest->loadMissing(['user', 'service']);
 
-        $statusLabel = self::STATUS_LABELS[$serviceRequest->status] ?? $serviceRequest->status;
+        $statusLabel = self::STATUS_LABELS[$status] ?? $status;
         $serviceTitle = $serviceRequest->service?->title ?? 'votre service';
         if ($serviceRequest->user !== null) {
             $dispatcher->notifyUser(
@@ -92,7 +172,5 @@ class ServiceRequestController extends Controller
                 'demande',
             );
         }
-
-        return back()->with('success', 'Le statut de la demande a été mis à jour.');
     }
 }

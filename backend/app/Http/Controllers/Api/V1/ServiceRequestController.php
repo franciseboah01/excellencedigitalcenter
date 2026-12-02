@@ -17,7 +17,10 @@ class ServiceRequestController extends Controller
     {
         $serviceRequests = $request->user()
             ->serviceRequests()
-            ->with('service:id,title,slug')
+            ->with([
+                'service:id,title,slug,price',
+                'payments' => fn ($query) => $query->successful(),
+            ])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get();
@@ -56,7 +59,7 @@ class ServiceRequestController extends Controller
             'status' => ServiceRequest::STATUS_PENDING,
         ]);
 
-        $serviceRequest->load('service:id,title,slug');
+        $serviceRequest->load('service:id,title,slug,price');
 
         return ServiceRequestResource::make($serviceRequest)
             ->response($request)

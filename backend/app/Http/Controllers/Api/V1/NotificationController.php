@@ -20,6 +20,10 @@ class NotificationController extends Controller
                 $query->whereNull('user_id')
                     ->orWhere('user_id', $userId);
             })
+            ->where(function ($query): void {
+                $query->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(50)
