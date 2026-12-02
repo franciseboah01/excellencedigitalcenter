@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/authenticated_user.dart';
+import '../models/catalog_item.dart';
 import '../models/payment_models.dart';
 import '../models/service_request_entry.dart';
 import '../services/catalog_api.dart';
@@ -10,6 +11,7 @@ import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import 'catalog_screen.dart';
 import 'payment_screen.dart';
+import 'service_request_form_screen.dart';
 
 class ServiceRequestsScreen extends StatefulWidget {
   const ServiceRequestsScreen({
@@ -31,13 +33,22 @@ class ServiceRequestsScreen extends StatefulWidget {
 
 class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
   List<ServiceRequestEntry> _requests = [];
+  List<ServiceListing> _catalogServices = [];
   String? _errorMessage;
   bool _isLoading = true;
+  bool _showPaidTab = true;
+  bool _userSelectedTab = false;
 
   @override
   void initState() {
     super.initState();
     _loadRequests();
+  }
+
+  bool _isPaid(ServiceRequestEntry request) {
+    final summary = request.paymentSummary;
+    if (summary == null) return false;
+    return summary.isFullyPaid || summary.paidAmount > 0;
   }
 
   Future<void> _loadRequests() async {
@@ -50,9 +61,21 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
 
     try {
       final requests = await widget.api.fetchMine();
+      List<ServiceListing> catalog = _catalogServices;
+      try {
+        catalog = await widget.catalogApi.fetchServices();
+      } catch (_) {
+        // Keep requests view functional even if catalog fetch fails.
+      }
       if (!mounted) return;
+      final hasPaid = requests.any(_isPaid);
+      final hasUnpaid = requests.any((item) => !_isPaid(item));
       setState(() {
         _requests = requests;
+        _catalogServices = catalog;
+        if (!_userSelectedTab) {
+          _showPaidTab = hasPaid || !hasUnpaid;
+        }
         _isLoading = false;
         _errorMessage = null;
       });
@@ -74,42 +97,210 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: EdcColors.background,
       appBar: AppBar(title: const Text('Mes demandes')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
           ? _buildError()
-          : _requests.isEmpty
-          ? _buildEmptyState()
-          : _buildRequestList(),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('new-service-request-button'),
-        onPressed: _openServiceCatalog,
-        icon: const Icon(Icons.add),
-        label: const Text('Nouvelle demande'),
+          : _buildContent(),
+    );
+  }
+
+  Widget _buildContent() {
+    final paidRequests = _requests.where(_isPaid).toList();
+    final unpaidRequests = _requests.where((item) => !_isPaid(item)).toList();
+    final activeRequests = _showPaidTab ? paidRequests : unpaidRequests;
+    final activeServiceIds = _requests
+        .where((item) => item.status != 'annule' && item.serviceId != null)
+        .map((item) => item.serviceId!)
+        .toSet();
+    final otherServices = _catalogServices
+        .where((service) => !activeServiceIds.contains(service.id))
+        .toList();
+
+    return RefreshIndicator(
+      onRefresh: _loadRequests,
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          _buildFilterRow(
+            paidCount: paidRequests.length,
+            unpaidCount: unpaidRequests.length,
+          ),
+          const SizedBox(height: 16),
+          if (_requests.isEmpty)
+            _buildEmptyStateCard()
+          else if (activeRequests.isEmpty)
+            _buildTabEmptyCard()
+          else
+            ...activeRequests.map((request) {
+              final summary = request.paymentSummary ?? const PaymentSummary();
+              final hasKnownPrice =
+                  summary.totalPrice != null &&
+                  (summary.remainingAmount ?? 0) > 0;
+              final canPay =
+                  request.status != 'annule' &&
+                  !summary.isFullyPaid &&
+                  hasKnownPrice;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _ServiceRequestCard(
+                  request: request,
+                  onPay: canPay ? () => _openPayment(request, summary) : null,
+                ),
+              );
+            }),
+          if (otherServices.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Autres services disponibles',
+                    style: TextStyle(
+                      color: EdcColors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${otherServices.length}',
+                    style: const TextStyle(
+                      color: EdcColors.primaryBlue,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ...otherServices.map(
+              (service) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _AvailableServiceCard(
+                  service: service,
+                  onTap: () => _openServiceForm(service),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _buildRequestList() {
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
-      itemCount: _requests.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final request = _requests[index];
-        final summary = request.paymentSummary ?? const PaymentSummary();
-        final hasKnownPrice =
-            summary.totalPrice != null && (summary.remainingAmount ?? 0) > 0;
-        final canPay =
-            request.status != 'annule' &&
-            !summary.isFullyPaid &&
-            hasKnownPrice;
-        return _ServiceRequestCard(
-          request: request,
-          onPay: canPay ? () => _openPayment(request, summary) : null,
-        );
-      },
+  Widget _buildFilterRow({required int paidCount, required int unpaidCount}) {
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            key: const Key('my-requests-paid-tab'),
+            onPressed: () {
+              setState(() {
+                _showPaidTab = true;
+                _userSelectedTab = true;
+              });
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: _showPaidTab
+                  ? EdcColors.primaryBlue
+                  : Colors.white,
+              foregroundColor: _showPaidTab
+                  ? Colors.white
+                  : EdcColors.textPrimary,
+              side: BorderSide(
+                color: _showPaidTab ? EdcColors.primaryBlue : EdcColors.border,
+              ),
+              minimumSize: const Size(0, 46),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.check_circle_outline, size: 17),
+            label: Text(
+              'Payées ($paidCount)',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: FilledButton.icon(
+            key: const Key('my-requests-unpaid-tab'),
+            onPressed: () {
+              setState(() {
+                _showPaidTab = false;
+                _userSelectedTab = true;
+              });
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: !_showPaidTab
+                  ? EdcColors.accentYellow
+                  : Colors.white,
+              foregroundColor: !_showPaidTab
+                  ? EdcColors.deepBlue
+                  : EdcColors.textPrimary,
+              side: BorderSide(
+                color: !_showPaidTab
+                    ? EdcColors.accentYellow
+                    : EdcColors.border,
+              ),
+              minimumSize: const Size(0, 46),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.payments_outlined, size: 17),
+            label: Text(
+              'Non payées ($unpaidCount)',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTabEmptyCard() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Icon(
+              _showPaidTab
+                  ? Icons.payments_outlined
+                  : Icons.check_circle_outline,
+              size: 38,
+              color: EdcColors.primaryBlue,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _showPaidTab
+                  ? 'Aucune demande de service payée pour le moment.'
+                  : 'Toutes vos demandes de services ont déjà un paiement enregistré.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: EdcColors.textMuted),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -120,7 +311,11 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_outlined, size: 40),
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: 40,
+              color: EdcColors.textMuted,
+            ),
             const SizedBox(height: 16),
             Text(_errorMessage!, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -136,30 +331,29 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
-    return Center(
+  Widget _buildEmptyStateCard() {
+    return Card(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.inbox_outlined, size: 48),
-            const SizedBox(height: 16),
+            const Icon(
+              Icons.work_outline,
+              size: 44,
+              color: EdcColors.primaryBlue,
+            ),
+            const SizedBox(height: 14),
             Text(
               'Vous n’avez pas encore envoyé de demande.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Choisissez un service pour nous décrire votre besoin.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.blueGrey.shade200),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             OutlinedButton.icon(
+              key: const Key('service-catalog-button'),
               onPressed: _openServiceCatalog,
-              icon: const Icon(Icons.work_outline),
+              icon: const Icon(Icons.search),
               label: const Text('Voir les services'),
             ),
           ],
@@ -168,8 +362,8 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
     );
   }
 
-  void _openServiceCatalog() {
-    Navigator.of(context).push(
+  Future<void> _openServiceCatalog() async {
+    await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => CatalogScreen(
           api: widget.catalogApi,
@@ -178,6 +372,23 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
         ),
       ),
     );
+    if (mounted) {
+      await _loadRequests();
+    }
+  }
+
+  Future<void> _openServiceForm(ServiceListing service) async {
+    final submitted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            ServiceRequestFormScreen(service: service, api: widget.api),
+      ),
+    );
+    if (!mounted || submitted != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Demande de service envoyée avec succès.')),
+    );
+    await _loadRequests();
   }
 
   Future<void> _openPayment(
@@ -208,6 +419,83 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
   }
 }
 
+class _AvailableServiceCard extends StatelessWidget {
+  const _AvailableServiceCard({required this.service, required this.onTap});
+
+  final ServiceListing service;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      service.title,
+                      style: const TextStyle(
+                        color: EdcColors.textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      service.category.name,
+                      style: const TextStyle(
+                        color: EdcColors.textMuted,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      service.price != null && service.price! > 0
+                          ? '${_formatPrice(service.price!)} FCFA'
+                          : 'Sur devis',
+                      style: const TextStyle(
+                        color: EdcColors.primaryBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'Demander',
+                  style: TextStyle(
+                    color: EdcColors.primaryBlue,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ServiceRequestCard extends StatelessWidget {
   const _ServiceRequestCard({required this.request, this.onPay});
 
@@ -230,9 +518,10 @@ class _ServiceRequestCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     request.serviceTitle,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    style: const TextStyle(
                       color: EdcColors.textPrimary,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -257,12 +546,12 @@ class _ServiceRequestCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Text(
               request.description,
               style: const TextStyle(color: EdcColors.textPrimary),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Text(
               'Envoyée le ${_formatDate(request.createdAt)}',
               style: const TextStyle(color: EdcColors.textMuted, fontSize: 12.5),
@@ -297,14 +586,14 @@ class _ServiceRequestCard extends StatelessWidget {
               ],
             ],
             if (onPay != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               FilledButton.icon(
                 key: Key('pay-service-request-${request.id}'),
                 onPressed: onPay,
                 style: FilledButton.styleFrom(
                   backgroundColor: EdcColors.accentYellow,
                   foregroundColor: EdcColors.deepBlue,
-                  minimumSize: const Size.fromHeight(42),
+                  minimumSize: const Size.fromHeight(44),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -325,10 +614,10 @@ class _ServiceRequestCard extends StatelessWidget {
 
 ({Color color, String label}) _statusDetails(String status) {
   return switch (status) {
-    'en_cours' => (color: const Color(0xFF00D4FF), label: 'En cours'),
-    'termine' => (color: const Color(0xFF10B981), label: 'Terminée'),
-    'annule' => (color: const Color(0xFFEF4444), label: 'Annulée'),
-    _ => (color: const Color(0xFFF59E0B), label: 'En attente'),
+    'en_cours' => (color: EdcColors.primaryBlue, label: 'En cours'),
+    'termine' => (color: const Color(0xFF059669), label: 'Terminée'),
+    'annule' => (color: EdcColors.danger, label: 'Annulée'),
+    _ => (color: const Color(0xFFD97706), label: 'En attente'),
   };
 }
 

@@ -7,6 +7,7 @@ class ServiceRequestEntry {
     required this.status,
     required this.createdAt,
     required this.serviceTitle,
+    this.serviceId,
     this.paymentSummary,
   });
 
@@ -15,6 +16,7 @@ class ServiceRequestEntry {
   final String status;
   final DateTime createdAt;
   final String serviceTitle;
+  final int? serviceId;
   final PaymentSummary? paymentSummary;
 
   factory ServiceRequestEntry.fromJson(Map<String, dynamic> json) {
@@ -60,6 +62,7 @@ class ServiceRequestEntry {
       status: json['status'] as String,
       createdAt: createdAt,
       serviceTitle: service['title'] as String,
+      serviceId: (service['id'] as num?)?.toInt(),
       paymentSummary: effectiveSummary,
     );
   }
