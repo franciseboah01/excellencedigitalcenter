@@ -554,9 +554,35 @@ class AdminAccessTest extends TestCase
         ])->assertRedirect(route('admin.announcements.index', ['tab' => 'actualites']));
 
         $this->post(route('admin.announcements.notifications.send'), [
-            'target' => (string) $client->id,
+            'target_type' => 'client',
+            'client_id' => $client->id,
             'title' => 'Bienvenue chez EDC',
             'body' => 'Votre espace est prêt.',
+        ])->assertRedirect(route('admin.announcements.index', ['tab' => 'notifications']));
+
+        // Test filtre par formation spécifique
+        $module = Module::create(['name' => 'Débutant', 'slug' => 'debutant-notif', 'is_active' => true]);
+        $formation = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Bureautique Pro',
+            'slug' => 'bureautique-pro',
+            'description' => 'Formation bureautique.',
+            'price' => 15000,
+            'duration' => '3 semaines',
+            'is_active' => true,
+        ]);
+        $client->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+
+        $this->post(route('admin.announcements.notifications.send'), [
+            'target_type' => 'formation',
+            'formation_id' => $formation->id,
+            'enrollment_status' => FormationEnrollment::STATUS_APPROVED,
+            'title' => 'Lien webinaire Bureautique',
+            'body' => 'Rejoignez la séance ce soir.',
+            'action_url' => 'https://meet.example.com/edc',
         ])->assertRedirect(route('admin.announcements.index', ['tab' => 'notifications']));
 
         $this->getJson('/api/v1/actualites')
@@ -570,7 +596,11 @@ class AdminAccessTest extends TestCase
             ->getJson('/api/v1/notifications')
             ->assertOk()
             ->assertJsonFragment(['title' => 'Nouvelle session Bureautique'])
-            ->assertJsonFragment(['title' => 'Bienvenue chez EDC']);
+            ->assertJsonFragment(['title' => 'Bienvenue chez EDC'])
+            ->assertJsonFragment([
+                'title' => 'Lien webinaire Bureautique',
+                'action_url' => 'https://meet.example.com/edc',
+            ]);
     }
 
     public function test_client_can_update_phone_and_password_and_exchange_messages_with_admin(): void

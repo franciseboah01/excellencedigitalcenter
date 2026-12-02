@@ -6,8 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Models\ClientMessage;
 use App\Models\ClientNotification;
+use App\Models\Formation;
+use App\Models\FormationEnrollment;
+use App\Models\Service;
+use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -22,7 +27,8 @@ class AnnouncementController extends Controller
             $activeTab = 'actualites';
         }
 
-        $selectedClientId = $request->integer('client_id') ?: null;
+        $isNewMessage = $request->boolean('new');
+        $selectedClientId = $isNewMessage ? null : ($request->integer('client_id') ?: null);
         $selectedClient = $selectedClientId !== null
             ? User::query()->whereKey($selectedClientId)->where('role', 'client')->first()
             : null;
@@ -35,18 +41,22 @@ class AnnouncementController extends Controller
                 ->get()
             : collect();
 
-        $conversationClientIds = ClientMessage::query()
-            ->select('user_id')
-            ->distinct()
-            ->pluck('user_id');
+        $latestMessagePerClient = ClientMessage::query()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('user_id')
+            ->keyBy('user_id');
 
         $conversations = User::query()
-            ->whereIn('id', $conversationClientIds)
-            ->orderBy('name')
-            ->get(['id', 'name', 'email']);
+            ->whereIn('id', $latestMessagePerClient->keys())
+            ->get(['id', 'name', 'email'])
+            ->sortByDesc(fn (User $client) => $latestMessagePerClient->get($client->id)?->created_at?->getTimestamp() ?? 0)
+            ->values();
 
         return view('admin.announcements.index', [
             'activeTab' => $activeTab,
+            'isNewMessage' => $isNewMessage,
             'announcements' => Announcement::query()
                 ->orderByDesc('published_at')
                 ->orderByDesc('id')
@@ -63,7 +73,14 @@ class AnnouncementController extends Controller
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'email']),
+            'formations' => Formation::query()
+                ->orderBy('title')
+                ->get(['id', 'title']),
+            'services' => Service::query()
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'conversations' => $conversations,
+            'latestMessages' => $latestMessagePerClient,
             'selectedClient' => $selectedClient,
             'threadMessages' => $threadMessages,
         ]);
@@ -125,46 +142,104 @@ class AnnouncementController extends Controller
     public function sendNotification(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
     {
         $validated = $request->validate([
-            'target' => ['required', 'string'],
+            'target_type' => ['required', Rule::in([
+                'all',
+                'client',
+                'formation',
+                'service',
+                'approved_enrollments',
+                'pending_enrollments',
+                'service_requesters',
+            ])],
+            'client_id' => ['nullable', 'integer', 'exists:users,id'],
+            'formation_id' => ['nullable', 'integer', 'exists:formations,id'],
+            'enrollment_status' => ['nullable', Rule::in([
+                '',
+                FormationEnrollment::STATUS_PENDING,
+                FormationEnrollment::STATUS_APPROVED,
+            ])],
+            'service_id' => ['nullable', 'integer', 'exists:services,id'],
+            'request_status' => ['nullable', Rule::in([
+                '',
+                ServiceRequest::STATUS_PENDING,
+                ServiceRequest::STATUS_IN_PROGRESS,
+                ServiceRequest::STATUS_COMPLETED,
+            ])],
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:2000'],
             'action_url' => ['nullable', 'url:http,https', 'max:2048'],
         ], [
-            'target.required' => 'Choisissez un destinataire.',
+            'target_type.required' => 'Choisissez une cible pour cette notification.',
             'title.required' => 'Le titre de la notification est obligatoire.',
             'body.required' => 'Le message est obligatoire.',
             'action_url.url' => 'Saisissez un lien valide commençant par http:// ou https://.',
         ]);
 
+        $title = trim($validated['title']);
+        $body = trim($validated['body']);
         $actionUrl = filled($validated['action_url'] ?? null) ? trim((string) $validated['action_url']) : null;
+        $targetType = $validated['target_type'];
 
-        if ($validated['target'] === 'all') {
-            $dispatcher->notifyAll(
-                trim($validated['title']),
-                trim($validated['body']),
-                'general',
-                $actionUrl,
-            );
-        } else {
-            $user = User::query()->whereKey((int) $validated['target'])->first();
-            if (! $user) {
-                return back()
-                    ->withInput()
-                    ->withErrors(['target' => 'Destinataire introuvable.']);
-            }
+        if ($targetType === 'all') {
+            $dispatcher->notifyAll($title, $body, 'general', $actionUrl);
 
-            $dispatcher->notifyUser(
-                $user,
-                trim($validated['title']),
-                trim($validated['body']),
-                'general',
-                $actionUrl,
-            );
+            return redirect()
+                ->route('admin.announcements.index', ['tab' => 'notifications'])
+                ->with('success', 'La notification a été envoyée à tous les clients.');
         }
+
+        $recipients = match ($targetType) {
+            'client' => $this->resolveSingleClient($validated['client_id'] ?? null),
+            'formation' => $this->resolveFormationClients(
+                $validated['formation_id'] ?? null,
+                $validated['enrollment_status'] ?? null,
+            ),
+            'service' => $this->resolveServiceClients(
+                $validated['service_id'] ?? null,
+                $validated['request_status'] ?? null,
+            ),
+            'approved_enrollments' => User::query()
+                ->where('role', 'client')
+                ->whereHas('formationEnrollments', fn ($q) => $q->where('status', FormationEnrollment::STATUS_APPROVED))
+                ->get(),
+            'pending_enrollments' => User::query()
+                ->where('role', 'client')
+                ->whereHas('formationEnrollments', fn ($q) => $q->where('status', FormationEnrollment::STATUS_PENDING))
+                ->get(),
+            'service_requesters' => User::query()
+                ->where('role', 'client')
+                ->whereHas('serviceRequests')
+                ->get(),
+            default => collect(),
+        };
+
+        if ($recipients === null) {
+            return back()
+                ->withInput()
+                ->withErrors(['target_type' => 'Sélectionnez l’élément précis correspondant à votre filtre.']);
+        }
+
+        if ($recipients->isEmpty()) {
+            return back()
+                ->withInput()
+                ->withErrors(['target_type' => 'Aucun client ne correspond à ce filtre pour le moment.']);
+        }
+
+        $category = match ($targetType) {
+            'formation', 'approved_enrollments', 'pending_enrollments' => 'formation',
+            'service', 'service_requesters' => 'service',
+            default => 'general',
+        };
+
+        foreach ($recipients as $recipient) {
+            $dispatcher->notifyUser($recipient, $title, $body, $category, $actionUrl);
+        }
+
+        $count = $recipients->count();
 
         return redirect()
             ->route('admin.announcements.index', ['tab' => 'notifications'])
-            ->with('success', 'La notification a été envoyée.');
+            ->with('success', "La notification a été envoyée à {$count} client(s).");
     }
 
     public function sendMessage(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
@@ -202,6 +277,58 @@ class AnnouncementController extends Controller
 
         return redirect()
             ->route('admin.announcements.index', ['tab' => 'messages', 'client_id' => $client->id])
-            ->with('success', 'Le message a été envoyé au client.');
+            ->with('success', 'Le message a été envoyé.');
+    }
+
+    /**
+     * @return Collection<int, User>|null
+     */
+    private function resolveSingleClient(mixed $clientId)
+    {
+        if (! $clientId) {
+            return null;
+        }
+
+        return User::query()->whereKey((int) $clientId)->get();
+    }
+
+    /**
+     * @return Collection<int, User>|null
+     */
+    private function resolveFormationClients(mixed $formationId, ?string $status)
+    {
+        if (! $formationId) {
+            return null;
+        }
+
+        return User::query()
+            ->where('role', 'client')
+            ->whereHas('formationEnrollments', function ($query) use ($formationId, $status): void {
+                $query->where('formation_id', (int) $formationId);
+                if ($status !== null && $status !== '') {
+                    $query->where('status', $status);
+                }
+            })
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, User>|null
+     */
+    private function resolveServiceClients(mixed $serviceId, ?string $status)
+    {
+        if (! $serviceId) {
+            return null;
+        }
+
+        return User::query()
+            ->where('role', 'client')
+            ->whereHas('serviceRequests', function ($query) use ($serviceId, $status): void {
+                $query->where('service_id', (int) $serviceId);
+                if ($status !== null && $status !== '') {
+                    $query->where('status', $status);
+                }
+            })
+            ->get();
     }
 }
