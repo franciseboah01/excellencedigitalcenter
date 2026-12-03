@@ -89,10 +89,10 @@
                         @if ($type === 'service-request')
                             <td>
                                 {{ $item->description }}
-                                @if ($item->attachmentUrl())
+                                @if ($item->attachment_path)
                                     <div style="margin-top: 6px;">
-                                        <a href="{{ $item->attachmentUrl() }}" target="_blank" rel="noopener" class="button secondary" style="padding: 4px 10px; font-size: 12px;">
-                                            📎 {{ $item->attachment_name ?: 'Voir la pièce jointe' }}
+                                        <a href="{{ route('admin.service-requests.attachment', $item) }}" target="_blank" rel="noopener noreferrer" class="button secondary" style="padding: 4px 10px; font-size: 12px;">
+                                            📎 {{ $item->attachment_name ?: 'Télécharger la pièce jointe' }}
                                         </a>
                                     </div>
                                 @endif

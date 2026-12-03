@@ -88,13 +88,13 @@
                             <td>{{ $item->duration ?? '—' }}</td>
                             <td>
                                 <div class="actions">
-                                    @if ($item->fileUrl())
-                                        <a href="{{ $item->fileUrl() }}" target="_blank" rel="noopener noreferrer">Fichier</a>
+                                    @if ($item->file_path)
+                                        <a href="{{ route('admin.courses.file', $item) }}" target="_blank" rel="noopener noreferrer">Fichier</a>
                                     @endif
                                     @if ($item->resource_url)
                                         <a href="{{ $item->resource_url }}" target="_blank" rel="noopener noreferrer">Lien</a>
                                     @endif
-                                    @if (! $item->fileUrl() && ! $item->resource_url)
+                                    @if (! $item->file_path && ! $item->resource_url)
                                         <span class="muted">—</span>
                                     @endif
                                 </div>

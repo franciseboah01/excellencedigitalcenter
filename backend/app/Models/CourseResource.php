@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 #[Fillable([
     'formation_id',
@@ -58,7 +58,11 @@ class CourseResource extends Model
             return null;
         }
 
-        return Storage::disk('public')->url($this->file_path);
+        return URL::temporarySignedRoute(
+            'files.courses.file',
+            now()->addMinutes(30),
+            ['course' => $this->id],
+        );
     }
 
     protected function casts(): array

@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\QuizController;
 use App\Http\Controllers\Api\V1\ServiceController;
 use App\Http\Controllers\Api\V1\ServiceRequestController;
 use App\Http\Controllers\Api\V1\VideoSessionController;
+use App\Http\Controllers\PrivateFileController;
 use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +50,18 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/formations/{formation}/quiz', [QuizController::class, 'showForFormation']);
             Route::get('/certificats', [CertificateController::class, 'index']);
             Route::get('/visioconferences', [VideoSessionController::class, 'index']);
+            Route::get('/fichiers/paiements/{payment}', [PrivateFileController::class, 'apiPaymentProof'])
+                ->name('api.files.payments.proof');
+            Route::get('/fichiers/paiements/{payment}/url', [PrivateFileController::class, 'apiPaymentProofUrl'])
+                ->name('api.files.payments.proof-url');
+            Route::get('/fichiers/demandes/{serviceRequest}', [PrivateFileController::class, 'apiServiceAttachment'])
+                ->name('api.files.service-requests.attachment');
+            Route::get('/fichiers/demandes/{serviceRequest}/url', [PrivateFileController::class, 'apiServiceAttachmentUrl'])
+                ->name('api.files.service-requests.attachment-url');
+            Route::get('/fichiers/cours/{course}', [PrivateFileController::class, 'apiCourseFile'])
+                ->name('api.files.courses.file');
+            Route::get('/fichiers/cours/{course}/url', [PrivateFileController::class, 'apiCourseFileUrl'])
+                ->name('api.files.courses.file-url');
         });
 
         Route::middleware('throttle:30,1')->group(function (): void {

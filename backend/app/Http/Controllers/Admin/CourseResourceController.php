@@ -71,7 +71,7 @@ class CourseResourceController extends Controller
 
         $filePath = null;
         if ($request->hasFile('file')) {
-            $filePath = $request->file('file')->store('course-resources', 'public');
+            $filePath = $request->file('file')->store('course-resources', 'local');
         }
 
         CourseResource::create([
@@ -115,15 +115,15 @@ class CourseResourceController extends Controller
 
         $filePath = $course->file_path;
         if ($request->boolean('remove_file') && is_string($filePath) && $filePath !== '') {
-            Storage::disk('public')->delete($filePath);
+            Storage::disk('local')->delete($filePath);
             $filePath = null;
         }
 
         if ($request->hasFile('file')) {
             if (is_string($filePath) && $filePath !== '') {
-                Storage::disk('public')->delete($filePath);
+                Storage::disk('local')->delete($filePath);
             }
-            $filePath = $request->file('file')->store('course-resources', 'public');
+            $filePath = $request->file('file')->store('course-resources', 'local');
         }
 
         $course->update([
@@ -147,7 +147,7 @@ class CourseResourceController extends Controller
     {
         $this->authorizeFormation($request, (int) $course->formation_id);
         if (is_string($course->file_path) && $course->file_path !== '') {
-            Storage::disk('public')->delete($course->file_path);
+            Storage::disk('local')->delete($course->file_path);
         }
 
         $course->delete();

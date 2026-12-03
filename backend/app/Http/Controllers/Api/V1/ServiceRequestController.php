@@ -61,7 +61,7 @@ class ServiceRequestController extends Controller
         $attachmentName = null;
         if ($request->hasFile('attachment')) {
             $file = $request->file('attachment');
-            $attachmentPath = $file->store('service-request-attachments', 'public');
+            $attachmentPath = $file->store('service-request-attachments', 'local');
             $attachmentName = $file->getClientOriginalName();
         }
 

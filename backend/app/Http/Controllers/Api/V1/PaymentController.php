@@ -151,7 +151,7 @@ class PaymentController extends Controller
             $serviceRequestId = $serviceRequest->id;
         }
 
-        $proofPath = $request->file('proof')->store('payment-proofs', 'public');
+        $proofPath = $request->file('proof')->store('payment-proofs', 'local');
 
         $payment = FormationPayment::create([
             'user_id' => $request->user()->id,
