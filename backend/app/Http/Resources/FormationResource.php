@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\HomeBanner;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -21,12 +22,24 @@ class FormationResource extends JsonResource
                 : Storage::disk('public')->url($raw);
         }
 
+        $basePrice = (int) $this->price;
+        $promo = HomeBanner::activePromoForFormation((int) $this->id);
+        $discountPercent = ($promo !== null && $promo->discount_percent > 0 && $basePrice > 0)
+            ? (int) $promo->discount_percent
+            : null;
+        $effectivePrice = $discountPercent !== null
+            ? HomeBanner::discountedPrice($basePrice, $discountPercent)
+            : $basePrice;
+
         return [
             'id' => $this->id,
             'title' => $this->title,
             'slug' => $this->slug,
             'description' => $this->description,
-            'price' => $this->price,
+            'price' => $effectivePrice,
+            'original_price' => $basePrice,
+            'discount_percent' => $discountPercent,
+            'promo_ends_at' => $promo?->ends_at?->toIso8601String(),
             'duration' => $this->duration,
             'image_url' => $imageUrl,
             'module' => ModuleResource::make($this->whenLoaded('module')),

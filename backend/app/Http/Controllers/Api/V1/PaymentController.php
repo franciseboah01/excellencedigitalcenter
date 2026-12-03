@@ -117,6 +117,14 @@ class PaymentController extends Controller
             $paymentType = $netAmount >= $summary['remaining_amount']
                 ? FormationPayment::TYPE_TOTAL
                 : FormationPayment::TYPE_PARTIAL;
+
+            // Figer le prix remisé dès la soumission du 1er paiement pendant une promo.
+            if ($enrollment->locked_price === null && ($summary['discount_percent'] ?? null) !== null) {
+                $enrollment->forceFill([
+                    'locked_price' => $summary['total_price'],
+                    'applied_discount_percent' => $summary['discount_percent'],
+                ])->save();
+            }
         } else {
             $serviceRequest = ServiceRequest::query()
                 ->whereKey((int) $validated['target_id'])
@@ -150,6 +158,14 @@ class PaymentController extends Controller
                 : FormationPayment::TYPE_PARTIAL;
 
             $serviceRequestId = $serviceRequest->id;
+
+            // Figer le prix remisé dès le 1er paiement pendant une promo.
+            if ($serviceRequest->applied_discount_percent === null && ($summary['discount_percent'] ?? null) !== null) {
+                $serviceRequest->forceFill([
+                    'quoted_price' => $summary['total_price'],
+                    'applied_discount_percent' => $summary['discount_percent'],
+                ])->save();
+            }
         }
 
         $proofPath = $imageSanitizer->storeSanitizedImage($request->file('proof'), 'payment-proofs', 'local');

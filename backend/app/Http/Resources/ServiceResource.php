@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\HomeBanner;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -23,12 +24,24 @@ class ServiceResource extends JsonResource
             }
         }
 
+        $basePrice = $this->price !== null ? (int) $this->price : null;
+        $promo = HomeBanner::activePromoForService((int) $this->id);
+        $discountPercent = ($promo !== null && $promo->discount_percent > 0 && $basePrice !== null && $basePrice > 0)
+            ? (int) $promo->discount_percent
+            : null;
+        $effectivePrice = ($discountPercent !== null && $basePrice !== null)
+            ? HomeBanner::discountedPrice($basePrice, $discountPercent)
+            : $basePrice;
+
         return [
             'id' => $this->id,
             'title' => $this->title,
             'slug' => $this->slug,
             'description' => $this->description,
-            'price' => $this->price,
+            'price' => $effectivePrice,
+            'original_price' => $basePrice,
+            'discount_percent' => $discountPercent,
+            'promo_ends_at' => $promo?->ends_at?->toIso8601String(),
             'icon' => $this->icon,
             'image_url' => $imageUrl,
             'category' => CategoryResource::make($this->whenLoaded('category')),

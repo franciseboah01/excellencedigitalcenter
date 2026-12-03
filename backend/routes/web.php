@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\ExportController;
 use App\Http\Controllers\Admin\FaqItemController;
 use App\Http\Controllers\Admin\FormationController;
 use App\Http\Controllers\Admin\FormationEnrollmentController;
+use App\Http\Controllers\Admin\HomeBannerController;
 use App\Http\Controllers\Admin\ModuleController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\QuizController;
@@ -186,6 +187,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('announcements.notifications.send');
         Route::post('/actualites/messages', [AnnouncementController::class, 'sendMessage'])
             ->name('announcements.messages.send');
+        Route::resource('bannieres', HomeBannerController::class)
+            ->parameters(['bannieres' => 'banner'])
+            ->except('show')
+            ->names('banners');
         Route::resource('blog', BlogPostController::class)
             ->except('show')
             ->names('blog');

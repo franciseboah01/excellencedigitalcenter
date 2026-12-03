@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../models/catalog_item.dart';
 import '../models/contact_info.dart';
+import '../models/home_banner.dart';
 import '../models/news_item.dart';
 import 'token_storage.dart';
 
@@ -34,6 +35,37 @@ class CatalogApi {
   Future<List<FormationListing>> fetchFormations() async {
     final items = await _fetchItems('formations');
     return items.map(FormationListing.fromJson).toList();
+  }
+
+  Future<List<HomeBannerItem>> fetchBanners() async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse('${ApiConfig.baseUrl}/bannieres'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const [];
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic> && decoded['data'] is List<dynamic>) {
+        return (decoded['data'] as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .map(HomeBannerItem.fromJson)
+            .toList();
+      }
+    } on TimeoutException {
+      return const [];
+    } on http.ClientException {
+      return const [];
+    } on FormatException {
+      return const [];
+    }
+
+    return const [];
   }
 
   Future<ContactInfo> fetchContactInfo() async {

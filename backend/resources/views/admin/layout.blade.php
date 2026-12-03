@@ -305,11 +305,14 @@
                     </details>
                 @endif
 
-                @php($canComms = $navUser?->canAccessAdminSection('announcements') || $navUser?->canAccessAdminSection('blog') || $navUser?->canAccessAdminSection('faq'))
+                @php($canComms = $navUser?->canAccessAdminSection('banners') || $navUser?->canAccessAdminSection('announcements') || $navUser?->canAccessAdminSection('blog') || $navUser?->canAccessAdminSection('faq'))
                 @if ($canComms)
-                    <details class="sidebar-group" @if (request()->routeIs('admin.announcements.*', 'admin.blog.*', 'admin.faq.*')) open @endif>
+                    <details class="sidebar-group" @if (request()->routeIs('admin.banners.*', 'admin.announcements.*', 'admin.blog.*', 'admin.faq.*')) open @endif>
                         <summary>Communication &amp; Site</summary>
                         <div class="sidebar-group-items">
+                            @if ($navUser?->canAccessAdminSection('banners'))
+                                <a class="sidebar-link {{ request()->routeIs('admin.banners.*') ? 'current' : '' }}" href="{{ route('admin.banners.index') }}">Bannières &amp; Promos</a>
+                            @endif
                             @if ($navUser?->canAccessAdminSection('announcements'))
                                 <a class="sidebar-link {{ request()->routeIs('admin.announcements.*') ? 'current' : '' }}" href="{{ route('admin.announcements.index') }}">Actualités &amp; Notifs</a>
                             @endif

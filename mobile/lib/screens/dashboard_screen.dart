@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/authenticated_user.dart';
 import '../models/catalog_item.dart';
 import '../models/contact_info.dart';
+import '../models/home_banner.dart';
 import '../models/news_item.dart';
 import '../services/auth_api.dart';
 import '../services/catalog_api.dart';
@@ -53,6 +54,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedTab = 0;
   List<ServiceListing> _services = [];
   List<FormationListing> _formations = [];
+  List<HomeBannerItem> _banners = [];
   List<AnnouncementItem> _announcements = [];
   List<ClientNotificationItem> _notifications = [];
   List<ChatMessageItem> _messages = [];
@@ -211,6 +213,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         widget.api.fetchAnnouncements(),
         widget.api.fetchNotifications(),
         widget.api.fetchMessages(),
+        widget.api.fetchBanners(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -220,6 +223,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _announcements = results[3] as List<AnnouncementItem>;
         _notifications = results[4] as List<ClientNotificationItem>;
         _messages = results[5] as List<ChatMessageItem>;
+        _banners = results[6] as List<HomeBannerItem>;
         _isLoadingCatalog = false;
         _catalogError = null;
       });
@@ -491,7 +495,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Future<void> _onBannerTap(HomeBannerItem banner) async {
+    if (banner.targetType == 'formation' && banner.formationId != null) {
+      final match = _formations
+          .where((f) => f.id == banner.formationId)
+          .firstOrNull;
+      if (match != null) {
+        await _openFormationDetails(match);
+      } else {
+        _selectTab(1);
+      }
+      return;
+    }
+
+    if (banner.targetType == 'service' && banner.serviceId != null) {
+      final match = _services
+          .where((s) => s.id == banner.serviceId)
+          .firstOrNull;
+      if (match != null) {
+        await _startServiceRequest(match);
+      } else {
+        _selectTab(2);
+      }
+      return;
+    }
+
+    if (banner.actionUrl != null && banner.actionUrl!.isNotEmpty) {
+      final uri = Uri.tryParse(banner.actionUrl!);
+      if (uri != null) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+      return;
+    }
+
+    _selectTab(1);
+  }
+
   Widget _buildHeroBanner() {
+    if (_banners.isNotEmpty) {
+      return _DynamicBannerCarousel(
+        banners: _banners,
+        onTap: _onBannerTap,
+        enableAutoScroll: widget.enableAutoRefresh,
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -2230,14 +2278,54 @@ class _FormationGridCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '${_formatPrice(formation.price)} FCFA',
-                      style: const TextStyle(
-                        color: EdcColors.primaryBlue,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12.5,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (formation.hasPromo) ...[
+                          Text(
+                            '${_formatPrice(formation.originalPrice!)} ',
+                            style: const TextStyle(
+                              color: EdcColors.textMuted,
+                              decoration: TextDecoration.lineThrough,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                        Flexible(
+                          child: Text(
+                            '${_formatPrice(formation.price)} FCFA',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: EdcColors.primaryBlue,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    if (formation.hasPromo)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: EdcColors.accentYellow,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '-${formation.discountPercent}% PROMO',
+                            style: const TextStyle(
+                              color: EdcColors.deepBlue,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -2331,16 +2419,56 @@ class _ServiceGridCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      service.price == null
-                          ? 'Sur devis'
-                          : '${_formatPrice(service.price!)} FCFA',
-                      style: const TextStyle(
-                        color: EdcColors.primaryBlue,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12.5,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (service.hasPromo) ...[
+                          Text(
+                            '${_formatPrice(service.originalPrice!)} ',
+                            style: const TextStyle(
+                              color: EdcColors.textMuted,
+                              decoration: TextDecoration.lineThrough,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                        Flexible(
+                          child: Text(
+                            service.price == null
+                                ? 'Sur devis'
+                                : '${_formatPrice(service.price!)} FCFA',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: EdcColors.primaryBlue,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    if (service.hasPromo)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: EdcColors.accentYellow,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '-${service.discountPercent}% PROMO',
+                            style: const TextStyle(
+                              color: EdcColors.deepBlue,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -2410,4 +2538,294 @@ String _formatPrice(int price) {
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
     (_) => ' ',
   );
+}
+
+class _DynamicBannerCarousel extends StatefulWidget {
+  const _DynamicBannerCarousel({
+    required this.banners,
+    required this.onTap,
+    required this.enableAutoScroll,
+  });
+
+  final List<HomeBannerItem> banners;
+  final Future<void> Function(HomeBannerItem banner) onTap;
+  final bool enableAutoScroll;
+
+  @override
+  State<_DynamicBannerCarousel> createState() => _DynamicBannerCarouselState();
+}
+
+class _DynamicBannerCarouselState extends State<_DynamicBannerCarousel> {
+  late final PageController _controller;
+  Timer? _autoScrollTimer;
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = PageController();
+    _startAutoScroll();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DynamicBannerCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.banners.length != widget.banners.length) {
+      if (_currentIndex >= widget.banners.length) {
+        _currentIndex = 0;
+      }
+      _startAutoScroll();
+    }
+  }
+
+  void _startAutoScroll() {
+    _autoScrollTimer?.cancel();
+    if (!widget.enableAutoScroll || widget.banners.length <= 1) {
+      return;
+    }
+    _autoScrollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !_controller.hasClients || widget.banners.length <= 1) {
+        return;
+      }
+      final next = (_currentIndex + 1) % widget.banners.length;
+      _controller.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoScrollTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        SizedBox(
+          height: 178,
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: widget.banners.length,
+            onPageChanged: (index) => setState(() => _currentIndex = index),
+            itemBuilder: (context, index) {
+              final banner = widget.banners[index];
+              final hasImage =
+                  banner.imageUrl != null && banner.imageUrl!.isNotEmpty;
+
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(22),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: Key('home-banner-${banner.id}'),
+                    onTap: () => widget.onTap(banner),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (hasImage)
+                          Image.network(
+                            banner.imageUrl!,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            errorBuilder: (_, _, _) => Container(
+                              decoration: const BoxDecoration(
+                                gradient: EdcColors.primaryGradient,
+                              ),
+                            ),
+                          )
+                        else
+                          Container(
+                            decoration: const BoxDecoration(
+                              gradient: EdcColors.primaryGradient,
+                            ),
+                          ),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: hasImage
+                                  ? [
+                                      EdcColors.deepBlue.withValues(
+                                        alpha: 0.88,
+                                      ),
+                                      EdcColors.deepBlue.withValues(
+                                        alpha: 0.45,
+                                      ),
+                                    ]
+                                  : [
+                                      Colors.transparent,
+                                      Colors.transparent,
+                                    ],
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (banner.hasDiscount)
+                                    Container(
+                                      margin: const EdgeInsets.only(bottom: 6),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: EdcColors.accentYellow,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Text(
+                                        'PROMO -${banner.discountPercent}%',
+                                        style: const TextStyle(
+                                          color: EdcColors.deepBlue,
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ),
+                                  Text(
+                                    banner.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  if (banner.subtitle != null &&
+                                      banner.subtitle!.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        banner.subtitle!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.9,
+                                          ),
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: EdcColors.accentYellow,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          banner.ctaLabel,
+                                          style: const TextStyle(
+                                            color: EdcColors.deepBlue,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          Icons.arrow_forward,
+                                          size: 15,
+                                          color: EdcColors.deepBlue,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (banner.hasDiscount &&
+                                      banner.originalPrice != null &&
+                                      banner.discountedPrice != null) ...[
+                                    const SizedBox(width: 10),
+                                    Flexible(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${_formatPrice(banner.originalPrice!)} F',
+                                            style: TextStyle(
+                                              color: Colors.white.withValues(
+                                                alpha: 0.72,
+                                              ),
+                                              decoration:
+                                                  TextDecoration.lineThrough,
+                                              decorationColor: Colors.white,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${_formatPrice(banner.discountedPrice!)} F',
+                                            style: const TextStyle(
+                                              color: EdcColors.accentYellow,
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 13.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (widget.banners.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(widget.banners.length, (i) {
+                final active = i == _currentIndex;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  height: 7,
+                  width: active ? 22 : 7,
+                  decoration: BoxDecoration(
+                    color: active
+                        ? EdcColors.primaryBlue
+                        : EdcColors.primaryBlue.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                );
+              }),
+            ),
+          ),
+      ],
+    );
+  }
 }

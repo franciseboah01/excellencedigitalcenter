@@ -60,7 +60,7 @@ class FormationEnrollment extends Model
      */
     public function paymentSummary(): array
     {
-        $totalPrice = (int) ($this->formation?->price ?? 0);
+        $basePrice = (int) ($this->formation?->price ?? 0);
 
         if ($this->relationLoaded('payments')) {
             $paidAmount = (int) $this->payments
@@ -74,10 +74,33 @@ class FormationEnrollment extends Model
             $paidAmount = (int) $this->payments()->successful()->sum('amount');
         }
 
+        // Règle métier :
+        // 1. Si un prix a déjà été figé (locked_price), on le conserve.
+        // 2. Si le client a déjà payé une partie (paidAmount > 0) avant la promo, la promo NE s'applique PAS.
+        // 3. Si le client n'a encore rien payé (paidAmount === 0), la promo active s'applique automatiquement.
+        $discountPercent = $this->applied_discount_percent;
+        if ($this->locked_price !== null) {
+            $totalPrice = (int) $this->locked_price;
+        } elseif ($paidAmount > 0) {
+            $totalPrice = $basePrice;
+            $discountPercent = null;
+        } else {
+            $promo = $this->formation_id ? HomeBanner::activePromoForFormation((int) $this->formation_id) : null;
+            if ($promo !== null && $promo->discount_percent > 0 && $basePrice > 0) {
+                $totalPrice = HomeBanner::discountedPrice($basePrice, (int) $promo->discount_percent);
+                $discountPercent = (int) $promo->discount_percent;
+            } else {
+                $totalPrice = $basePrice;
+                $discountPercent = null;
+            }
+        }
+
         $remainingAmount = max(0, $totalPrice - $paidAmount);
 
         return [
             'total_price' => $totalPrice,
+            'original_price' => $basePrice,
+            'discount_percent' => $discountPercent,
             'min_payment_amount' => $this->formation?->min_payment_amount,
             'paid_amount' => $paidAmount,
             'remaining_amount' => $remainingAmount,

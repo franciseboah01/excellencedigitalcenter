@@ -41,6 +41,7 @@ class User extends Authenticatable
         'service_requests' => 'Demandes de services',
         'formation_enrollments' => 'Inscriptions aux formations',
         'payments' => 'Paiements',
+        'banners' => 'Bannières & Promos',
         'announcements' => 'Actualités & Notifs',
         'blog' => 'Blog',
         'faq' => 'FAQ',

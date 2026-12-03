@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BannerController;
 use App\Http\Controllers\Api\V1\CertificateController;
 use App\Http\Controllers\Api\V1\ConfigController;
 use App\Http\Controllers\Api\V1\CourseContentController;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function (): void {
     Route::middleware('throttle:60,1')->group(function (): void {
         Route::get('/config', [ConfigController::class, 'index']);
+        Route::get('/bannieres', [BannerController::class, 'index']);
         Route::get('/actualites', [AnnouncementController::class, 'index']);
         Route::get('/certificats/verify/{code}', [CertificateController::class, 'verify']);
         Route::get('/services', [ServiceController::class, 'index']);

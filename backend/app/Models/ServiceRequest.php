@@ -57,7 +57,7 @@ class ServiceRequest extends Model
     public function paymentSummary(): array
     {
         $rawPrice = $this->quoted_price ?? $this->service?->price;
-        $totalPrice = ($rawPrice !== null && (int) $rawPrice > 0) ? (int) $rawPrice : null;
+        $basePrice = ($rawPrice !== null && (int) $rawPrice > 0) ? (int) $rawPrice : null;
 
         if ($this->relationLoaded('payments')) {
             $paidAmount = (int) $this->payments
@@ -71,22 +71,39 @@ class ServiceRequest extends Model
             $paidAmount = (int) $this->payments()->successful()->sum('amount');
         }
 
-        if ($totalPrice === null) {
+        if ($basePrice === null) {
             return [
                 'total_price' => null,
+                'original_price' => null,
+                'discount_percent' => null,
                 'paid_amount' => $paidAmount,
                 'remaining_amount' => null,
                 'is_fully_paid' => false,
             ];
         }
 
-        $remainingAmount = max(0, (int) $totalPrice - $paidAmount);
+        // Si une promo a déjà été figée sur la demande, ou si le client a déjà payé une partie avant la promo :
+        // on garde le prix de base/figé (aucune nouvelle promo ne s'applique).
+        $discountPercent = $this->applied_discount_percent;
+        $totalPrice = $basePrice;
+
+        if ($discountPercent === null && $paidAmount === 0 && $this->service_id) {
+            $promo = HomeBanner::activePromoForService((int) $this->service_id);
+            if ($promo !== null && $promo->discount_percent > 0) {
+                $totalPrice = HomeBanner::discountedPrice($basePrice, (int) $promo->discount_percent);
+                $discountPercent = (int) $promo->discount_percent;
+            }
+        }
+
+        $remainingAmount = max(0, $totalPrice - $paidAmount);
 
         return [
-            'total_price' => (int) $totalPrice,
+            'total_price' => $totalPrice,
+            'original_price' => $basePrice,
+            'discount_percent' => $discountPercent,
             'paid_amount' => $paidAmount,
             'remaining_amount' => $remainingAmount,
-            'is_fully_paid' => $paidAmount >= (int) $totalPrice,
+            'is_fully_paid' => $paidAmount >= $totalPrice,
         ];
     }
 

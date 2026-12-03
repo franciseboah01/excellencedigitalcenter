@@ -118,12 +118,49 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    'Durée : ${formation.duration} · ${_formatPrice(formation.price)} FCFA',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Row(
+                    children: [
+                      if (formation.hasPromo) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            color: EdcColors.accentYellow,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '-${formation.discountPercent}%',
+                            style: const TextStyle(
+                              color: EdcColors.deepBlue,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${_formatPrice(formation.originalPrice!)} FCFA',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.7),
+                            decoration: TextDecoration.lineThrough,
+                            decorationColor: Colors.white,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Text(
+                          'Durée : ${formation.duration} · ${_formatPrice(formation.price)} FCFA',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.95),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
