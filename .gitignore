@@ -13,3 +13,8 @@ backend/storage/app/firebase-*.json
 *firebase-adminsdk*.json
 desktop-admin/node_modules/
 desktop-admin/dist/
+
+# Android release signing secrets
+mobile/android/key.properties
+*.jks
+*.keystore
