@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAccountController;
 use App\Http\Controllers\Admin\AdminSessionController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\CourseResourceController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\ExportController;
 use App\Http\Controllers\Admin\FaqItemController;
 use App\Http\Controllers\Admin\FormationController;
 use App\Http\Controllers\Admin\FormationEnrollmentController;
@@ -63,6 +65,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('users.status');
         Route::patch('/users/{user}/verify-email', [UserController::class, 'verifyEmail'])
             ->name('users.verify-email');
+        Route::resource('admins', AdminAccountController::class)
+            ->parameters(['admins' => 'adminAccount'])
+            ->except('show')
+            ->names('admins');
+        Route::get('/exports', [ExportController::class, 'index'])
+            ->name('exports.index');
+        Route::post('/exports/download', [ExportController::class, 'download'])
+            ->name('exports.download');
         Route::get('/demandes', [ServiceRequestController::class, 'index'])
             ->name('service-requests.index');
         Route::post('/demandes/bulk-status', [ServiceRequestController::class, 'bulkUpdateStatus'])

@@ -21,6 +21,11 @@ class UserController extends Controller
         $verified = $request->string('verified')->trim()->toString();
 
         $users = User::query()
+            ->when(
+                in_array($role, [User::ROLE_CLIENT, User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN, User::ROLE_INSTRUCTOR], true),
+                fn ($q) => $q->where('role', $role),
+                fn ($q) => $q->where('role', User::ROLE_CLIENT),
+            )
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('name', 'like', "%{$search}%")
@@ -28,10 +33,6 @@ class UserController extends Controller
                         ->orWhere('phone', 'like', "%{$search}%");
                 });
             })
-            ->when(
-                in_array($role, [User::ROLE_CLIENT, User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN], true),
-                fn ($q) => $q->where('role', $role),
-            )
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
             ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
             ->when($verified === 'yes', fn ($q) => $q->whereNotNull('email_verified_at'))

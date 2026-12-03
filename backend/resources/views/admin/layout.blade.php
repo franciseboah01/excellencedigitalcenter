@@ -194,23 +194,62 @@
             </a>
 
             <nav class="sidebar-nav" aria-label="Navigation principale">
-                <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'current' : '' }}" href="{{ route('admin.dashboard') }}">Tableau de bord</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.users.*') ? 'current' : '' }}" href="{{ route('admin.users.index') }}">Utilisateurs</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.categories.*') ? 'current' : '' }}" href="{{ route('admin.categories.index') }}">Catégories</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.services.*') ? 'current' : '' }}" href="{{ route('admin.services.index') }}">Services</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.modules.*') ? 'current' : '' }}" href="{{ route('admin.modules.index') }}">Modules</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.formations.*') ? 'current' : '' }}" href="{{ route('admin.formations.index') }}">Formations</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.courses.*') ? 'current' : '' }}" href="{{ route('admin.courses.index') }}">Cours &amp; Ressources</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.video-sessions.*') ? 'current' : '' }}" href="{{ route('admin.video-sessions.index') }}">Visioconférences</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.quizzes.*') ? 'current' : '' }}" href="{{ route('admin.quizzes.index') }}">Quiz &amp; Certificats</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.service-requests.*') ? 'current' : '' }}" href="{{ route('admin.service-requests.index') }}">Demandes</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.formation-enrollments.*') ? 'current' : '' }}" href="{{ route('admin.formation-enrollments.index') }}">Inscriptions</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.payments.*') ? 'current' : '' }}" href="{{ route('admin.payments.index') }}">Paiements</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.announcements.*') ? 'current' : '' }}" href="{{ route('admin.announcements.index') }}">Actualités &amp; Notifs</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.blog.*') ? 'current' : '' }}" href="{{ route('admin.blog.index') }}">Blog</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.faq.*') ? 'current' : '' }}" href="{{ route('admin.faq.index') }}">FAQ</a>
-                <a class="sidebar-link {{ request()->routeIs('admin.configuration.*') ? 'current' : '' }}" href="{{ route('admin.configuration.index') }}">Configuration</a>
-                @if (auth()->user()?->isSuperAdmin())
+                @php($navUser = auth()->user())
+                @if ($navUser?->canAccessAdminSection('dashboard'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'current' : '' }}" href="{{ route('admin.dashboard') }}">Tableau de bord</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('users'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.users.*') ? 'current' : '' }}" href="{{ route('admin.users.index') }}">Utilisateurs</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('admins'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.admins.*') ? 'current' : '' }}" href="{{ route('admin.admins.index') }}">Administrateurs</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('categories'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.categories.*') ? 'current' : '' }}" href="{{ route('admin.categories.index') }}">Catégories</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('services'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.services.*') ? 'current' : '' }}" href="{{ route('admin.services.index') }}">Services</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('modules'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.modules.*') ? 'current' : '' }}" href="{{ route('admin.modules.index') }}">Modules</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('formations'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.formations.*') ? 'current' : '' }}" href="{{ route('admin.formations.index') }}">Formations</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('courses'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.courses.*') ? 'current' : '' }}" href="{{ route('admin.courses.index') }}">Cours &amp; Ressources</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('video_sessions'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.video-sessions.*') ? 'current' : '' }}" href="{{ route('admin.video-sessions.index') }}">Visioconférences</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('quizzes'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.quizzes.*') ? 'current' : '' }}" href="{{ route('admin.quizzes.index') }}">Quiz &amp; Certificats</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('service_requests'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.service-requests.*') ? 'current' : '' }}" href="{{ route('admin.service-requests.index') }}">Demandes</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('formation_enrollments'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.formation-enrollments.*') ? 'current' : '' }}" href="{{ route('admin.formation-enrollments.index') }}">Inscriptions</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('payments'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.payments.*') ? 'current' : '' }}" href="{{ route('admin.payments.index') }}">Paiements</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('announcements'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.announcements.*') ? 'current' : '' }}" href="{{ route('admin.announcements.index') }}">Actualités &amp; Notifs</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('blog'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.blog.*') ? 'current' : '' }}" href="{{ route('admin.blog.index') }}">Blog</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('faq'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.faq.*') ? 'current' : '' }}" href="{{ route('admin.faq.index') }}">FAQ</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('exports'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.exports.*') ? 'current' : '' }}" href="{{ route('admin.exports.index') }}">Exports</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('configuration'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.configuration.*') ? 'current' : '' }}" href="{{ route('admin.configuration.index') }}">Configuration</a>
+                @endif
+                @if ($navUser?->isSuperAdmin())
                     <a class="sidebar-link {{ request()->routeIs('admin.audit.*') ? 'current' : '' }}" href="{{ route('admin.audit.index') }}">Journal d’audit</a>
                 @endif
             </nav>

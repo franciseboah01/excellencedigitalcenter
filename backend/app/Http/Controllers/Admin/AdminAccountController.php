@@ -1,0 +1,251 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\Formation;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class AdminAccountController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = $request->string('search')->trim()->toString();
+        $role = $request->string('role')->trim()->toString();
+        $status = $request->string('status')->trim()->toString();
+
+        $admins = User::query()
+            ->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_INSTRUCTOR])
+            ->with('assignedFormations:id,title')
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($sub) use ($search): void {
+                    $sub->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                });
+            })
+            ->when(
+                in_array($role, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_INSTRUCTOR], true),
+                fn ($q) => $q->where('role', $role),
+            )
+            ->when($status === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->orderByRaw("CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 ELSE 3 END")
+            ->orderBy('name')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.admins.index', [
+            'admins' => $admins,
+            'search' => $search,
+            'role' => $role,
+            'status' => $status,
+            'sections' => User::ADMIN_SECTIONS,
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.admins.form', [
+            'account' => null,
+            'sections' => User::ADMIN_SECTIONS,
+            'instructorDefaults' => User::INSTRUCTOR_DEFAULT_SECTIONS,
+            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'assignedFormationIds' => [],
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $request->merge([
+            'email' => Str::lower(trim((string) $request->input('email'))),
+        ]);
+
+        $allowedRoles = $request->user()->isSuperAdmin()
+            ? [User::ROLE_ADMIN, User::ROLE_INSTRUCTOR, User::ROLE_SUPER_ADMIN]
+            : [User::ROLE_ADMIN, User::ROLE_INSTRUCTOR];
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
+            'role' => ['required', Rule::in($allowedRoles)],
+            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'is_active' => ['required', 'boolean'],
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => [Rule::in(array_keys(User::ADMIN_SECTIONS))],
+            'formation_ids' => ['nullable', 'array'],
+            'formation_ids.*' => ['integer', 'exists:formations,id'],
+        ], [
+            'name.required' => 'Le nom est obligatoire.',
+            'email.required' => 'L’adresse e-mail est obligatoire.',
+            'email.unique' => 'Cette adresse e-mail est déjà utilisée.',
+            'role.in' => 'Le rôle sélectionné est invalide ou réservé au Super Admin.',
+            'password.min' => 'Le mot de passe d’un compte d’équipe doit contenir au moins 12 caractères.',
+            'password.confirmed' => 'Les mots de passe ne correspondent pas.',
+        ]);
+
+        $permissions = $this->resolvePermissions($validated['role'], $validated['permissions'] ?? []);
+
+        $account = new User;
+        $account->name = trim($validated['name']);
+        $account->email = $validated['email'];
+        $account->password = $validated['password'];
+        $account->role = $validated['role'];
+        $account->admin_permissions = $permissions;
+        $account->is_active = (bool) $validated['is_active'];
+        $account->email_verified_at = now();
+        $account->save();
+
+        if ($account->role === User::ROLE_INSTRUCTOR) {
+            $account->assignedFormations()->sync($validated['formation_ids'] ?? []);
+        }
+
+        AuditLog::record(
+            $request,
+            'admin_account.created',
+            AuditLog::CATEGORY_USER,
+            "Création du compte {$account->roleLabel()} {$account->name} ({$account->email}).",
+            $account,
+            ['permissions' => $permissions, 'formation_ids' => $validated['formation_ids'] ?? []],
+        );
+
+        return redirect()
+            ->route('admin.admins.index')
+            ->with('success', "Le compte {$account->roleLabel()} a été créé.");
+    }
+
+    public function edit(Request $request, User $adminAccount): View
+    {
+        if ($adminAccount->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Seul un Super Administrateur peut modifier ce compte.');
+        }
+
+        return view('admin.admins.form', [
+            'account' => $adminAccount,
+            'sections' => User::ADMIN_SECTIONS,
+            'instructorDefaults' => User::INSTRUCTOR_DEFAULT_SECTIONS,
+            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'assignedFormationIds' => $adminAccount->assignedFormationIds(),
+        ]);
+    }
+
+    public function update(Request $request, User $adminAccount): RedirectResponse
+    {
+        if ($adminAccount->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Seul un Super Administrateur peut modifier ce compte.');
+        }
+
+        $request->merge([
+            'email' => Str::lower(trim((string) $request->input('email'))),
+        ]);
+
+        $allowedRoles = $request->user()->isSuperAdmin()
+            ? [User::ROLE_ADMIN, User::ROLE_INSTRUCTOR, User::ROLE_SUPER_ADMIN]
+            : [User::ROLE_ADMIN, User::ROLE_INSTRUCTOR];
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($adminAccount->id)],
+            'role' => ['required', Rule::in($allowedRoles)],
+            'password' => ['nullable', 'string', 'min:12', 'confirmed'],
+            'is_active' => ['required', 'boolean'],
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => [Rule::in(array_keys(User::ADMIN_SECTIONS))],
+            'formation_ids' => ['nullable', 'array'],
+            'formation_ids.*' => ['integer', 'exists:formations,id'],
+        ], [
+            'password.min' => 'Le mot de passe d’un compte d’équipe doit contenir au moins 12 caractères.',
+            'password.confirmed' => 'Les mots de passe ne correspondent pas.',
+        ]);
+
+        if ($request->user()->is($adminAccount) && ($validated['role'] !== $adminAccount->role || ! (bool) $validated['is_active'])) {
+            return back()
+                ->withInput()
+                ->withErrors(['account' => 'Vous ne pouvez pas modifier votre propre rôle ni suspendre votre propre compte.']);
+        }
+
+        $permissions = $request->user()->is($adminAccount)
+            ? $adminAccount->admin_permissions
+            : $this->resolvePermissions($validated['role'], $validated['permissions'] ?? []);
+
+        $adminAccount->name = trim($validated['name']);
+        $adminAccount->email = $validated['email'];
+        $adminAccount->role = $validated['role'];
+        $adminAccount->admin_permissions = $permissions;
+        $adminAccount->is_active = (bool) $validated['is_active'];
+
+        if (filled($validated['password'] ?? null)) {
+            $adminAccount->password = $validated['password'];
+        }
+
+        $adminAccount->save();
+
+        if ($adminAccount->role === User::ROLE_INSTRUCTOR) {
+            $adminAccount->assignedFormations()->sync($validated['formation_ids'] ?? []);
+        } else {
+            $adminAccount->assignedFormations()->detach();
+        }
+
+        if (! $adminAccount->is_active) {
+            $adminAccount->tokens()->delete();
+        }
+
+        AuditLog::record(
+            $request,
+            'admin_account.updated',
+            AuditLog::CATEGORY_USER,
+            "Mise à jour du compte {$adminAccount->roleLabel()} {$adminAccount->name} ({$adminAccount->email}).",
+            $adminAccount,
+            ['permissions' => $permissions, 'formation_ids' => $validated['formation_ids'] ?? []],
+        );
+
+        return redirect()
+            ->route('admin.admins.index')
+            ->with('success', 'Le compte a été mis à jour.');
+    }
+
+    public function destroy(Request $request, User $adminAccount): RedirectResponse
+    {
+        if ($adminAccount->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Seul un Super Administrateur peut supprimer ce compte.');
+        }
+
+        if ($request->user()->is($adminAccount)) {
+            return back()->withErrors(['account' => 'Vous ne pouvez pas supprimer votre propre compte.']);
+        }
+
+        $summary = "{$adminAccount->roleLabel()} {$adminAccount->name} ({$adminAccount->email})";
+        $adminAccount->assignedFormations()->detach();
+        $adminAccount->tokens()->delete();
+        $adminAccount->delete();
+
+        AuditLog::record($request, 'admin_account.deleted', AuditLog::CATEGORY_USER, "Suppression du compte {$summary}.");
+
+        return redirect()
+            ->route('admin.admins.index')
+            ->with('success', 'Le compte administrateur / formateur a été supprimé.');
+    }
+
+    /**
+     * @param  list<string>  $checked
+     * @return ?list<string>
+     */
+    private function resolvePermissions(string $role, array $checked): ?array
+    {
+        if ($role === User::ROLE_SUPER_ADMIN) {
+            return null;
+        }
+
+        $unique = array_values(array_unique($checked));
+        if ($unique === [] && $role === User::ROLE_INSTRUCTOR) {
+            return User::INSTRUCTOR_DEFAULT_SECTIONS;
+        }
+
+        return $unique;
+    }
+}

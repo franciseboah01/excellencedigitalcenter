@@ -841,6 +841,104 @@ class AdminAccessTest extends TestCase
             ->assertSee('config.security_updated');
     }
 
+    public function test_admin_permissions_formateur_formation_scoping_and_exports(): void
+    {
+        $superAdmin = User::factory()->create(['is_active' => true]);
+        $superAdmin->role = User::ROLE_SUPER_ADMIN;
+        $superAdmin->save();
+
+        $module = Module::create(['name' => 'Tech', 'slug' => 'tech', 'is_active' => true]);
+        $formationA = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Formation A',
+            'slug' => 'formation-a',
+            'description' => 'Desc A',
+            'price' => 20000,
+            'duration' => '4 semaines',
+            'is_active' => true,
+        ]);
+        $formationB = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Formation B',
+            'slug' => 'formation-b',
+            'description' => 'Desc B',
+            'price' => 25000,
+            'duration' => '6 semaines',
+            'is_active' => true,
+        ]);
+
+        // 1. Create a limited admin with ONLY payments & exports checked
+        $this->actingAs($superAdmin)
+            ->post(route('admin.admins.store'), [
+                'name' => 'Admin Finance',
+                'email' => 'finance@edc.ci',
+                'role' => User::ROLE_ADMIN,
+                'password' => 'SuperSecretAdmin123!',
+                'password_confirmation' => 'SuperSecretAdmin123!',
+                'is_active' => '1',
+                'permissions' => ['payments', 'exports'],
+            ])
+            ->assertRedirect(route('admin.admins.index'));
+
+        $financeAdmin = User::where('email', 'finance@edc.ci')->firstOrFail();
+
+        $this->actingAs($financeAdmin)
+            ->get(route('admin.payments.index'))
+            ->assertOk();
+        $this->actingAs($financeAdmin)
+            ->get(route('admin.exports.index'))
+            ->assertOk();
+        $this->actingAs($financeAdmin)
+            ->post(route('admin.exports.download'), ['dataset' => 'payments'])
+            ->assertOk();
+        $this->actingAs($financeAdmin)
+            ->get(route('admin.configuration.index'))
+            ->assertForbidden();
+
+        // 2. Create a formateur assigned ONLY to Formation A
+        $this->actingAs($superAdmin)
+            ->post(route('admin.admins.store'), [
+                'name' => 'Formateur Alpha',
+                'email' => 'formateur@edc.ci',
+                'role' => User::ROLE_INSTRUCTOR,
+                'password' => 'SuperSecretFormateur123!',
+                'password_confirmation' => 'SuperSecretFormateur123!',
+                'is_active' => '1',
+                'permissions' => ['dashboard', 'courses', 'quizzes', 'video_sessions'],
+                'formation_ids' => [$formationA->id],
+            ])
+            ->assertRedirect(route('admin.admins.index'));
+
+        $formateur = User::where('email', 'formateur@edc.ci')->firstOrFail();
+
+        // Formateur can create a quiz for Formation A
+        $this->actingAs($formateur)
+            ->post(route('admin.quizzes.store'), [
+                'formation_id' => $formationA->id,
+                'title' => 'Quiz A',
+                'duration_minutes' => 15,
+                'passing_score' => 70,
+                'is_active' => '1',
+            ])
+            ->assertRedirect();
+
+        // Formateur is forbidden from creating a quiz for unassigned Formation B
+        $this->actingAs($formateur)
+            ->post(route('admin.quizzes.store'), [
+                'formation_id' => $formationB->id,
+                'title' => 'Quiz B interdit',
+                'duration_minutes' => 15,
+                'passing_score' => 70,
+                'is_active' => '1',
+            ])
+            ->assertForbidden();
+
+        // Formateur is forbidden from accessing payments
+        $this->actingAs($formateur)
+            ->get(route('admin.payments.index'))
+            ->assertForbidden();
+    }
+
     private function createAdmin(): User
     {
         $admin = User::factory()->create(['is_active' => true]);

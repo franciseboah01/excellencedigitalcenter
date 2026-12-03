@@ -19,9 +19,11 @@ class CourseResourceController extends Controller
         $section = $request->string('section')->trim()->toString();
         $status = $request->string('status')->trim()->toString();
         $search = $request->string('search')->trim()->toString();
+        $assignedIds = $request->user()->isInstructor() ? $request->user()->assignedFormationIds() : null;
 
         $resources = CourseResource::query()
             ->with('formation:id,title')
+            ->when($assignedIds !== null, fn ($query) => $query->whereIn('formation_id', $assignedIds))
             ->when($formationId !== null, fn ($query) => $query->where('formation_id', $formationId))
             ->when(array_key_exists($section, CourseResource::SECTION_LABELS), fn ($query) => $query->where('section', $section))
             ->when($status === 'active', fn ($query) => $query->where('is_active', true))
@@ -35,7 +37,10 @@ class CourseResourceController extends Controller
 
         return view('admin.courses.index', [
             'resources' => $resources,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'formations' => Formation::query()
+                ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'selectedFormationId' => $formationId,
             'selectedSection' => $section,
             'selectedStatus' => $status,
@@ -46,9 +51,14 @@ class CourseResourceController extends Controller
 
     public function create(Request $request): View
     {
+        $assignedIds = $request->user()->isInstructor() ? $request->user()->assignedFormationIds() : null;
+
         return view('admin.courses.form', [
             'resource' => null,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'formations' => Formation::query()
+                ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'sectionLabels' => CourseResource::SECTION_LABELS,
             'defaultFormationId' => $request->integer('formation_id') ?: null,
         ]);
@@ -57,6 +67,7 @@ class CourseResourceController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateResource($request);
+        $this->authorizeFormation($request, (int) $validated['formation_id']);
 
         $filePath = null;
         if ($request->hasFile('file')) {
@@ -80,11 +91,17 @@ class CourseResourceController extends Controller
             ->with('success', 'La ressource pédagogique a été ajoutée.');
     }
 
-    public function edit(CourseResource $course): View
+    public function edit(Request $request, CourseResource $course): View
     {
+        $this->authorizeFormation($request, (int) $course->formation_id);
+        $assignedIds = $request->user()->isInstructor() ? $request->user()->assignedFormationIds() : null;
+
         return view('admin.courses.form', [
             'resource' => $course,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'formations' => Formation::query()
+                ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'sectionLabels' => CourseResource::SECTION_LABELS,
             'defaultFormationId' => $course->formation_id,
         ]);
@@ -92,7 +109,9 @@ class CourseResourceController extends Controller
 
     public function update(Request $request, CourseResource $course): RedirectResponse
     {
+        $this->authorizeFormation($request, (int) $course->formation_id);
         $validated = $this->validateResource($request);
+        $this->authorizeFormation($request, (int) $validated['formation_id']);
 
         $filePath = $course->file_path;
         if ($request->boolean('remove_file') && is_string($filePath) && $filePath !== '') {
@@ -124,8 +143,9 @@ class CourseResourceController extends Controller
             ->with('success', 'La ressource pédagogique a été mise à jour.');
     }
 
-    public function destroy(CourseResource $course): RedirectResponse
+    public function destroy(Request $request, CourseResource $course): RedirectResponse
     {
+        $this->authorizeFormation($request, (int) $course->formation_id);
         if (is_string($course->file_path) && $course->file_path !== '') {
             Storage::disk('public')->delete($course->file_path);
         }
@@ -135,6 +155,13 @@ class CourseResourceController extends Controller
         return redirect()
             ->route('admin.courses.index')
             ->with('success', 'La ressource pédagogique a été supprimée.');
+    }
+
+    private function authorizeFormation(Request $request, int $formationId): void
+    {
+        if ($request->user()->isInstructor() && ! in_array($formationId, $request->user()->assignedFormationIds(), true)) {
+            abort(403, 'Cette formation ne vous est pas assignée.');
+        }
     }
 
     /**

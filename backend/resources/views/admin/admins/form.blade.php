@@ -1,0 +1,178 @@
+@extends('admin.layout')
+
+@php($editing = $account !== null)
+@php($isCurrentUser = $editing && auth()->id() === $account->id)
+@php($selectedRole = old('role', $account?->role ?? 'admin'))
+@php($checkedPermissions = old('permissions', $account?->admin_permissions ?? ($selectedRole === 'formateur' ? $instructorDefaults : array_keys($sections))))
+@php($checkedFormations = array_map('intval', (array) old('formation_ids', $assignedFormationIds)))
+
+@section('title', ($editing ? 'Modifier un compte équipe' : 'Ajouter un administrateur / formateur').' · Administration EDC')
+
+@section('content')
+    <div class="toolbar">
+        <div>
+            <h1>{{ $editing ? 'Modifier un compte équipe' : 'Ajouter un administrateur ou formateur' }}</h1>
+            <p class="muted">Cochez les onglets autorisés et, pour un formateur, assignez ses formations.</p>
+        </div>
+        <a class="button secondary" href="{{ route('admin.admins.index') }}">Retour</a>
+    </div>
+
+    <form class="card" method="post" action="{{ $editing ? route('admin.admins.update', $account) : route('admin.admins.store') }}">
+        @csrf
+        @if ($editing)
+            @method('PUT')
+        @endif
+
+        <div class="grid" style="margin-bottom: 16px;">
+            <div>
+                <label for="name">Nom complet</label>
+                <input id="name" name="name" value="{{ old('name', $account?->name) }}" required>
+                @error('name')<div class="error">{{ $message }}</div>@enderror
+            </div>
+            <div>
+                <label for="email">Adresse e-mail</label>
+                <input id="email" name="email" type="email" value="{{ old('email', $account?->email) }}" required>
+                @error('email')<div class="error">{{ $message }}</div>@enderror
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="role">Rôle</label>
+            @if ($isCurrentUser)
+                <input type="hidden" name="role" value="{{ $account->role }}">
+                <select id="role" disabled>
+                    <option value="{{ $account->role }}" selected>{{ $account->roleLabel() }}</option>
+                </select>
+            @else
+                <select id="role" name="role" required>
+                    <option value="">---------------</option>
+                    <option value="admin" @selected($selectedRole === 'admin')>Administrateur</option>
+                    <option value="formateur" @selected($selectedRole === 'formateur')>Formateur (formations &amp; quiz assignés)</option>
+                    @if (auth()->user()?->isSuperAdmin())
+                        <option value="super_admin" @selected($selectedRole === 'super_admin')>Super Admin (accès total + audit)</option>
+                    @endif
+                </select>
+            @endif
+            @error('role')<div class="error">{{ $message }}</div>@enderror
+        </div>
+
+        @if (! $isCurrentUser)
+            <div id="permissions-panel" class="card" style="background:#10101d;margin-bottom:18px;">
+                <div class="toolbar" style="margin-bottom:10px;">
+                    <div>
+                        <strong style="font-size:1rem;">Onglets autorisés dans l’administration</strong>
+                        <p class="muted" style="margin:4px 0 0;font-size:.86rem;">
+                            Cochez chaque onglet auquel ce compte aura accès. (Un Super Admin a toujours accès à tous les onglets.)
+                        </p>
+                    </div>
+                    <div class="actions">
+                        <button type="button" class="secondary" id="check-all-perms">Tout cocher</button>
+                        <button type="button" class="secondary" id="uncheck-all-perms">Tout décocher</button>
+                    </div>
+                </div>
+                <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;">
+                    @foreach ($sections as $key => $label)
+                        <label style="display:flex;align-items:center;gap:8px;font-weight:500;margin:0;padding:8px 10px;border:1px solid #34344d;border-radius:8px;background:#1a1a2e;cursor:pointer;">
+                            <input
+                                type="checkbox"
+                                class="perm-checkbox"
+                                name="permissions[]"
+                                value="{{ $key }}"
+                                @checked(in_array($key, (array) $checkedPermissions, true))
+                            >
+                            <span>{{ $label }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+
+            <div id="formations-panel" class="card" style="background:#10101d;margin-bottom:18px;">
+                <strong style="font-size:1rem;">Formations assignées au formateur</strong>
+                <p class="muted" style="margin:4px 0 12px;font-size:.86rem;">
+                    Le formateur ne pourra gérer les cours, quiz et visioconférences que pour les formations cochées ci-dessous.
+                </p>
+                @if ($formations->isEmpty())
+                    <p class="muted">Aucune formation disponible.</p>
+                @else
+                    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px;">
+                        @foreach ($formations as $formation)
+                            <label style="display:flex;align-items:center;gap:8px;font-weight:500;margin:0;padding:8px 10px;border:1px solid #34344d;border-radius:8px;background:#1a1a2e;cursor:pointer;">
+                                <input
+                                    type="checkbox"
+                                    name="formation_ids[]"
+                                    value="{{ $formation->id }}"
+                                    @checked(in_array($formation->id, $checkedFormations, true))
+                                >
+                                <span>{{ $formation->title }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        @endif
+
+        <div class="grid" style="margin-bottom: 16px;">
+            <div>
+                <label for="password">{{ $editing ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe (12 caractères min.)' }}</label>
+                <input id="password" name="password" type="password" autocomplete="new-password" @required(! $editing)>
+                @error('password')<div class="error">{{ $message }}</div>@enderror
+            </div>
+            <div>
+                <label for="password_confirmation">Confirmer le mot de passe</label>
+                <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" @required(! $editing)>
+            </div>
+        </div>
+
+        <div class="field">
+            @if ($isCurrentUser)
+                <input type="hidden" name="is_active" value="1">
+                <label><input type="checkbox" checked disabled> Compte actif</label>
+            @else
+                <input type="hidden" name="is_active" value="0">
+                <label>
+                    <input type="checkbox" name="is_active" value="1" @checked((bool) old('is_active', $account?->is_active ?? true))>
+                    Compte actif
+                </label>
+            @endif
+        </div>
+
+        <div class="actions">
+            <button type="submit">Enregistrer</button>
+            <a class="button secondary" href="{{ route('admin.admins.index') }}">Annuler</a>
+        </div>
+    </form>
+
+    @if (! $isCurrentUser)
+        <script>
+            (function () {
+                const roleSelect = document.getElementById('role');
+                const permsPanel = document.getElementById('permissions-panel');
+                const formationsPanel = document.getElementById('formations-panel');
+                const checkboxes = document.querySelectorAll('.perm-checkbox');
+                const instructorDefaults = @json($instructorDefaults);
+
+                function syncPanels(applyDefaults) {
+                    const role = roleSelect.value;
+                    permsPanel.style.display = role === 'super_admin' ? 'none' : 'block';
+                    formationsPanel.style.display = role === 'formateur' ? 'block' : 'none';
+
+                    if (applyDefaults && role === 'formateur') {
+                        checkboxes.forEach((cb) => {
+                            cb.checked = instructorDefaults.includes(cb.value);
+                        });
+                    }
+                }
+
+                document.getElementById('check-all-perms')?.addEventListener('click', () => {
+                    checkboxes.forEach((cb) => { cb.checked = true; });
+                });
+                document.getElementById('uncheck-all-perms')?.addEventListener('click', () => {
+                    checkboxes.forEach((cb) => { cb.checked = false; });
+                });
+
+                roleSelect.addEventListener('change', () => syncPanels(true));
+                syncPanels(false);
+            })();
+        </script>
+    @endif
+@endsection

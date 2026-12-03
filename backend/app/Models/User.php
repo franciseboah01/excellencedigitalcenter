@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -18,9 +18,47 @@ class User extends Authenticatable
 {
     public const ROLE_CLIENT = 'client';
 
+    public const ROLE_INSTRUCTOR = 'formateur';
+
     public const ROLE_ADMIN = 'admin';
 
     public const ROLE_SUPER_ADMIN = 'super_admin';
+
+    /**
+     * @var array<string, string>
+     */
+    public const ADMIN_SECTIONS = [
+        'dashboard' => 'Tableau de bord',
+        'users' => 'Utilisateurs (Clients)',
+        'admins' => 'Administrateurs & Formateurs',
+        'categories' => 'Catégories',
+        'services' => 'Services',
+        'modules' => 'Modules',
+        'formations' => 'Formations',
+        'courses' => 'Cours & Ressources',
+        'video_sessions' => 'Visioconférences',
+        'quizzes' => 'Quiz & Certificats',
+        'service_requests' => 'Demandes de services',
+        'formation_enrollments' => 'Inscriptions aux formations',
+        'payments' => 'Paiements',
+        'announcements' => 'Actualités & Notifs',
+        'blog' => 'Blog',
+        'faq' => 'FAQ',
+        'exports' => 'Export des données',
+        'configuration' => 'Configuration',
+    ];
+
+    /**
+     * Default sections granted when creating a Formateur if none are checked.
+     *
+     * @var list<string>
+     */
+    public const INSTRUCTOR_DEFAULT_SECTIONS = [
+        'dashboard',
+        'courses',
+        'video_sessions',
+        'quizzes',
+    ];
 
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
@@ -42,6 +80,24 @@ class User extends Authenticatable
     }
 
     /**
+     * Formations assigned to this instructor (role = formateur).
+     *
+     * @return BelongsToMany<Formation, $this>
+     */
+    public function assignedFormations(): BelongsToMany
+    {
+        return $this->belongsToMany(Formation::class, 'formation_instructor')->withTimestamps();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function assignedFormationIds(): array
+    {
+        return $this->assignedFormations()->pluck('formations.id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -51,13 +107,15 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'is_active' => 'boolean',
+            'admin_permissions' => 'array',
             'password' => 'hashed',
         ];
     }
 
     public function isAdmin(): bool
     {
-        return in_array($this->role, [self::ROLE_ADMIN, self::ROLE_SUPER_ADMIN], true) && $this->is_active;
+        return in_array($this->role, [self::ROLE_ADMIN, self::ROLE_SUPER_ADMIN, self::ROLE_INSTRUCTOR], true)
+            && $this->is_active;
     }
 
     public function isSuperAdmin(): bool
@@ -65,11 +123,43 @@ class User extends Authenticatable
         return $this->role === self::ROLE_SUPER_ADMIN && $this->is_active;
     }
 
+    public function isInstructor(): bool
+    {
+        return $this->role === self::ROLE_INSTRUCTOR && $this->is_active;
+    }
+
+    public function canAccessAdminSection(string $section): bool
+    {
+        if (! $this->isAdmin()) {
+            return false;
+        }
+
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        if ($section === 'audit') {
+            return false;
+        }
+
+        if (is_array($this->admin_permissions)) {
+            return in_array($section, $this->admin_permissions, true);
+        }
+
+        if ($this->isInstructor()) {
+            return in_array($section, self::INSTRUCTOR_DEFAULT_SECTIONS, true);
+        }
+
+        // Legacy admins with null admin_permissions keep full admin access (except audit).
+        return true;
+    }
+
     public function roleLabel(): string
     {
         return match ($this->role) {
             self::ROLE_SUPER_ADMIN => 'Super Admin',
             self::ROLE_ADMIN => 'Administrateur',
+            self::ROLE_INSTRUCTOR => 'Formateur',
             default => 'Client',
         };
     }

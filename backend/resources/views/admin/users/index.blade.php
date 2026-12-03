@@ -5,8 +5,8 @@
 @section('content')
     <div class="toolbar">
         <div>
-            <h1>Utilisateurs</h1>
-            <p class="muted">Gestion des comptes clients et administrateurs EDC.</p>
+            <h1>Utilisateurs (Clients)</h1>
+            <p class="muted">Gestion des comptes clients EDC. Les administrateurs et formateurs se gèrent dans l’onglet Administrateurs.</p>
         </div>
         <a class="button" href="{{ route('admin.users.create') }}">Ajouter</a>
     </div>

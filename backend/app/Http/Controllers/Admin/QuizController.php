@@ -24,16 +24,21 @@ class QuizController extends Controller
         $formationId = $request->integer('formation_id') ?: null;
         $status = $request->string('status')->trim()->toString();
         $search = $request->string('search')->trim()->toString();
+        $assignedIds = $request->user()->isInstructor() ? $request->user()->assignedFormationIds() : null;
 
         return view('admin.quizzes.index', [
             'activeTab' => $activeTab,
             'selectedFormationId' => $formationId,
             'selectedStatus' => $status,
             'search' => $search,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'formations' => Formation::query()
+                ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'quizzes' => Quiz::query()
                 ->with('formation:id,title')
                 ->withCount(['questions', 'attempts'])
+                ->when($assignedIds !== null, fn ($query) => $query->whereIn('formation_id', $assignedIds))
                 ->when($formationId !== null, fn ($query) => $query->where('formation_id', $formationId))
                 ->when($status === 'active', fn ($query) => $query->where('is_active', true))
                 ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
@@ -43,6 +48,7 @@ class QuizController extends Controller
                 ->withQueryString(),
             'certificates' => Certificate::query()
                 ->with(['user:id,name,email', 'formation:id,title', 'quizAttempt:id,score'])
+                ->when($assignedIds !== null, fn ($query) => $query->whereIn('formation_id', $assignedIds))
                 ->when($formationId !== null, fn ($query) => $query->where('formation_id', $formationId))
                 ->when($search !== '', function ($query) use ($search): void {
                     $query->where(function ($sub) use ($search): void {
@@ -59,9 +65,14 @@ class QuizController extends Controller
 
     public function create(Request $request): View
     {
+        $assignedIds = $request->user()->isInstructor() ? $request->user()->assignedFormationIds() : null;
+
         return view('admin.quizzes.form', [
             'quiz' => null,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'formations' => Formation::query()
+                ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'defaultFormationId' => $request->integer('formation_id') ?: null,
             'quizDefaults' => AppSetting::quizSettings(),
         ]);
@@ -70,6 +81,7 @@ class QuizController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateQuiz($request);
+        $this->authorizeFormation($request, (int) $validated['formation_id']);
 
         $quiz = Quiz::create([
             'formation_id' => $validated['formation_id'],
@@ -85,13 +97,18 @@ class QuizController extends Controller
             ->with('success', 'Le quiz a été créé. Ajoutez maintenant ses questions ci-dessous.');
     }
 
-    public function edit(Quiz $quiz): View
+    public function edit(Request $request, Quiz $quiz): View
     {
+        $this->authorizeFormation($request, (int) $quiz->formation_id);
+        $assignedIds = $request->user()->isInstructor() ? $request->user()->assignedFormationIds() : null;
         $quiz->load('questions');
 
         return view('admin.quizzes.form', [
             'quiz' => $quiz,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'formations' => Formation::query()
+                ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'defaultFormationId' => $quiz->formation_id,
             'quizDefaults' => AppSetting::quizSettings(),
         ]);
@@ -99,7 +116,9 @@ class QuizController extends Controller
 
     public function update(Request $request, Quiz $quiz): RedirectResponse
     {
+        $this->authorizeFormation($request, (int) $quiz->formation_id);
         $validated = $this->validateQuiz($request);
+        $this->authorizeFormation($request, (int) $validated['formation_id']);
 
         $quiz->update([
             'formation_id' => $validated['formation_id'],
@@ -115,8 +134,9 @@ class QuizController extends Controller
             ->with('success', 'Le quiz a été mis à jour.');
     }
 
-    public function destroy(Quiz $quiz): RedirectResponse
+    public function destroy(Request $request, Quiz $quiz): RedirectResponse
     {
+        $this->authorizeFormation($request, (int) $quiz->formation_id);
         $quiz->delete();
 
         return redirect()
@@ -126,6 +146,7 @@ class QuizController extends Controller
 
     public function storeQuestion(Request $request, Quiz $quiz): RedirectResponse
     {
+        $this->authorizeFormation($request, (int) $quiz->formation_id);
         $validated = $request->validate([
             'question' => ['required', 'string', 'max:2000'],
             'options' => ['required', 'array', 'min:2', 'max:6'],
@@ -172,8 +193,9 @@ class QuizController extends Controller
             ->with('success', 'La question a été ajoutée au quiz.');
     }
 
-    public function destroyQuestion(Quiz $quiz, QuizQuestion $question): RedirectResponse
+    public function destroyQuestion(Request $request, Quiz $quiz, QuizQuestion $question): RedirectResponse
     {
+        $this->authorizeFormation($request, (int) $quiz->formation_id);
         if ($question->quiz_id !== $quiz->id) {
             abort(404);
         }
@@ -183,6 +205,13 @@ class QuizController extends Controller
         return redirect()
             ->route('admin.quizzes.edit', $quiz)
             ->with('success', 'La question a été supprimée.');
+    }
+
+    private function authorizeFormation(Request $request, int $formationId): void
+    {
+        if ($request->user()->isInstructor() && ! in_array($formationId, $request->user()->assignedFormationIds(), true)) {
+            abort(403, 'Cette formation ne vous est pas assignée.');
+        }
     }
 
     /**

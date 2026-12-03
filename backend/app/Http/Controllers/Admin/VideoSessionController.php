@@ -21,9 +21,11 @@ class VideoSessionController extends Controller
         $search = $request->string('search')->trim()->toString();
         $formationId = $request->integer('formation_id') ?: null;
         $state = $request->string('state')->trim()->toString();
+        $assignedIds = $request->user()->isInstructor() ? $request->user()->assignedFormationIds() : null;
 
         $sessions = VideoSession::query()
             ->with('formation:id,title')
+            ->when($assignedIds !== null, fn ($q) => $q->whereIn('formation_id', $assignedIds))
             ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
             ->when($formationId !== null, fn ($q) => $q->where('formation_id', $formationId))
             ->when($state === 'upcoming', fn ($q) => $q->where('is_active', true)->where('scheduled_at', '>=', now()->subHour()))
@@ -36,7 +38,10 @@ class VideoSessionController extends Controller
 
         return view('admin.video-sessions.index', [
             'sessions' => $sessions,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'formations' => Formation::query()
+                ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'platforms' => VideoSession::PLATFORM_LABELS,
             'search' => $search,
             'selectedFormationId' => $formationId,
@@ -46,9 +51,14 @@ class VideoSessionController extends Controller
 
     public function create(Request $request): View
     {
+        $assignedIds = $request->user()->isInstructor() ? $request->user()->assignedFormationIds() : null;
+
         return view('admin.video-sessions.form', [
             'session' => null,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'formations' => Formation::query()
+                ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'platforms' => VideoSession::PLATFORM_LABELS,
             'defaultFormationId' => $request->integer('formation_id') ?: null,
         ]);
@@ -57,6 +67,7 @@ class VideoSessionController extends Controller
     public function store(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
     {
         $validated = $this->validateSession($request);
+        $this->authorizeFormation($request, (int) $validated['formation_id']);
 
         $session = VideoSession::create([
             'formation_id' => (int) $validated['formation_id'],
@@ -106,11 +117,17 @@ class VideoSessionController extends Controller
             ->with('success', 'La séance de visioconférence a été créée.');
     }
 
-    public function edit(VideoSession $videoSession): View
+    public function edit(Request $request, VideoSession $videoSession): View
     {
+        $this->authorizeFormation($request, (int) $videoSession->formation_id);
+        $assignedIds = $request->user()->isInstructor() ? $request->user()->assignedFormationIds() : null;
+
         return view('admin.video-sessions.form', [
             'session' => $videoSession,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'formations' => Formation::query()
+                ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
+                ->orderBy('title')
+                ->get(['id', 'title']),
             'platforms' => VideoSession::PLATFORM_LABELS,
             'defaultFormationId' => $videoSession->formation_id,
         ]);
@@ -118,7 +135,9 @@ class VideoSessionController extends Controller
 
     public function update(Request $request, VideoSession $videoSession): RedirectResponse
     {
+        $this->authorizeFormation($request, (int) $videoSession->formation_id);
         $validated = $this->validateSession($request);
+        $this->authorizeFormation($request, (int) $validated['formation_id']);
 
         $videoSession->update([
             'formation_id' => (int) $validated['formation_id'],
@@ -146,6 +165,7 @@ class VideoSessionController extends Controller
 
     public function destroy(Request $request, VideoSession $videoSession): RedirectResponse
     {
+        $this->authorizeFormation($request, (int) $videoSession->formation_id);
         $title = $videoSession->title;
         $videoSession->delete();
 
@@ -159,6 +179,13 @@ class VideoSessionController extends Controller
         return redirect()
             ->route('admin.video-sessions.index')
             ->with('success', 'La séance de visioconférence a été supprimée.');
+    }
+
+    private function authorizeFormation(Request $request, int $formationId): void
+    {
+        if ($request->user()->isInstructor() && ! in_array($formationId, $request->user()->assignedFormationIds(), true)) {
+            abort(403, 'Cette formation ne vous est pas assignée.');
+        }
     }
 
     /**
