@@ -86,6 +86,21 @@
                         <td>
                             <div class="actions">
                                 <a class="button secondary" href="{{ route('admin.users.edit', $user) }}">Modifier</a>
+                                @if (! $user->email_verified_at)
+                                    <form
+                                        method="post"
+                                        action="{{ route('admin.users.verify-email', $user) }}"
+                                        class="inline"
+                                        data-confirm="Valider manuellement l’adresse e-mail de {{ $user->name }} ({{ $user->email }}) sans code ?"
+                                        data-confirm-title="Valider l’e-mail ?"
+                                        data-confirm-button="Valider"
+                                        data-confirm-variant="primary"
+                                    >
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit">Valider l’e-mail</button>
+                                    </form>
+                                @endif
                                 @if (auth()->id() === $user->id)
                                     <span class="badge">Compte courant</span>
                                 @else

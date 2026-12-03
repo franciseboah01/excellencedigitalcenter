@@ -52,6 +52,24 @@ class AppSetting extends Model
 
     public const KEY_PAYMENT_INSTRUCTIONS = 'payment_instructions';
 
+    public const KEY_AUTH_REQUIRE_EMAIL_VERIFICATION = 'auth_require_email_verification';
+
+    /**
+     * @return array{require_email_verification: bool}
+     */
+    public static function authSettings(): array
+    {
+        $raw = self::query()
+            ->where('key', self::KEY_AUTH_REQUIRE_EMAIL_VERIFICATION)
+            ->value('value');
+
+        return [
+            'require_email_verification' => $raw === null
+                ? true
+                : filter_var($raw, FILTER_VALIDATE_BOOL),
+        ];
+    }
+
     /**
      * @return array{whatsapp: ?string, phone: ?string, email: ?string, address: ?string}
      */

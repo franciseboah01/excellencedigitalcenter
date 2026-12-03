@@ -143,4 +143,38 @@ class SecurityAndAttachmentsTest extends TestCase
 
         Mail::assertQueued(VerificationCodeMail::class, fn (VerificationCodeMail $mail): bool => $mail->hasTo('queued.client@example.com'));
     }
+
+    public function test_admin_can_allow_registration_without_code_and_manually_verify_user(): void
+    {
+        Mail::fake();
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->role = 'admin';
+        $admin->save();
+
+        // 1. Admin switches registration mode to "without code"
+        $this->actingAs($admin)
+            ->put(route('admin.configuration.security.update'), [
+                'require_email_verification' => '0',
+            ])
+            ->assertRedirect(route('admin.configuration.index', ['tab' => 'securite']));
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Kouassi Direct',
+            'email' => 'direct@example.com',
+            'password' => 'SecretPass123!',
+            'password_confirmation' => 'SecretPass123!',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.email_verified', true);
+
+        Mail::assertNothingSent();
+
+        // 2. Admin manually verifies an unverified user
+        $unverified = User::factory()->unverified()->create();
+        $this->actingAs($admin)
+            ->patch(route('admin.users.verify-email', $unverified))
+            ->assertRedirect();
+
+        $this->assertNotNull($unverified->fresh()->email_verified_at);
+    }
 }

@@ -14,7 +14,7 @@ class ConfigurationController extends Controller
     public function index(Request $request): View
     {
         $activeTab = $request->query('tab', 'contact');
-        if (! in_array($activeTab, ['contact', 'paiement', 'quiz', 'certificat'], true)) {
+        if (! in_array($activeTab, ['contact', 'paiement', 'quiz', 'certificat', 'securite'], true)) {
             $activeTab = 'contact';
         }
 
@@ -24,6 +24,7 @@ class ConfigurationController extends Controller
             'payment' => AppSetting::paymentSettings(),
             'quiz' => AppSetting::quizSettings(),
             'certificate' => AppSetting::certificateSettings(),
+            'auth' => AppSetting::authSettings(),
         ]);
     }
 
@@ -76,6 +77,21 @@ class ConfigurationController extends Controller
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'paiement'])
             ->with('success', 'Les paramètres de paiement ont été enregistrés.');
+    }
+
+    public function updateSecurity(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'require_email_verification' => ['required', 'boolean'],
+        ]);
+
+        AppSetting::putMany([
+            AppSetting::KEY_AUTH_REQUIRE_EMAIL_VERIFICATION => ((bool) $validated['require_email_verification']) ? '1' : '0',
+        ]);
+
+        return redirect()
+            ->route('admin.configuration.index', ['tab' => 'securite'])
+            ->with('success', 'Les paramètres d’inscription ont été enregistrés.');
     }
 
     public function updateQuiz(Request $request): RedirectResponse

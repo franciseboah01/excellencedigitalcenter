@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
+use App\Models\AppSetting;
 use App\Models\AuthVerificationCode;
 use App\Models\User;
 use App\Services\VerificationEmailSender;
@@ -40,14 +41,18 @@ class AuthController extends Controller
             'password' => $validated['password'],
         ]);
 
-        $code = AuthVerificationCode::issue($user, AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION);
-        try {
-            $emailSender->send($user, $code, AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION);
-        } catch (Throwable $exception) {
-            report($exception);
+        if (AppSetting::authSettings()['require_email_verification']) {
+            $code = AuthVerificationCode::issue($user, AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION);
+            try {
+                $emailSender->send($user, $code, AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        } else {
+            $user->forceFill(['email_verified_at' => now()])->save();
         }
 
-        return $this->tokenResponse($user, $request, 201);
+        return $this->tokenResponse($user->fresh(), $request, 201);
     }
 
     public function login(Request $request): JsonResponse

@@ -207,6 +207,17 @@ class UserController extends Controller
         return back()->with('success', 'Le statut du compte a été mis à jour.');
     }
 
+    public function verifyEmail(User $user): RedirectResponse
+    {
+        if ($user->email_verified_at !== null) {
+            return back()->with('success', 'L’adresse e-mail de ce compte est déjà vérifiée.');
+        }
+
+        $user->forceFill(['email_verified_at' => now()])->save();
+
+        return back()->with('success', "L’adresse e-mail de {$user->name} a été validée manuellement.");
+    }
+
     public function destroy(Request $request, User $user): RedirectResponse
     {
         if ($request->user()->is($user)) {

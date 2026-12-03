@@ -35,6 +35,12 @@
         >
             Certificat
         </a>
+        <a
+            class="tab-link {{ $activeTab === 'securite' ? 'active' : '' }}"
+            href="{{ route('admin.configuration.index', ['tab' => 'securite']) }}"
+        >
+            Sécurité
+        </a>
     </nav>
 
     @if ($activeTab === 'contact')
@@ -258,7 +264,7 @@
                 </div>
             </form>
         </section>
-    @else
+    @elseif ($activeTab === 'certificat')
         <section class="card">
             <h2 style="margin-top: 0;">Paramètres des certificats</h2>
             <p class="muted" style="margin-top: 0;">
@@ -391,6 +397,34 @@
                         <input type="checkbox" name="show_score" value="1" @checked((bool) old('show_score', $certificate['show_score']))>
                         Afficher le score obtenu sur le certificat officiel
                     </label>
+                </div>
+
+                <div class="actions">
+                    <button type="submit">Enregistrer</button>
+                </div>
+            </form>
+        </section>
+    @elseif ($activeTab === 'securite')
+        <section class="card">
+            <h2 style="margin-top: 0;">Validation des inscriptions (avec ou sans code)</h2>
+            <p class="muted" style="margin-top: 0;">
+                Choisissez si les nouveaux comptes créés dans l’application mobile doivent confirmer leur adresse e-mail avec un code à 6 chiffres ou être validés automatiquement sans code.
+            </p>
+
+            <form method="post" action="{{ route('admin.configuration.security.update') }}">
+                @csrf
+                @method('PUT')
+
+                <div class="field">
+                    <label for="require-email-verification">Mode de validation à l’inscription</label>
+                    <select id="require-email-verification" name="require_email_verification" required>
+                        <option value="1" @selected((bool) old('require_email_verification', $auth['require_email_verification']))>
+                            Avec code de vérification par e-mail (recommandé)
+                        </option>
+                        <option value="0" @selected(! (bool) old('require_email_verification', $auth['require_email_verification']))>
+                            Sans code — validation automatique immédiate
+                        </option>
+                    </select>
                 </div>
 
                 <div class="actions">

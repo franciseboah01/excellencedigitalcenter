@@ -46,6 +46,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('users.admins.store');
         Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])
             ->name('users.status');
+        Route::patch('/users/{user}/verify-email', [UserController::class, 'verifyEmail'])
+            ->name('users.verify-email');
         Route::get('/demandes', [ServiceRequestController::class, 'index'])
             ->name('service-requests.index');
         Route::post('/demandes/bulk-status', [ServiceRequestController::class, 'bulkUpdateStatus'])
@@ -100,6 +102,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('configuration.quiz.update');
         Route::put('/configuration/certificat', [ConfigurationController::class, 'updateCertificate'])
             ->name('configuration.certificate.update');
+        Route::put('/configuration/securite', [ConfigurationController::class, 'updateSecurity'])
+            ->name('configuration.security.update');
         Route::get('/actualites', [AnnouncementController::class, 'index'])
             ->name('announcements.index');
         Route::post('/actualites', [AnnouncementController::class, 'storeAnnouncement'])
