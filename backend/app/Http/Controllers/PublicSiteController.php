@@ -141,6 +141,13 @@ class PublicSiteController extends Controller
         ]);
     }
 
+    public function accountDeletion(): View
+    {
+        return view('site.account-deletion', [
+            'contact' => AppSetting::contactSettings(),
+        ]);
+    }
+
     public function contact(): View
     {
         return view('site.contact', [

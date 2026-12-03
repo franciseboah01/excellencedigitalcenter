@@ -10,10 +10,14 @@ class ConfigController extends Controller
 {
     public function index(): JsonResponse
     {
+        $auth = AppSetting::authSettings();
+
         return response()->json([
             'data' => [
                 'contact' => AppSetting::contactSettings(),
                 'payment' => AppSetting::paymentSettings(),
+                'min_app_version' => $auth['min_app_version'],
+                'update_url' => $auth['update_url'],
             ],
         ]);
     }

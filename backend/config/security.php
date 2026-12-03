@@ -1,0 +1,26 @@
+<?php
+
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Content-Security-Policy Mode
+    |--------------------------------------------------------------------------
+    | Passez CSP_REPORT_ONLY=true temporairement si vous souhaitez observer
+    | les violations sans bloquer avant de réactiver le mode bloquant.
+    */
+    'csp_report_only' => (bool) env('CSP_REPORT_ONLY', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Versions des documents légaux (consentement horodaté)
+    |--------------------------------------------------------------------------
+    */
+    'terms_version' => (string) env('EDC_TERMS_VERSION', '2026-12'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Nombre maximal de jetons Sanctum actifs par utilisateur
+    |--------------------------------------------------------------------------
+    */
+    'max_active_tokens_per_user' => (int) env('SANCTUM_MAX_TOKENS_PER_USER', 5),
+];

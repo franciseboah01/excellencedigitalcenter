@@ -394,7 +394,7 @@
         </div>
     </dialog>
 
-    <script>
+    <script nonce="{{ $cspNonce ?? '' }}">
         (function () {
             const dialog = document.getElementById('edc-confirm-dialog');
             if (!dialog || typeof dialog.showModal !== 'function') {

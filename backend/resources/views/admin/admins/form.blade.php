@@ -143,7 +143,7 @@
     </form>
 
     @if (! $isCurrentUser)
-        <script>
+        <script nonce="{{ $cspNonce ?? '' }}">
             (function () {
                 const roleSelect = document.getElementById('role');
                 const permsPanel = document.getElementById('permissions-panel');

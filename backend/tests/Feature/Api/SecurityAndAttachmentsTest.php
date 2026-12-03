@@ -34,6 +34,7 @@ class SecurityAndAttachmentsTest extends TestCase
             'email' => 'awa.verify@example.com',
             'password' => 'SecretPass123!',
             'password_confirmation' => 'SecretPass123!',
+            'accepted_terms' => true,
         ])
             ->assertCreated()
             ->assertJsonPath('data.email_verified', false);
@@ -171,6 +172,7 @@ class SecurityAndAttachmentsTest extends TestCase
             'email' => 'direct@example.com',
             'password' => 'SecretPass123!',
             'password_confirmation' => 'SecretPass123!',
+            'accepted_terms' => true,
         ])
             ->assertCreated()
             ->assertJsonPath('data.email_verified', true);

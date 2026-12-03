@@ -54,19 +54,32 @@ class AppSetting extends Model
 
     public const KEY_AUTH_REQUIRE_EMAIL_VERIFICATION = 'auth_require_email_verification';
 
+    public const KEY_MOBILE_MIN_APP_VERSION = 'mobile_min_app_version';
+
+    public const KEY_MOBILE_UPDATE_URL = 'mobile_update_url';
+
     /**
-     * @return array{require_email_verification: bool}
+     * @return array{require_email_verification: bool, min_app_version: string, update_url: string}
      */
     public static function authSettings(): array
     {
-        $raw = self::query()
-            ->where('key', self::KEY_AUTH_REQUIRE_EMAIL_VERIFICATION)
-            ->value('value');
+        $rows = self::query()
+            ->whereIn('key', [
+                self::KEY_AUTH_REQUIRE_EMAIL_VERIFICATION,
+                self::KEY_MOBILE_MIN_APP_VERSION,
+                self::KEY_MOBILE_UPDATE_URL,
+            ])
+            ->pluck('value', 'key');
+
+        $raw = $rows->get(self::KEY_AUTH_REQUIRE_EMAIL_VERIFICATION);
 
         return [
             'require_email_verification' => $raw === null
                 ? true
                 : filter_var($raw, FILTER_VALIDATE_BOOL),
+            'min_app_version' => self::normalizeValue($rows->get(self::KEY_MOBILE_MIN_APP_VERSION)) ?? '1.0.0',
+            'update_url' => self::normalizeValue($rows->get(self::KEY_MOBILE_UPDATE_URL))
+                ?? rtrim((string) config('app.url', 'https://excellencedc.alwaysdata.net'), '/').'/telecharger',
         ];
     }
 

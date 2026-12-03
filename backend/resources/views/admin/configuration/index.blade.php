@@ -427,6 +427,33 @@
                     </select>
                 </div>
 
+                <div class="field">
+                    <label for="min-app-version">Version minimale requise de l’application mobile (ex. 1.0.0)</label>
+                    <input
+                        id="min-app-version"
+                        name="min_app_version"
+                        value="{{ old('min_app_version', $auth['min_app_version'] ?? '1.0.0') }}"
+                        placeholder="1.0.0"
+                    >
+                    @error('min_app_version')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="field">
+                    <label for="update-url">URL de mise à jour de l’application mobile (HTTPS)</label>
+                    <input
+                        id="update-url"
+                        name="update_url"
+                        type="url"
+                        value="{{ old('update_url', $auth['update_url'] ?? '') }}"
+                        placeholder="https://excellencedc.alwaysdata.net/telecharger"
+                    >
+                    @error('update_url')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
                 <div class="actions">
                     <button type="submit">Enregistrer</button>
                 </div>

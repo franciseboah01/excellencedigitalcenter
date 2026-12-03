@@ -20,6 +20,9 @@
     <main class="card">
         <h1>Administration EDC</h1>
         <p class="muted">Connectez-vous avec un compte administrateur actif.</p>
+        @if (session('status'))
+            <p style="color: #86efac;" role="status">{{ session('status') }}</p>
+        @endif
         @if ($errors->any())
             <p class="error" role="alert">{{ $errors->first() }}</p>
         @endif
@@ -31,6 +34,9 @@
             <input id="password" name="password" type="password" autocomplete="current-password" required>
             <button type="submit">Se connecter</button>
         </form>
+        <p style="margin-top: 16px; text-align: center; font-size: .9rem;">
+            <a href="{{ route('admin.password.request') }}" style="color: #a5b4fc;">Mot de passe oublié ?</a>
+        </p>
     </main>
 </body>
 </html>
