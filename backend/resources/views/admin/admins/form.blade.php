@@ -43,11 +43,14 @@
                 <select id="role" disabled>
                     <option value="{{ $account->role }}" selected>{{ $account->roleLabel() }}</option>
                 </select>
+            @elseif ($selectedRole === 'formateur')
+                <input type="hidden" id="role" name="role" value="formateur">
+                <select disabled>
+                    <option value="formateur" selected>Formateur (formations &amp; quiz assignés)</option>
+                </select>
             @else
                 <select id="role" name="role" required>
-                    <option value="">---------------</option>
                     <option value="admin" @selected($selectedRole === 'admin')>Administrateur</option>
-                    <option value="formateur" @selected($selectedRole === 'formateur')>Formateur (formations &amp; quiz assignés)</option>
                     @if (auth()->user()?->isSuperAdmin())
                         <option value="super_admin" @selected($selectedRole === 'super_admin')>Super Admin (accès total + audit)</option>
                     @endif

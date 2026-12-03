@@ -80,7 +80,8 @@ flutter build apk --release `
 ```
 
 Le fichier généré se trouve dans :
-`mobile/build/app/outputs/flutter-apk/app-release.apk`
+- `mobile/build/app/outputs/flutter-apk/EDC-App.apk` (copie automatique nommée `EDC-App.apk` créée à partir de `app-release.apk`)
+- Déposez-le dans `backend/public/downloads/EDC-App.apk` pour le site vitrine (`/telecharger`).
 
 > **Rappel :** En mode `--release`, `API_BASE_URL` est **obligatoire** et doit impérativement commencer par `https://` (`usesCleartextTraffic="false"` et contrôle strict dans `ApiConfig`).
 

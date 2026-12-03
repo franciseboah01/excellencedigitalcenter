@@ -11,8 +11,10 @@
                 Accédez à vos cours, quiz, visioconférences, certificats officiels, paiements et messagerie directe avec l’équipe EDC.
             </p>
             <div style="display:flex;gap:12px;flex-wrap:wrap;">
-                @if (is_file(public_path('downloads/edc-mobile.apk')))
-                    <a class="btn yellow" href="{{ asset('downloads/edc-mobile.apk') }}" download>Télécharger l’APK Android</a>
+                @if (is_file(public_path('downloads/EDC-App.apk')))
+                    <a class="btn yellow" href="{{ asset('downloads/EDC-App.apk') }}" download="EDC-App.apk">Télécharger EDC-App.apk</a>
+                @elseif (is_file(public_path('downloads/edc-mobile.apk')))
+                    <a class="btn yellow" href="{{ asset('downloads/edc-mobile.apk') }}" download="EDC-App.apk">Télécharger EDC-App.apk</a>
                 @else
                     <a class="btn yellow" href="{{ route('site.contact') }}">Demander le lien de téléchargement</a>
                 @endif

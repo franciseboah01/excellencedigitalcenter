@@ -18,15 +18,6 @@
                 <input id="search" name="search" value="{{ $search ?? request('search') }}" placeholder="Rechercher...">
             </div>
             <div>
-                <label for="filter-role">Rôle</label>
-                <select id="filter-role" name="role">
-                    <option value="">---------------</option>
-                    <option value="client" @selected(($role ?? '') === 'client')>Client</option>
-                    <option value="admin" @selected(($role ?? '') === 'admin')>Administrateur</option>
-                    <option value="super_admin" @selected(($role ?? '') === 'super_admin')>Super Admin</option>
-                </select>
-            </div>
-            <div>
                 <label for="filter-status">État</label>
                 <select id="filter-status" name="status">
                     <option value="">---------------</option>
@@ -44,7 +35,7 @@
             </div>
             <div class="actions">
                 <button type="submit">Filtrer</button>
-                @if (($search ?? '') !== '' || ($role ?? '') !== '' || ($status ?? '') !== '' || ($verified ?? '') !== '')
+                @if (($search ?? '') !== '' || ($status ?? '') !== '' || ($verified ?? '') !== '')
                     <a class="button secondary" href="{{ route('admin.users.index') }}">Réinitialiser</a>
                 @endif
             </div>
