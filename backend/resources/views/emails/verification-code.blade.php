@@ -32,7 +32,7 @@
                 </div>
 
                 <p style="margin:0 0 12px;font-size:13px;color:#64748b;">
-                    Ce code est valable pendant <strong>15 minutes</strong>.
+                    Ce code est valable pendant <strong>60 minutes</strong>.
                 </p>
                 <p style="margin:0;font-size:12px;color:#94a3b8;">
                     Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer cet e-mail en toute sécurité.

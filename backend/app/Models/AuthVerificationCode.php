@@ -24,6 +24,8 @@ class AuthVerificationCode extends Model
 
     public const MAX_ATTEMPTS = 5;
 
+    public const DEFAULT_TTL_MINUTES = 60;
+
     /**
      * @return BelongsTo<User, $this>
      */
@@ -33,16 +35,11 @@ class AuthVerificationCode extends Model
     }
 
     /**
-     * Generate a fresh 6-digit OTP and invalidate previous active codes for this user & purpose.
+     * Generate a fresh 6-digit OTP valid for 60 minutes without invalidating
+     * a recently sent code that may still be in transit.
      */
-    public static function issue(User $user, string $purpose, int $ttlMinutes = 15): string
+    public static function issue(User $user, string $purpose, int $ttlMinutes = self::DEFAULT_TTL_MINUTES): string
     {
-        static::query()
-            ->where('user_id', $user->id)
-            ->where('purpose', $purpose)
-            ->whereNull('consumed_at')
-            ->update(['consumed_at' => now()]);
-
         $plainCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
         static::create([
@@ -58,30 +55,39 @@ class AuthVerificationCode extends Model
     }
 
     /**
-     * Verify and consume a 6-digit OTP for the given user & purpose.
+     * Verify against any recent active code for this user & purpose, then consume all active codes.
      */
     public static function verifyAndConsume(User $user, string $purpose, string $plainCode): bool
     {
-        $record = static::query()
+        $records = static::query()
             ->where('user_id', $user->id)
             ->where('purpose', $purpose)
             ->whereNull('consumed_at')
+            ->where('expires_at', '>', now())
+            ->where('attempts', '<', self::MAX_ATTEMPTS)
             ->latest('id')
-            ->first();
+            ->limit(5)
+            ->get();
 
-        if ($record === null || $record->expires_at->isPast() || $record->attempts >= self::MAX_ATTEMPTS) {
+        if ($records->isEmpty()) {
             return false;
         }
 
-        if (! Hash::check($plainCode, $record->code_hash)) {
-            $record->increment('attempts');
+        foreach ($records as $record) {
+            if (Hash::check($plainCode, $record->code_hash)) {
+                static::query()
+                    ->where('user_id', $user->id)
+                    ->where('purpose', $purpose)
+                    ->whereNull('consumed_at')
+                    ->update(['consumed_at' => now()]);
 
-            return false;
+                return true;
+            }
         }
 
-        $record->update(['consumed_at' => now()]);
+        $records->first()->increment('attempts');
 
-        return true;
+        return false;
     }
 
     protected function casts(): array

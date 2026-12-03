@@ -125,7 +125,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Un code de vérification à 6 chiffres a été envoyé à ${widget.user.email}.',
+                    'Un code de vérification à 6 chiffres a été envoyé à ${widget.user.email}.\nIl peut prendre jusqu’à 1 minute pour arriver (pensez à vérifier vos spams).',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: EdcColors.textMuted),
                   ),
