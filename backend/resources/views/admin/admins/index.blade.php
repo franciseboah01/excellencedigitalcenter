@@ -1,31 +1,47 @@
 @extends('admin.layout')
 
-@section('title', 'Administrateurs & Formateurs · Administration EDC')
+@php($isFormateurs = ($viewMode ?? '') === 'formateurs')
+@php($isAdminsOnly = ($viewMode ?? '') === 'admins')
+
+@section('title', ($isFormateurs ? 'Formateurs' : 'Administrateurs').' · Administration EDC')
 
 @section('content')
     <div class="toolbar">
         <div>
-            <h1>Administrateurs &amp; Formateurs</h1>
-            <p class="muted">Gérez l’équipe EDC, les droits d’accès par onglet et les formations assignées aux formateurs.</p>
+            <h1>{{ $isFormateurs ? 'Formateurs' : ($isAdminsOnly ? 'Administrateurs' : 'Administrateurs & Formateurs') }}</h1>
+            <p class="muted">
+                @if ($isFormateurs)
+                    Gérez les formateurs EDC, leurs onglets autorisés et leurs modules de formation assignés.
+                @else
+                    Gérez les administrateurs EDC et les droits d’accès par onglet.
+                @endif
+            </p>
         </div>
-        <a class="button" href="{{ route('admin.admins.create') }}">Ajouter</a>
+        <a class="button" href="{{ route('admin.admins.create', ['role' => $isFormateurs ? 'formateur' : 'admin']) }}">Ajouter</a>
     </div>
 
     <form method="get" class="card" style="margin-bottom: 18px;">
+        @if (($viewMode ?? '') !== '')
+            <input type="hidden" name="view" value="{{ $viewMode }}">
+        @endif
         <div class="grid" style="align-items: end;">
             <div>
                 <label for="admin-search">Rechercher</label>
                 <input id="admin-search" name="search" value="{{ $search }}" placeholder="Nom ou e-mail...">
             </div>
-            <div>
-                <label for="admin-role">Rôle</label>
-                <select id="admin-role" name="role">
-                    <option value="">---------------</option>
-                    <option value="super_admin" @selected($role === 'super_admin')>Super Admin</option>
-                    <option value="admin" @selected($role === 'admin')>Administrateur</option>
-                    <option value="formateur" @selected($role === 'formateur')>Formateur</option>
-                </select>
-            </div>
+            @if (! $isFormateurs)
+                <div>
+                    <label for="admin-role">Rôle</label>
+                    <select id="admin-role" name="role">
+                        <option value="">---------------</option>
+                        <option value="super_admin" @selected($role === 'super_admin')>Super Admin</option>
+                        <option value="admin" @selected($role === 'admin')>Administrateur</option>
+                        @if (! $isAdminsOnly)
+                            <option value="formateur" @selected($role === 'formateur')>Formateur</option>
+                        @endif
+                    </select>
+                </div>
+            @endif
             <div>
                 <label for="admin-status">État</label>
                 <select id="admin-status" name="status">
@@ -37,7 +53,7 @@
             <div class="actions">
                 <button type="submit">Filtrer</button>
                 @if ($search !== '' || $role !== '' || $status !== '')
-                    <a class="button secondary" href="{{ route('admin.admins.index') }}">Réinitialiser</a>
+                    <a class="button secondary" href="{{ route('admin.admins.index', ($viewMode ?? '') !== '' ? ['view' => $viewMode] : []) }}">Réinitialiser</a>
                 @endif
             </div>
         </div>

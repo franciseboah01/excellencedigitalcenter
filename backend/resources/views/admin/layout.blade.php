@@ -243,10 +243,11 @@
                         <summary>Comptes</summary>
                         <div class="sidebar-group-items">
                             @if ($navUser?->canAccessAdminSection('users'))
-                                <a class="sidebar-link {{ request()->routeIs('admin.users.*') ? 'current' : '' }}" href="{{ route('admin.users.index') }}">Utilisateurs (Clients)</a>
+                                <a class="sidebar-link {{ request()->routeIs('admin.users.*') ? 'current' : '' }}" href="{{ route('admin.users.index') }}">Utilisateurs</a>
                             @endif
                             @if ($navUser?->canAccessAdminSection('admins'))
-                                <a class="sidebar-link {{ request()->routeIs('admin.admins.*') ? 'current' : '' }}" href="{{ route('admin.admins.index') }}">Administrateurs</a>
+                                <a class="sidebar-link {{ request()->routeIs('admin.admins.*') && (request('view') === 'formateurs' || request('role') === 'formateur') ? 'current' : '' }}" href="{{ route('admin.admins.index', ['view' => 'formateurs']) }}">Formateurs</a>
+                                <a class="sidebar-link {{ request()->routeIs('admin.admins.*') && request('view') !== 'formateurs' && request('role') !== 'formateur' ? 'current' : '' }}" href="{{ route('admin.admins.index', ['view' => 'admins']) }}">Administrateurs</a>
                             @endif
                         </div>
                     </details>

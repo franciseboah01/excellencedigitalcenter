@@ -17,11 +17,17 @@ class AdminAccountController extends Controller
     public function index(Request $request): View
     {
         $search = $request->string('search')->trim()->toString();
+        $view = $request->string('view')->trim()->toString();
         $role = $request->string('role')->trim()->toString();
         $status = $request->string('status')->trim()->toString();
 
+        $isFormateursView = $view === 'formateurs';
+        $isAdminsOnlyView = $view === 'admins';
+
         $admins = User::query()
-            ->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_INSTRUCTOR])
+            ->when($isFormateursView, fn ($q) => $q->where('role', User::ROLE_INSTRUCTOR))
+            ->when($isAdminsOnlyView, fn ($q) => $q->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN]))
+            ->when(! $isFormateursView && ! $isAdminsOnlyView, fn ($q) => $q->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_INSTRUCTOR]))
             ->with('assignedModules:id,name')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($sub) use ($search): void {
@@ -42,6 +48,7 @@ class AdminAccountController extends Controller
 
         return view('admin.admins.index', [
             'admins' => $admins,
+            'viewMode' => $view,
             'search' => $search,
             'role' => $role,
             'status' => $status,
@@ -49,10 +56,15 @@ class AdminAccountController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $defaultRole = in_array($request->query('role'), [User::ROLE_ADMIN, User::ROLE_INSTRUCTOR], true)
+            ? (string) $request->query('role')
+            : User::ROLE_ADMIN;
+
         return view('admin.admins.form', [
             'account' => null,
+            'defaultRole' => $defaultRole,
             'sections' => User::ADMIN_SECTIONS,
             'instructorDefaults' => User::INSTRUCTOR_DEFAULT_SECTIONS,
             'modules' => Module::query()->withCount('formations')->orderBy('name')->get(['id', 'name']),

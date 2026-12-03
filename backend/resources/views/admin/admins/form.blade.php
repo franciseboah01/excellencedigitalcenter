@@ -2,7 +2,7 @@
 
 @php($editing = $account !== null)
 @php($isCurrentUser = $editing && auth()->id() === $account->id)
-@php($selectedRole = old('role', $account?->role ?? 'admin'))
+@php($selectedRole = old('role', $account?->role ?? ($defaultRole ?? 'admin')))
 @php($checkedPermissions = old('permissions', $account?->admin_permissions ?? ($selectedRole === 'formateur' ? $instructorDefaults : array_keys($sections))))
 @php($checkedModules = array_map('intval', (array) old('module_ids', $assignedModuleIds)))
 
