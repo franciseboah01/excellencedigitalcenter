@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 #[Fillable([
     'user_id',
@@ -105,7 +105,11 @@ class FormationPayment extends Model
             return null;
         }
 
-        return Storage::disk('public')->url($this->proof_path);
+        return URL::temporarySignedRoute(
+            'files.payments.proof',
+            now()->addMinutes(30),
+            ['payment' => $this->id],
+        );
     }
 
     /**

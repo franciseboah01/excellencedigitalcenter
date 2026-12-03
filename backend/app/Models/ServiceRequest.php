@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 #[Fillable(['service_id', 'description', 'attachment_path', 'attachment_name', 'quoted_price', 'status'])]
 class ServiceRequest extends Model
@@ -91,11 +91,15 @@ class ServiceRequest extends Model
 
     public function attachmentUrl(): ?string
     {
-        if (! is_string($this->attachment_path) || $this->attachment_path === '') {
+        if (! is_string($this->attachment_path) || trim($this->attachment_path) === '') {
             return null;
         }
 
-        return Storage::disk('public')->url($this->attachment_path);
+        return URL::temporarySignedRoute(
+            'files.service-requests.attachment',
+            now()->addMinutes(30),
+            ['serviceRequest' => $this->id],
+        );
     }
 
     protected function casts(): array

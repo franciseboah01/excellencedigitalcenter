@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\ServiceRequestController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VideoSessionController;
 use App\Http\Controllers\CertificatePublicController;
+use App\Http\Controllers\PrivateFileController;
 use App\Http\Controllers\PublicSiteController;
 use App\Http\Middleware\EnsureSuperAdmin;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,15 @@ Route::get('/confidentialite', [PublicSiteController::class, 'legal'])->defaults
 
 Route::get('/certificats/{code}', [CertificatePublicController::class, 'show'])
     ->name('certificates.show');
+
+Route::prefix('fichiers')->name('files.')->middleware(['signed', 'throttle:60,1'])->group(function (): void {
+    Route::get('/paiements/{payment}', [PrivateFileController::class, 'downloadSignedPaymentProof'])
+        ->name('payments.proof');
+    Route::get('/demandes/{serviceRequest}', [PrivateFileController::class, 'downloadSignedServiceAttachment'])
+        ->name('service-requests.attachment');
+    Route::get('/cours/{course}', [PrivateFileController::class, 'downloadSignedCourseFile'])
+        ->name('courses.file');
+});
 
 Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/login', [AdminSessionController::class, 'create'])->name('login');
@@ -81,6 +91,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('service-requests.status');
         Route::patch('/demandes/{serviceRequest}/devis', [ServiceRequestController::class, 'updateQuote'])
             ->name('service-requests.quote');
+        Route::get('/demandes/{serviceRequest}/piece-jointe', [PrivateFileController::class, 'adminServiceAttachment'])
+            ->name('service-requests.attachment');
         Route::get('/inscriptions', [FormationEnrollmentController::class, 'index'])
             ->name('formation-enrollments.index');
         Route::post('/inscriptions/bulk-status', [FormationEnrollmentController::class, 'bulkUpdateStatus'])
@@ -103,6 +115,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->parameters(['cours' => 'course'])
             ->except('show')
             ->names('courses');
+        Route::get('/cours/{course}/fichier', [PrivateFileController::class, 'adminCourseFile'])
+            ->name('courses.file');
         Route::resource('visioconferences', VideoSessionController::class)
             ->parameters(['visioconferences' => 'videoSession'])
             ->except('show')
@@ -121,6 +135,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('payments.bulk-approve');
         Route::patch('/paiements/{payment}/status', [PaymentController::class, 'updateStatus'])
             ->name('payments.status');
+        Route::get('/paiements/{payment}/preuve', [PrivateFileController::class, 'adminPaymentProof'])
+            ->name('payments.proof');
         Route::get('/configuration', [ConfigurationController::class, 'index'])
             ->name('configuration.index');
         Route::put('/configuration/contact', [ConfigurationController::class, 'updateContact'])

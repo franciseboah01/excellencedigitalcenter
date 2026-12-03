@@ -96,7 +96,7 @@ class SecurityAndAttachmentsTest extends TestCase
 
     public function test_client_can_attach_pdf_to_service_request_and_admin_can_see_it(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $category = Category::create([
             'name' => 'Design',

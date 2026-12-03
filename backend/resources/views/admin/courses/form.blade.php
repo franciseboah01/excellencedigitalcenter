@@ -88,9 +88,9 @@
 
         <div class="field">
             <label for="file">Support téléchargeable (PDF, Word, PowerPoint, Excel, ZIP — max 10 Mo)</label>
-            @if ($editing && $resource->fileUrl())
+            @if ($editing && $resource->file_path)
                 <p style="margin: 0 0 8px;">
-                    Fichier actuel : <a href="{{ $resource->fileUrl() }}" target="_blank" rel="noopener noreferrer">Ouvrir le fichier actuel</a>
+                    Fichier actuel : <a href="{{ route('admin.courses.file', $resource) }}" target="_blank" rel="noopener noreferrer">Télécharger le fichier actuel</a>
                 </p>
                 <label style="font-weight: 400; margin-bottom: 10px;">
                     <input type="checkbox" name="remove_file" value="1">

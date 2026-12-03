@@ -1,0 +1,6 @@
+# Copiez ce fichier vers mobile/android/key.properties et renseignez vos valeurs.
+# NE JAMAIS committer mobile/android/key.properties ni aucun fichier .jks / .keystore !
+storePassword=VOTRE_MOT_DE_PASSE_KEYSTORE
+keyPassword=VOTRE_MOT_DE_PASSE_CLE
+keyAlias=edc-release
+storeFile=upload-keystore.jks

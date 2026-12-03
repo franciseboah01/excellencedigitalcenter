@@ -127,9 +127,9 @@
                                 @endif
                             </td>
                             <td>
-                                @if ($payment->proofUrl())
-                                    <a href="{{ $payment->proofUrl() }}" target="_blank" rel="noopener noreferrer" class="button secondary" style="padding: 6px 10px; font-size: .85rem;">
-                                        Voir la capture
+                                @if ($payment->proof_path)
+                                    <a href="{{ route('admin.payments.proof', $payment) }}" target="_blank" rel="noopener noreferrer" class="button secondary" style="padding: 6px 10px; font-size: .85rem;">
+                                        Télécharger la capture
                                     </a>
                                 @else
                                     <span class="muted">Aucune</span>
