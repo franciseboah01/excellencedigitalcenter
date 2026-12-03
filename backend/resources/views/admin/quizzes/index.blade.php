@@ -33,9 +33,13 @@
     @if ($activeTab === 'quizzes')
         <form method="get" class="card" style="margin-bottom: 18px;">
             <input type="hidden" name="tab" value="quizzes">
-            <div class="actions" style="align-items: flex-end;">
-                <div style="flex: 1; min-width: 240px;">
-                    <label for="filter-quiz-formation">Filtrer par formation</label>
+            <div class="grid" style="align-items: end;">
+                <div>
+                    <label for="filter-quiz-search">Rechercher</label>
+                    <input id="filter-quiz-search" name="search" value="{{ $search ?? '' }}" placeholder="Titre du quiz...">
+                </div>
+                <div>
+                    <label for="filter-quiz-formation">Formation</label>
                     <select id="filter-quiz-formation" name="formation_id">
                         <option value="">---------------</option>
                         @foreach ($formations as $formation)
@@ -45,10 +49,20 @@
                         @endforeach
                     </select>
                 </div>
-                <button type="submit">Filtrer</button>
-                @if ($selectedFormationId !== null)
-                    <a class="button secondary" href="{{ route('admin.quizzes.index') }}">Tout afficher</a>
-                @endif
+                <div>
+                    <label for="filter-quiz-status">État</label>
+                    <select id="filter-quiz-status" name="status">
+                        <option value="">---------------</option>
+                        <option value="active" @selected(($selectedStatus ?? '') === 'active')>Actif</option>
+                        <option value="inactive" @selected(($selectedStatus ?? '') === 'inactive')>Inactif</option>
+                    </select>
+                </div>
+                <div class="actions">
+                    <button type="submit">Filtrer</button>
+                    @if ($selectedFormationId !== null || ($selectedStatus ?? '') !== '' || ($search ?? '') !== '')
+                        <a class="button secondary" href="{{ route('admin.quizzes.index', ['tab' => 'quizzes']) }}">Réinitialiser</a>
+                    @endif
+                </div>
             </div>
         </form>
 
@@ -109,6 +123,33 @@
             <div class="pagination">{{ $quizzes->links() }}</div>
         @endif
     @else
+        <form method="get" class="card" style="margin-bottom: 18px;">
+            <input type="hidden" name="tab" value="certificates">
+            <div class="grid" style="align-items: end;">
+                <div>
+                    <label for="filter-cert-search">Apprenant ou code certificat</label>
+                    <input id="filter-cert-search" name="search" value="{{ $search ?? '' }}" placeholder="Nom, e-mail ou code EDC-...">
+                </div>
+                <div>
+                    <label for="filter-cert-formation">Formation</label>
+                    <select id="filter-cert-formation" name="formation_id">
+                        <option value="">---------------</option>
+                        @foreach ($formations as $formation)
+                            <option value="{{ $formation->id }}" @selected($selectedFormationId === $formation->id)>
+                                {{ $formation->title }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="actions">
+                    <button type="submit">Filtrer</button>
+                    @if ($selectedFormationId !== null || ($search ?? '') !== '')
+                        <a class="button secondary" href="{{ route('admin.quizzes.index', ['tab' => 'certificates']) }}">Réinitialiser</a>
+                    @endif
+                </div>
+            </div>
+        </form>
+
         @if ($certificates->isEmpty())
             <div class="card">Aucun certificat n’a encore été délivré.</div>
         @else

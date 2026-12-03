@@ -14,19 +14,29 @@ class UserController extends Controller
 {
     public function index(Request $request): View
     {
+        $search = $request->string('search')->trim()->toString();
+        $role = $request->string('role')->trim()->toString();
+        $status = $request->string('status')->trim()->toString();
+        $verified = $request->string('verified')->trim()->toString();
+
         $users = User::query()
-            ->when($request->string('search')->trim()->isNotEmpty(), function ($query) use ($request): void {
-                $search = $request->string('search')->trim()->toString();
+            ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%");
                 });
             })
+            ->when(in_array($role, ['client', 'admin'], true), fn ($q) => $q->where('role', $role))
+            ->when($status === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->when($verified === 'yes', fn ($q) => $q->whereNotNull('email_verified_at'))
+            ->when($verified === 'no', fn ($q) => $q->whereNull('email_verified_at'))
             ->orderBy('name')
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.users.index', compact('users'));
+        return view('admin.users.index', compact('users', 'search', 'role', 'status', 'verified'));
     }
 
     public function create(): View

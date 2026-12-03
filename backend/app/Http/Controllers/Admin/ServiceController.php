@@ -13,11 +13,33 @@ use Illuminate\View\View;
 
 class ServiceController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $search = $request->string('search')->trim()->toString();
+        $categoryId = $request->integer('category_id') ?: null;
+        $status = $request->string('status')->trim()->toString();
+
         return view('admin.catalog.index', [
             'title' => 'Services',
             'routePrefix' => 'admin.services',
+            'filters' => [
+                ['name' => 'search', 'label' => 'Rechercher', 'value' => $search, 'placeholder' => 'Nom du service...'],
+                [
+                    'name' => 'category_id',
+                    'label' => 'Catégorie',
+                    'type' => 'select',
+                    'value' => $categoryId,
+                    'options' => Category::query()->orderBy('name')->pluck('name', 'id')->all(),
+                ],
+                [
+                    'name' => 'status',
+                    'label' => 'État',
+                    'type' => 'select',
+                    'value' => $status,
+                    'options' => ['active' => 'Actif', 'inactive' => 'Inactif'],
+                ],
+            ],
+            'hasActiveFilters' => $search !== '' || $categoryId !== null || $status !== '',
             'columns' => [
                 ['label' => 'Service', 'field' => 'title'],
                 ['label' => 'Catégorie', 'field' => 'category.name'],
@@ -26,6 +48,10 @@ class ServiceController extends Controller
             ],
             'items' => Service::query()
                 ->with('category:id,name')
+                ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
+                ->when($categoryId !== null, fn ($q) => $q->where('category_id', $categoryId))
+                ->when($status === 'active', fn ($q) => $q->where('is_active', true))
+                ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
                 ->orderBy('title')
                 ->paginate(15)
                 ->withQueryString(),

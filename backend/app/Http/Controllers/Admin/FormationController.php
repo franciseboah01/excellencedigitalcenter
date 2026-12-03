@@ -13,11 +13,33 @@ use Illuminate\View\View;
 
 class FormationController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $search = $request->string('search')->trim()->toString();
+        $moduleId = $request->integer('module_id') ?: null;
+        $status = $request->string('status')->trim()->toString();
+
         return view('admin.catalog.index', [
             'title' => 'Formations',
             'routePrefix' => 'admin.formations',
+            'filters' => [
+                ['name' => 'search', 'label' => 'Rechercher', 'value' => $search, 'placeholder' => 'Nom de la formation...'],
+                [
+                    'name' => 'module_id',
+                    'label' => 'Module',
+                    'type' => 'select',
+                    'value' => $moduleId,
+                    'options' => Module::query()->orderBy('name')->pluck('name', 'id')->all(),
+                ],
+                [
+                    'name' => 'status',
+                    'label' => 'État',
+                    'type' => 'select',
+                    'value' => $status,
+                    'options' => ['active' => 'Actif', 'inactive' => 'Inactif'],
+                ],
+            ],
+            'hasActiveFilters' => $search !== '' || $moduleId !== null || $status !== '',
             'columns' => [
                 ['label' => 'Formation', 'field' => 'title'],
                 ['label' => 'Module', 'field' => 'module.name'],
@@ -26,6 +48,10 @@ class FormationController extends Controller
             ],
             'items' => Formation::query()
                 ->with('module:id,name')
+                ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
+                ->when($moduleId !== null, fn ($q) => $q->where('module_id', $moduleId))
+                ->when($status === 'active', fn ($q) => $q->where('is_active', true))
+                ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
                 ->orderBy('title')
                 ->paginate(15)
                 ->withQueryString(),

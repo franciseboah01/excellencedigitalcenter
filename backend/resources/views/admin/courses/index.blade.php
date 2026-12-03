@@ -14,9 +14,13 @@
     </div>
 
     <form method="get" class="card" style="margin-bottom: 18px;">
-        <div class="actions" style="align-items: flex-end;">
-            <div style="flex: 1; min-width: 240px;">
-                <label for="filter-formation">Filtrer par formation</label>
+        <div class="grid" style="align-items: end;">
+            <div>
+                <label for="filter-course-search">Rechercher</label>
+                <input id="filter-course-search" name="search" value="{{ $search ?? '' }}" placeholder="Titre de la ressource...">
+            </div>
+            <div>
+                <label for="filter-formation">Formation</label>
                 <select id="filter-formation" name="formation_id">
                     <option value="">---------------</option>
                     @foreach ($formations as $formation)
@@ -26,10 +30,29 @@
                     @endforeach
                 </select>
             </div>
-            <button type="submit">Filtrer</button>
-            @if ($selectedFormationId !== null)
-                <a class="button secondary" href="{{ route('admin.courses.index') }}">Tout afficher</a>
-            @endif
+            <div>
+                <label for="filter-section">Section</label>
+                <select id="filter-section" name="section">
+                    <option value="">---------------</option>
+                    @foreach ($sectionLabels as $value => $label)
+                        <option value="{{ $value }}" @selected(($selectedSection ?? '') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="filter-course-status">État</label>
+                <select id="filter-course-status" name="status">
+                    <option value="">---------------</option>
+                    <option value="active" @selected(($selectedStatus ?? '') === 'active')>Actif</option>
+                    <option value="inactive" @selected(($selectedStatus ?? '') === 'inactive')>Inactif</option>
+                </select>
+            </div>
+            <div class="actions">
+                <button type="submit">Filtrer</button>
+                @if ($selectedFormationId !== null || ($selectedSection ?? '') !== '' || ($selectedStatus ?? '') !== '' || ($search ?? '') !== '')
+                    <a class="button secondary" href="{{ route('admin.courses.index') }}">Réinitialiser</a>
+                @endif
+            </div>
         </div>
     </form>
 

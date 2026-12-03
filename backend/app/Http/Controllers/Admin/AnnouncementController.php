@@ -55,16 +55,36 @@ class AnnouncementController extends Controller
             ->sortByDesc(fn (User $client) => $latestMessagePerClient->get($client->id)?->created_at?->getTimestamp() ?? 0)
             ->values();
 
+        $search = $request->string('search')->trim()->toString();
+        $announcementType = $request->string('type')->trim()->toString();
+        $announcementState = $request->string('state')->trim()->toString();
+
         return view('admin.announcements.index', [
             'activeTab' => $activeTab,
             'isNewMessage' => $isNewMessage,
+            'search' => $search,
+            'selectedType' => $announcementType,
+            'selectedState' => $announcementState,
             'announcements' => Announcement::query()
+                ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
+                ->when($announcementType !== '', fn ($q) => $q->where('type', $announcementType))
+                ->when($announcementState === 'active', fn ($q) => $q->where(fn ($sub) => $sub->whereNull('expires_at')->orWhere('expires_at', '>', now())))
+                ->when($announcementState === 'expired', fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<=', now()))
                 ->orderByDesc('published_at')
                 ->orderByDesc('id')
                 ->paginate(15, ['*'], 'actualites_page')
                 ->withQueryString(),
             'notifications' => ClientNotification::query()
                 ->with('user:id,name,email')
+                ->when($activeTab === 'notifications' && $search !== '', function ($q) use ($search): void {
+                    $q->where(function ($sub) use ($search): void {
+                        $sub->where('title', 'like', "%{$search}%")
+                            ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
+                    });
+                })
+                ->when($activeTab === 'notifications' && $announcementType !== '', fn ($q) => $q->where('category', $announcementType))
+                ->when($activeTab === 'notifications' && $announcementState === 'active', fn ($q) => $q->where(fn ($sub) => $sub->whereNull('expires_at')->orWhere('expires_at', '>', now())))
+                ->when($activeTab === 'notifications' && $announcementState === 'expired', fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<=', now()))
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
                 ->paginate(15, ['*'], 'notifications_page')

@@ -12,15 +12,41 @@
     </div>
 
     <form method="get" class="card" style="margin-bottom: 18px">
-        <div class="actions" style="align-items: flex-end">
-            <div style="flex: 1; min-width: 220px">
-                <label for="search">Rechercher par nom ou e-mail</label>
-                <input id="search" name="search" value="{{ request('search') }}" placeholder="Nom ou adresse e-mail...">
+        <div class="grid" style="align-items: end">
+            <div>
+                <label for="search">Nom, e-mail ou téléphone</label>
+                <input id="search" name="search" value="{{ $search ?? request('search') }}" placeholder="Rechercher...">
             </div>
-            <button type="submit">Rechercher</button>
-            @if (request()->filled('search'))
-                <a class="button secondary" href="{{ route('admin.users.index') }}">Réinitialiser</a>
-            @endif
+            <div>
+                <label for="filter-role">Rôle</label>
+                <select id="filter-role" name="role">
+                    <option value="">---------------</option>
+                    <option value="client" @selected(($role ?? '') === 'client')>Client</option>
+                    <option value="admin" @selected(($role ?? '') === 'admin')>Administrateur</option>
+                </select>
+            </div>
+            <div>
+                <label for="filter-status">État</label>
+                <select id="filter-status" name="status">
+                    <option value="">---------------</option>
+                    <option value="active" @selected(($status ?? '') === 'active')>Actif</option>
+                    <option value="inactive" @selected(($status ?? '') === 'inactive')>Suspendu</option>
+                </select>
+            </div>
+            <div>
+                <label for="filter-verified">E-mail vérifié</label>
+                <select id="filter-verified" name="verified">
+                    <option value="">---------------</option>
+                    <option value="yes" @selected(($verified ?? '') === 'yes')>Vérifié</option>
+                    <option value="no" @selected(($verified ?? '') === 'no')>Non vérifié</option>
+                </select>
+            </div>
+            <div class="actions">
+                <button type="submit">Filtrer</button>
+                @if (($search ?? '') !== '' || ($role ?? '') !== '' || ($status ?? '') !== '' || ($verified ?? '') !== '')
+                    <a class="button secondary" href="{{ route('admin.users.index') }}">Réinitialiser</a>
+                @endif
+            </div>
         </div>
     </form>
 

@@ -16,10 +16,17 @@ class CourseResourceController extends Controller
     public function index(Request $request): View
     {
         $formationId = $request->integer('formation_id') ?: null;
+        $section = $request->string('section')->trim()->toString();
+        $status = $request->string('status')->trim()->toString();
+        $search = $request->string('search')->trim()->toString();
 
         $resources = CourseResource::query()
             ->with('formation:id,title')
             ->when($formationId !== null, fn ($query) => $query->where('formation_id', $formationId))
+            ->when(array_key_exists($section, CourseResource::SECTION_LABELS), fn ($query) => $query->where('section', $section))
+            ->when($status === 'active', fn ($query) => $query->where('is_active', true))
+            ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
+            ->when($search !== '', fn ($query) => $query->where('title', 'like', "%{$search}%"))
             ->orderBy('formation_id')
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -30,6 +37,9 @@ class CourseResourceController extends Controller
             'resources' => $resources,
             'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
             'selectedFormationId' => $formationId,
+            'selectedSection' => $section,
+            'selectedStatus' => $status,
+            'search' => $search,
             'sectionLabels' => CourseResource::SECTION_LABELS,
         ]);
     }

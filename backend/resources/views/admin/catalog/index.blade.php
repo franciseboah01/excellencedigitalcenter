@@ -11,6 +11,41 @@
         <a class="button" href="{{ route($routePrefix.'.create') }}">Ajouter</a>
     </div>
 
+    @if (! empty($filters))
+        <form method="get" class="card" style="margin-bottom: 18px;">
+            <div class="grid" style="align-items: end;">
+                @foreach ($filters as $filter)
+                    <div>
+                        <label for="filter-{{ $filter['name'] }}">{{ $filter['label'] }}</label>
+                        @if (($filter['type'] ?? 'text') === 'select')
+                            <select id="filter-{{ $filter['name'] }}" name="{{ $filter['name'] }}">
+                                <option value="">---------------</option>
+                                @foreach ($filter['options'] as $optValue => $optLabel)
+                                    <option value="{{ $optValue }}" @selected((string) ($filter['value'] ?? '') === (string) $optValue)>
+                                        {{ $optLabel }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        @else
+                            <input
+                                id="filter-{{ $filter['name'] }}"
+                                name="{{ $filter['name'] }}"
+                                value="{{ $filter['value'] ?? '' }}"
+                                placeholder="{{ $filter['placeholder'] ?? 'Rechercher...' }}"
+                            >
+                        @endif
+                    </div>
+                @endforeach
+                <div class="actions">
+                    <button type="submit">Filtrer</button>
+                    @if ($hasActiveFilters ?? false)
+                        <a class="button secondary" href="{{ route($routePrefix.'.index') }}">Réinitialiser</a>
+                    @endif
+                </div>
+            </div>
+        </form>
+    @endif
+
     @if ($items->isEmpty())
         <div class="card">Aucun élément enregistré.</div>
     @else

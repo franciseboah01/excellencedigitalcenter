@@ -22,20 +22,34 @@ class QuizController extends Controller
         }
 
         $formationId = $request->integer('formation_id') ?: null;
+        $status = $request->string('status')->trim()->toString();
+        $search = $request->string('search')->trim()->toString();
 
         return view('admin.quizzes.index', [
             'activeTab' => $activeTab,
             'selectedFormationId' => $formationId,
+            'selectedStatus' => $status,
+            'search' => $search,
             'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
             'quizzes' => Quiz::query()
                 ->with('formation:id,title')
                 ->withCount(['questions', 'attempts'])
                 ->when($formationId !== null, fn ($query) => $query->where('formation_id', $formationId))
+                ->when($status === 'active', fn ($query) => $query->where('is_active', true))
+                ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
+                ->when($search !== '', fn ($query) => $query->where('title', 'like', "%{$search}%"))
                 ->orderByDesc('id')
                 ->paginate(20, ['*'], 'quizzes_page')
                 ->withQueryString(),
             'certificates' => Certificate::query()
                 ->with(['user:id,name,email', 'formation:id,title', 'quizAttempt:id,score'])
+                ->when($formationId !== null, fn ($query) => $query->where('formation_id', $formationId))
+                ->when($search !== '', function ($query) use ($search): void {
+                    $query->where(function ($sub) use ($search): void {
+                        $sub->where('certificate_code', 'like', "%{$search}%")
+                            ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
+                    });
+                })
                 ->orderByDesc('issued_at')
                 ->orderByDesc('id')
                 ->paginate(20, ['*'], 'certificates_page')

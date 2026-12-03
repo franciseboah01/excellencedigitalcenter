@@ -72,6 +72,39 @@
             </form>
         </section>
 
+        <form method="get" class="card" style="margin-bottom: 16px;">
+            <input type="hidden" name="tab" value="actualites">
+            <div class="grid" style="align-items: end;">
+                <div>
+                    <label for="filter-news-search">Rechercher</label>
+                    <input id="filter-news-search" name="search" value="{{ $search ?? '' }}" placeholder="Titre de l’actualité...">
+                </div>
+                <div>
+                    <label for="filter-news-type">Type</label>
+                    <select id="filter-news-type" name="type">
+                        <option value="">---------------</option>
+                        <option value="actualite" @selected(($selectedType ?? '') === 'actualite')>Actualité</option>
+                        <option value="offre" @selected(($selectedType ?? '') === 'offre')>Offre</option>
+                        <option value="formation" @selected(($selectedType ?? '') === 'formation')>Formation</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="filter-news-state">Expiration</label>
+                    <select id="filter-news-state" name="state">
+                        <option value="">---------------</option>
+                        <option value="active" @selected(($selectedState ?? '') === 'active')>Active (visible dans l’app)</option>
+                        <option value="expired" @selected(($selectedState ?? '') === 'expired')>Expirée (masquée de l’app)</option>
+                    </select>
+                </div>
+                <div class="actions">
+                    <button type="submit">Filtrer</button>
+                    @if (($search ?? '') !== '' || ($selectedType ?? '') !== '' || ($selectedState ?? '') !== '')
+                        <a class="button secondary" href="{{ route('admin.announcements.index', ['tab' => 'actualites']) }}">Réinitialiser</a>
+                    @endif
+                </div>
+            </div>
+        </form>
+
         <div class="table-wrap">
             <table>
                 <thead>
@@ -249,6 +282,42 @@
                 syncTargetGroups();
             })();
         </script>
+
+        <form method="get" class="card" style="margin-bottom: 16px;">
+            <input type="hidden" name="tab" value="notifications">
+            <div class="grid" style="align-items: end;">
+                <div>
+                    <label for="filter-notif-search">Rechercher</label>
+                    <input id="filter-notif-search" name="search" value="{{ $search ?? '' }}" placeholder="Titre ou client...">
+                </div>
+                <div>
+                    <label for="filter-notif-type">Catégorie</label>
+                    <select id="filter-notif-type" name="type">
+                        <option value="">---------------</option>
+                        <option value="general" @selected(($selectedType ?? '') === 'general')>Général</option>
+                        <option value="formation" @selected(($selectedType ?? '') === 'formation')>Formation</option>
+                        <option value="service" @selected(($selectedType ?? '') === 'service')>Service</option>
+                        <option value="paiement" @selected(($selectedType ?? '') === 'paiement')>Paiement</option>
+                        <option value="demande" @selected(($selectedType ?? '') === 'demande')>Demande</option>
+                        <option value="inscription" @selected(($selectedType ?? '') === 'inscription')>Inscription</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="filter-notif-state">Expiration</label>
+                    <select id="filter-notif-state" name="state">
+                        <option value="">---------------</option>
+                        <option value="active" @selected(($selectedState ?? '') === 'active')>Active</option>
+                        <option value="expired" @selected(($selectedState ?? '') === 'expired')>Expirée</option>
+                    </select>
+                </div>
+                <div class="actions">
+                    <button type="submit">Filtrer</button>
+                    @if (($search ?? '') !== '' || ($selectedType ?? '') !== '' || ($selectedState ?? '') !== '')
+                        <a class="button secondary" href="{{ route('admin.announcements.index', ['tab' => 'notifications']) }}">Réinitialiser</a>
+                    @endif
+                </div>
+            </div>
+        </form>
 
         <div class="table-wrap">
             <table>
