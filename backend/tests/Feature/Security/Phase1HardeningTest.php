@@ -45,6 +45,8 @@ class Phase1HardeningTest extends TestCase
 
     public function test_admin_must_setup_2fa_on_first_login_and_then_pass_totp_challenge(): void
     {
+        config(['security.admin_2fa_enabled' => true]);
+
         $admin = User::factory()->create([
             'email' => 'sec.admin@example.com',
             'password' => 'StrongAdmin#2026!',

@@ -19,6 +19,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Authentification 2FA TOTP pour /admin
+    |--------------------------------------------------------------------------
+    | Désactivé par défaut (mettre ADMIN_2FA_ENABLED=true pour réactiver).
+    */
+    'admin_2fa_enabled' => (bool) env('ADMIN_2FA_ENABLED', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Nombre maximal de jetons Sanctum actifs par utilisateur
     |--------------------------------------------------------------------------
     */

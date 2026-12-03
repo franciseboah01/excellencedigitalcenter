@@ -174,6 +174,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('configuration.certificate.update');
         Route::put('/configuration/securite', [ConfigurationController::class, 'updateSecurity'])
             ->name('configuration.security.update');
+        Route::post('/configuration/maintenance/purge-accounts', [ConfigurationController::class, 'purgeTestAccounts'])
+            ->name('configuration.maintenance.purge-accounts');
         Route::get('/actualites', [AnnouncementController::class, 'index'])
             ->name('announcements.index');
         Route::post('/actualites', [AnnouncementController::class, 'storeAnnouncement'])

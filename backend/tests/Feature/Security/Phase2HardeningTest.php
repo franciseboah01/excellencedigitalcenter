@@ -220,4 +220,67 @@ class Phase2HardeningTest extends TestCase
     {
         $this->artisan('security:check')->assertFailed();
     }
+
+    public function test_maintenance_tab_can_force_purge_test_client_with_pending_payments_and_logs_audit(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
+        ]);
+        $admin->role = User::ROLE_ADMIN;
+        $admin->save();
+
+        $module = Module::create(['name' => 'TestMod', 'slug' => 'testmod', 'is_active' => true]);
+        $formation = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Test Form',
+            'slug' => 'test-form',
+            'description' => 'Desc.',
+            'duration' => '2 semaines',
+            'price' => 15000,
+            'is_active' => true,
+        ]);
+
+        $testClient = User::factory()->create(['email' => 'compte.test@example.com']);
+        $enrollment = $testClient->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => 'en_attente',
+        ]);
+        Storage::disk('local')->put('payment-proofs/test-purge.jpg', 'img');
+        $payment = FormationPayment::create([
+            'user_id' => $testClient->id,
+            'formation_enrollment_id' => $enrollment->id,
+            'type' => FormationPayment::TYPE_TOTAL,
+            'amount' => 15000,
+            'fee_amount' => 0,
+            'total_amount' => 15000,
+            'currency' => 'XOF',
+            'provider' => 'Wave',
+            'provider_transaction_id' => 'TX-PURGE-1',
+            'status' => FormationPayment::STATUS_PENDING,
+            'proof_path' => 'payment-proofs/test-purge.jpg',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.configuration.index', ['tab' => 'maintenance']))
+            ->assertOk()
+            ->assertSee('compte.test@example.com');
+
+        $this->actingAs($admin)
+            ->post(route('admin.configuration.maintenance.purge-accounts'), [
+                'user_ids' => [$testClient->id],
+                'actions' => ['delete_payments', 'delete_enrollments', 'delete_service_requests', 'delete_account'],
+            ])
+            ->assertRedirect(route('admin.configuration.index', ['tab' => 'maintenance']));
+
+        $this->assertDatabaseMissing('users', ['id' => $testClient->id]);
+        $this->assertDatabaseMissing($payment->getTable(), ['id' => $payment->id]);
+        Storage::disk('local')->assertMissing('payment-proofs/test-purge.jpg');
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'maintenance.accounts_purged',
+            'category' => AuditLog::CATEGORY_USER,
+        ]);
+    }
 }

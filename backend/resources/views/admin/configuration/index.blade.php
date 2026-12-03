@@ -41,6 +41,12 @@
         >
             Sécurité
         </a>
+        <a
+            class="tab-link {{ $activeTab === 'maintenance' ? 'active' : '' }}"
+            href="{{ route('admin.configuration.index', ['tab' => 'maintenance']) }}"
+        >
+            Nettoyage
+        </a>
     </nav>
 
     @if ($activeTab === 'contact')
@@ -458,6 +464,105 @@
                     <button type="submit">Enregistrer</button>
                 </div>
             </form>
+        </section>
+    @elseif ($activeTab === 'maintenance')
+        <section class="card">
+            <h2 style="margin-top: 0;">Nettoyage de comptes de test &amp; données liées</h2>
+            <p class="muted" style="margin-top: 0;">
+                Permet de supprimer définitivement des comptes clients de test même s’ils possèdent des formations, demandes ou paiements en cours ou en attente.
+                <strong>Chaque suppression est intégralement tracée dans le journal d’audit.</strong>
+                Les comptes Administrateurs, Formateurs et Super Admin sont automatiquement protégés.
+            </p>
+
+            @if ($errors->any())
+                <div class="error" style="margin-bottom: 14px;">{{ $errors->first() }}</div>
+            @endif
+
+            @if ($clientAccounts->isEmpty())
+                <p class="muted">Aucun compte client trouvé.</p>
+            @else
+                <form
+                    method="post"
+                    action="{{ route('admin.configuration.maintenance.purge-accounts') }}"
+                    data-confirm="Confirmez-vous l’exécution irréversible des actions de nettoyage cochées sur les comptes sélectionnés ? Une trace complète sera enregistrée dans le journal d’audit."
+                    data-confirm-title="Exécuter le nettoyage ?"
+                    data-confirm-button="Supprimer définitivement"
+                    data-confirm-variant="danger"
+                >
+                    @csrf
+
+                    <div class="field" style="background: rgba(239, 68, 68, .08); border: 1px solid rgba(239, 68, 68, .3); border-radius: 10px; padding: 14px; margin-bottom: 18px;">
+                        <label style="margin-bottom: 10px; color: #fca5a5;">1. Cochez les actions à exécuter :</label>
+                        <div style="display: grid; gap: 8px;">
+                            <label style="font-weight: 400; display: flex; align-items: center; gap: 8px; margin: 0;">
+                                <input type="checkbox" name="actions[]" value="delete_payments" checked style="width: auto; margin: 0;">
+                                Supprimer les paiements (en attente, refusés, validés) et leurs captures privées
+                            </label>
+                            <label style="font-weight: 400; display: flex; align-items: center; gap: 8px; margin: 0;">
+                                <input type="checkbox" name="actions[]" value="delete_enrollments" checked style="width: auto; margin: 0;">
+                                Supprimer les inscriptions aux formations, progressions, quiz et certificats
+                            </label>
+                            <label style="font-weight: 400; display: flex; align-items: center; gap: 8px; margin: 0;">
+                                <input type="checkbox" name="actions[]" value="delete_service_requests" checked style="width: auto; margin: 0;">
+                                Supprimer les demandes de services et leurs pièces jointes
+                            </label>
+                            <label style="font-weight: 600; display: flex; align-items: center; gap: 8px; margin: 0; color: #fca5a5;">
+                                <input type="checkbox" name="actions[]" value="delete_account" checked style="width: auto; margin: 0;">
+                                Supprimer définitivement le(s) compte(s) utilisateur(s) sélectionné(s)
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>2. Sélectionnez le(s) compte(s) client(s) à nettoyer :</label>
+                        <div style="overflow-x: auto;">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="width: 36px;">Choix</th>
+                                        <th>Client</th>
+                                        <th>Formations</th>
+                                        <th>Demandes</th>
+                                        <th>Paiements</th>
+                                        <th>État</th>
+                                        <th>Créé le</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($clientAccounts as $client)
+                                        <tr>
+                                            <td>
+                                                <input type="checkbox" name="user_ids[]" value="{{ $client->id }}" style="width: auto; margin: 0;">
+                                            </td>
+                                            <td>
+                                                <strong>{{ $client->name }}</strong><br>
+                                                <span class="muted">{{ $client->email }}</span>
+                                            </td>
+                                            <td>{{ $client->formation_enrollments_count }}</td>
+                                            <td>{{ $client->service_requests_count }}</td>
+                                            <td>{{ $client->payments_count }}</td>
+                                            <td>
+                                                @if ($client->anonymized_at)
+                                                    <span class="badge inactive">Anonymisé</span>
+                                                @elseif ($client->is_active)
+                                                    <span class="badge active">Actif</span>
+                                                @else
+                                                    <span class="badge inactive">Suspendu</span>
+                                                @endif
+                                            </td>
+                                            <td>{{ $client->created_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="actions" style="margin-top: 16px;">
+                        <button type="submit" class="danger">Exécuter les suppressions cochées</button>
+                    </div>
+                </form>
+            @endif
         </section>
     @endif
 @endsection

@@ -80,6 +80,14 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<FormationPayment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(FormationPayment::class);
+    }
+
+    /**
      * Modules assigned to this instructor (role = formateur).
      *
      * @return BelongsToMany<Module, $this>

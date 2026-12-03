@@ -50,13 +50,15 @@ class EnsureAdmin
 
         $routeName = (string) ($request->route()?->getName() ?? '');
 
-        // Imposer la configuration 2FA TOTP avant tout accès au back-office.
+        // Imposer la configuration 2FA TOTP uniquement si le 2FA admin est activé.
         $isTwoFactorRoute = $routeName === 'admin.logout' || str_starts_with($routeName, 'admin.two-factor.');
-        $mustSetupTwoFactor = $request->session()->get('admin_2fa_setup_required', false)
-            || (! app()->runningUnitTests() && ! $user->hasTwoFactorEnabled());
+        if (config('security.admin_2fa_enabled', false)) {
+            $mustSetupTwoFactor = $request->session()->get('admin_2fa_setup_required', false)
+                || (! app()->runningUnitTests() && ! $user->hasTwoFactorEnabled());
 
-        if ($mustSetupTwoFactor && ! $user->hasTwoFactorEnabled() && ! $isTwoFactorRoute) {
-            return redirect()->route('admin.two-factor.setup');
+            if ($mustSetupTwoFactor && ! $user->hasTwoFactorEnabled() && ! $isTwoFactorRoute) {
+                return redirect()->route('admin.two-factor.setup');
+            }
         }
 
         if ($routeName !== '' && ! $isTwoFactorRoute) {

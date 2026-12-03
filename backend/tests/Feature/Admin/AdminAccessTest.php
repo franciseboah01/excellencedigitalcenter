@@ -46,6 +46,7 @@ class AdminAccessTest extends TestCase
         $admin = User::factory()->create([
             'email' => 'admin@example.com',
             'password' => 'admin-password',
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
         ]);
         $admin->role = 'admin';
         $admin->save();
@@ -73,9 +74,9 @@ class AdminAccessTest extends TestCase
         $this->post('/admin/login', [
             'email' => strtoupper($admin->email),
             'password' => 'admin-password',
-        ])->assertRedirect(route('admin.two-factor.setup'));
+        ])->assertRedirect(route('admin.dashboard'));
 
-        $this->get(route('admin.two-factor.setup'))->assertOk()->assertSee('Activation obligatoire du 2FA');
+        $this->get('/admin')->assertOk()->assertSee('Tableau de bord');
     }
 
     public function test_admin_can_create_catalog_records_with_validated_data(): void
@@ -952,20 +953,20 @@ class AdminAccessTest extends TestCase
             ->get(route('admin.payments.index'))
             ->assertForbidden();
 
-        // Super Admin and Formateur can both log in via /admin/login (2FA setup required on first login)
+        // Super Admin and Formateur can both log in via /admin/login directly (2FA disabled by default)
         auth('web')->logout();
         $superAdmin->password = 'SuperAdminLogin123!';
         $superAdmin->save();
         $this->post(route('admin.login.store'), [
             'email' => $superAdmin->email,
             'password' => 'SuperAdminLogin123!',
-        ])->assertRedirect(route('admin.two-factor.setup'));
+        ])->assertRedirect(route('admin.dashboard'));
 
         auth('web')->logout();
         $this->post(route('admin.login.store'), [
             'email' => $formateur->email,
             'password' => 'SuperSecretFormateur123!',
-        ])->assertRedirect(route('admin.two-factor.setup'));
+        ])->assertRedirect(route('admin.dashboard'));
     }
 
     private function createAdmin(): User

@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Excellence Digital Center · Former • Créer • Réussir')</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <meta name="description" content="@yield('meta_description', 'Excellence Digital Center (EDC) — Formations pratiques, services numériques et accompagnement digital en Côte d’Ivoire.')">
     <style>
         :root {

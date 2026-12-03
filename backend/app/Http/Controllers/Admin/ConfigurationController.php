@@ -5,9 +5,23 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
 use App\Models\AuditLog;
+use App\Models\AuthVerificationCode;
+use App\Models\Certificate;
+use App\Models\ClientMessage;
+use App\Models\ClientNotification;
+use App\Models\CourseResourceProgress;
+use App\Models\DeviceToken;
+use App\Models\FormationEnrollment;
+use App\Models\FormationPayment;
+use App\Models\QuizAttempt;
+use App\Models\ServiceRequest;
+use App\Models\User;
+use App\Support\SessionInvalidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ConfigurationController extends Controller
@@ -15,9 +29,18 @@ class ConfigurationController extends Controller
     public function index(Request $request): View
     {
         $activeTab = $request->query('tab', 'contact');
-        if (! in_array($activeTab, ['contact', 'paiement', 'quiz', 'certificat', 'securite'], true)) {
+        if (! in_array($activeTab, ['contact', 'paiement', 'quiz', 'certificat', 'securite', 'maintenance'], true)) {
             $activeTab = 'contact';
         }
+
+        $clientAccounts = $activeTab === 'maintenance'
+            ? User::query()
+                ->where('role', User::ROLE_CLIENT)
+                ->withCount(['formationEnrollments', 'serviceRequests', 'payments'])
+                ->orderByDesc('created_at')
+                ->limit(200)
+                ->get(['id', 'name', 'email', 'is_active', 'anonymized_at', 'created_at'])
+            : collect();
 
         return view('admin.configuration.index', [
             'activeTab' => $activeTab,
@@ -26,6 +49,7 @@ class ConfigurationController extends Controller
             'quiz' => AppSetting::quizSettings(),
             'certificate' => AppSetting::certificateSettings(),
             'auth' => AppSetting::authSettings(),
+            'clientAccounts' => $clientAccounts,
         ]);
     }
 
@@ -125,6 +149,166 @@ class ConfigurationController extends Controller
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'securite'])
             ->with('success', 'Les paramètres d’inscription ont été enregistrés.');
+    }
+
+    public function purgeTestAccounts(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'user_ids' => ['required', 'array', 'min:1'],
+            'user_ids.*' => ['integer', 'exists:users,id'],
+            'actions' => ['required', 'array', 'min:1'],
+            'actions.*' => [Rule::in([
+                'delete_payments',
+                'delete_enrollments',
+                'delete_service_requests',
+                'delete_account',
+            ])],
+        ], [
+            'user_ids.required' => 'Sélectionnez au moins un compte client à nettoyer.',
+            'actions.required' => 'Cochez au moins une action de nettoyage à exécuter.',
+        ]);
+
+        $actions = array_values(array_unique($validated['actions']));
+        $deleteAccount = in_array('delete_account', $actions, true);
+        $deletePayments = $deleteAccount || in_array('delete_payments', $actions, true);
+        $deleteEnrollments = $deleteAccount || in_array('delete_enrollments', $actions, true);
+        $deleteRequests = $deleteAccount || in_array('delete_service_requests', $actions, true);
+
+        $targets = User::query()
+            ->whereIn('id', $validated['user_ids'])
+            ->where('role', User::ROLE_CLIENT)
+            ->get();
+
+        if ($targets->isEmpty()) {
+            return redirect()
+                ->route('admin.configuration.index', ['tab' => 'maintenance'])
+                ->withErrors(['maintenance' => 'Aucun compte client valide sélectionné (les comptes administrateurs/formateurs sont protégés).']);
+        }
+
+        $stats = [
+            'payments' => 0,
+            'enrollments' => 0,
+            'service_requests' => 0,
+            'accounts' => 0,
+        ];
+        $targetSummaries = [];
+
+        DB::transaction(function () use (
+            $targets,
+            $deletePayments,
+            $deleteEnrollments,
+            $deleteRequests,
+            $deleteAccount,
+            &$stats,
+            &$targetSummaries
+        ): void {
+            foreach ($targets as $user) {
+                $targetSummaries[] = [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                ];
+
+                if ($deletePayments) {
+                    FormationPayment::query()
+                        ->where('user_id', $user->id)
+                        ->get()
+                        ->each(function (FormationPayment $payment) use (&$stats): void {
+                            $payment->delete();
+                            $stats['payments']++;
+                        });
+                }
+
+                if ($deleteEnrollments) {
+                    $enrollmentIds = FormationEnrollment::query()
+                        ->where('user_id', $user->id)
+                        ->pluck('id');
+
+                    if ($enrollmentIds->isNotEmpty()) {
+                        FormationPayment::query()
+                            ->whereIn('formation_enrollment_id', $enrollmentIds)
+                            ->get()
+                            ->each(function (FormationPayment $payment) use (&$stats): void {
+                                $payment->delete();
+                                $stats['payments']++;
+                            });
+                    }
+
+                    CourseResourceProgress::query()->where('user_id', $user->id)->delete();
+                    Certificate::query()->where('user_id', $user->id)->delete();
+                    QuizAttempt::query()->where('user_id', $user->id)->delete();
+                    $stats['enrollments'] += FormationEnrollment::query()->where('user_id', $user->id)->delete();
+                }
+
+                if ($deleteRequests) {
+                    $requestIds = ServiceRequest::query()
+                        ->where('user_id', $user->id)
+                        ->pluck('id');
+
+                    if ($requestIds->isNotEmpty()) {
+                        FormationPayment::query()
+                            ->whereIn('service_request_id', $requestIds)
+                            ->get()
+                            ->each(function (FormationPayment $payment) use (&$stats): void {
+                                $payment->delete();
+                                $stats['payments']++;
+                            });
+                    }
+
+                    ServiceRequest::query()
+                        ->where('user_id', $user->id)
+                        ->get()
+                        ->each(function (ServiceRequest $sr) use (&$stats): void {
+                            $sr->delete();
+                            $stats['service_requests']++;
+                        });
+                }
+
+                if ($deleteAccount) {
+                    $user->tokens()->delete();
+                    SessionInvalidator::invalidateForUser($user);
+                    DeviceToken::query()->where('user_id', $user->id)->delete();
+                    AuthVerificationCode::query()->where('user_id', $user->id)->delete();
+                    ClientNotification::query()->where('user_id', $user->id)->delete();
+                    ClientMessage::query()->where('user_id', $user->id)->delete();
+                    $user->delete();
+                    $stats['accounts']++;
+                }
+            }
+        });
+
+        AuditLog::record(
+            $request,
+            'maintenance.accounts_purged',
+            AuditLog::CATEGORY_USER,
+            sprintf(
+                'Nettoyage manuel (%d compte(s) traité(s)) : %d paiement(s), %d inscription(s), %d demande(s), %d compte(s) supprimé(s).',
+                count($targetSummaries),
+                $stats['payments'],
+                $stats['enrollments'],
+                $stats['service_requests'],
+                $stats['accounts'],
+            ),
+            null,
+            [
+                'actions' => $actions,
+                'stats' => $stats,
+                'targets' => $targetSummaries,
+            ],
+        );
+
+        return redirect()
+            ->route('admin.configuration.index', ['tab' => 'maintenance'])
+            ->with(
+                'success',
+                sprintf(
+                    'Nettoyage terminé et journalisé : %d paiement(s), %d inscription(s), %d demande(s), %d compte(s) supprimé(s).',
+                    $stats['payments'],
+                    $stats['enrollments'],
+                    $stats['service_requests'],
+                    $stats['accounts'],
+                )
+            );
     }
 
     public function updateQuiz(Request $request): RedirectResponse

@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Administration EDC')</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <style>
         :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f0f1a; color: #f3f4f6; }
         * { box-sizing: border-box; }
@@ -396,6 +397,21 @@
 
     <script nonce="{{ $cspNonce ?? '' }}">
         (function () {
+            // Accordéon sur le menu latéral : ouvrir un groupe referme les autres.
+            const sidebarGroups = Array.from(document.querySelectorAll('.sidebar-group'));
+            sidebarGroups.forEach(function (group) {
+                group.addEventListener('toggle', function () {
+                    if (!group.open) {
+                        return;
+                    }
+                    sidebarGroups.forEach(function (other) {
+                        if (other !== group && other.open) {
+                            other.open = false;
+                        }
+                    });
+                });
+            });
+
             const dialog = document.getElementById('edc-confirm-dialog');
             if (!dialog || typeof dialog.showModal !== 'function') {
                 return;

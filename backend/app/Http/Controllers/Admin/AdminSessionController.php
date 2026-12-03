@@ -122,28 +122,43 @@ class AdminSessionController extends Controller
 
         $this->lockout->clear('admin', $email, $ip);
 
-        // Si le 2FA est déjà activé : exiger le défi TOTP avant d'ouvrir la session.
-        if ($user->hasTwoFactorEnabled()) {
-            $request->session()->regenerate();
-            $request->session()->put('admin_2fa_pending_user_id', $user->id);
+        if (config('security.admin_2fa_enabled', false)) {
+            // Si le 2FA est déjà activé : exiger le défi TOTP avant d'ouvrir la session.
+            if ($user->hasTwoFactorEnabled()) {
+                $request->session()->regenerate();
+                $request->session()->put('admin_2fa_pending_user_id', $user->id);
 
-            return redirect()->route('admin.two-factor.challenge');
+                return redirect()->route('admin.two-factor.challenge');
+            }
+
+            // Première connexion sans 2FA : ouvrir la session mais forcer la configuration 2FA.
+            Auth::login($user);
+            $request->session()->regenerate();
+            $request->session()->put('admin_2fa_setup_required', true);
+
+            AuditLog::record(
+                $request,
+                'auth.login_success',
+                AuditLog::CATEGORY_AUTH,
+                "Connexion admin réussie pour {$user->email} (configuration 2FA requise).",
+                $user
+            );
+
+            return redirect()->route('admin.two-factor.setup');
         }
 
-        // Première connexion sans 2FA : ouvrir la session mais forcer la configuration 2FA.
         Auth::login($user);
         $request->session()->regenerate();
-        $request->session()->put('admin_2fa_setup_required', true);
 
         AuditLog::record(
             $request,
             'auth.login_success',
             AuditLog::CATEGORY_AUTH,
-            "Connexion admin réussie pour {$user->email} (configuration 2FA requise).",
+            "Connexion admin réussie pour {$user->email}.",
             $user
         );
 
-        return redirect()->route('admin.two-factor.setup');
+        return redirect()->intended(route(self::landingRouteFor($user)));
     }
 
     public function destroy(Request $request): RedirectResponse

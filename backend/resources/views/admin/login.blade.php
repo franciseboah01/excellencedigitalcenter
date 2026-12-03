@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Connexion administrateur · EDC</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <style>
         :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0f0f1a; color: #f3f4f6; }
         * { box-sizing: border-box; }
