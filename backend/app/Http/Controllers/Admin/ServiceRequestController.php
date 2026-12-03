@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Service;
 use App\Models\ServiceRequest;
 use App\Services\NotificationDispatcher;
@@ -98,6 +99,14 @@ class ServiceRequestController extends Controller
 
         $this->applyStatus($serviceRequest, $validated['status'], $dispatcher);
 
+        AuditLog::record(
+            $request,
+            'service_request.status_changed',
+            AuditLog::CATEGORY_OPERATION,
+            "Demande #{$serviceRequest->id} passée au statut « ".(self::STATUS_LABELS[$validated['status']] ?? $validated['status']).' ».',
+            $serviceRequest,
+        );
+
         return back()->with('success', 'Le statut de la demande a été mis à jour.');
     }
 
@@ -129,6 +138,14 @@ class ServiceRequestController extends Controller
                 'demande',
             );
         }
+
+        AuditLog::record(
+            $request,
+            'service_request.quote_updated',
+            AuditLog::CATEGORY_OPERATION,
+            "Montant de la demande #{$serviceRequest->id} (« {$serviceTitle} ») fixé à {$formatted} FCFA.",
+            $serviceRequest,
+        );
 
         return back()->with('success', 'Le montant du service a été enregistré.');
     }
@@ -182,6 +199,15 @@ class ServiceRequestController extends Controller
         }
 
         $count = $requests->count();
+
+        AuditLog::record(
+            $request,
+            'service_request.bulk_status',
+            AuditLog::CATEGORY_OPERATION,
+            "Mise à jour en masse de {$count} demande(s) vers « ".(self::STATUS_LABELS[$targetStatus] ?? $targetStatus).' ».',
+            null,
+            ['count' => $count, 'target_status' => $targetStatus],
+        );
 
         return back()->with('success', "{$count} demande(s) mise(s) à jour en masse.");
     }

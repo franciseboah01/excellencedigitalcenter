@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
+use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -49,6 +50,13 @@ class ConfigurationController extends Controller
             AppSetting::KEY_CONTACT_ADDRESS => $validated['address'] ?? null,
         ]);
 
+        AuditLog::record(
+            $request,
+            'config.contact_updated',
+            AuditLog::CATEGORY_CONFIG,
+            'Mise à jour des coordonnées de contact EDC.',
+        );
+
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'contact'])
             ->with('success', 'Les informations de contact ont été enregistrées.');
@@ -74,6 +82,13 @@ class ConfigurationController extends Controller
             AppSetting::KEY_PAYMENT_INSTRUCTIONS => $validated['instructions'] ?? null,
         ]);
 
+        AuditLog::record(
+            $request,
+            'config.payment_updated',
+            AuditLog::CATEGORY_CONFIG,
+            "Mise à jour de la configuration paiement ({$validated['provider_name']}, frais {$validated['fee_percent']}%).",
+        );
+
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'paiement'])
             ->with('success', 'Les paramètres de paiement ont été enregistrés.');
@@ -88,6 +103,13 @@ class ConfigurationController extends Controller
         AppSetting::putMany([
             AppSetting::KEY_AUTH_REQUIRE_EMAIL_VERIFICATION => ((bool) $validated['require_email_verification']) ? '1' : '0',
         ]);
+
+        AuditLog::record(
+            $request,
+            'config.security_updated',
+            AuditLog::CATEGORY_CONFIG,
+            'Modification du mode d’inscription : '.(((bool) $validated['require_email_verification']) ? 'avec code e-mail' : 'sans code (automatique)').'.',
+        );
 
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'securite'])
@@ -114,6 +136,13 @@ class ConfigurationController extends Controller
             AppSetting::KEY_QUIZ_MAX_ATTEMPTS => (string) $validated['max_attempts'],
             AppSetting::KEY_QUIZ_COOLDOWN_MINUTES => (string) $validated['cooldown_minutes'],
         ]);
+
+        AuditLog::record(
+            $request,
+            'config.quiz_updated',
+            AuditLog::CATEGORY_CONFIG,
+            "Mise à jour de la configuration des quiz (seuil {$validated['default_passing_score']}%, durée {$validated['default_duration_minutes']} min).",
+        );
 
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'quiz'])
@@ -153,6 +182,13 @@ class ConfigurationController extends Controller
             AppSetting::KEY_CERT_AUTO_ISSUE => $validated['auto_issue'] ? '1' : '0',
             AppSetting::KEY_CERT_SHOW_SCORE => $validated['show_score'] ? '1' : '0',
         ]);
+
+        AuditLog::record(
+            $request,
+            'config.certificate_updated',
+            AuditLog::CATEGORY_CONFIG,
+            'Mise à jour de la configuration des certificats.',
+        );
 
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'certificat'])

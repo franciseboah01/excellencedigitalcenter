@@ -23,6 +23,7 @@
                     <option value="">---------------</option>
                     <option value="client" @selected(($role ?? '') === 'client')>Client</option>
                     <option value="admin" @selected(($role ?? '') === 'admin')>Administrateur</option>
+                    <option value="super_admin" @selected(($role ?? '') === 'super_admin')>Super Admin</option>
                 </select>
             </div>
             <div>
@@ -76,7 +77,11 @@
                                 @endif
                             </div>
                         </td>
-                        <td>{{ $user->role === 'admin' ? 'Administrateur' : 'Client' }}</td>
+                        <td>
+                            <span class="badge {{ $user->role === 'super_admin' ? 'active' : '' }}">
+                                {{ $user->roleLabel() }}
+                            </span>
+                        </td>
                         <td>
                             <span class="badge {{ $user->is_active ? 'active' : 'inactive' }}">
                                 {{ $user->is_active ? 'Actif' : 'Suspendu' }}

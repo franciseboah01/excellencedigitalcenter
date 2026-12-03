@@ -41,9 +41,9 @@
         <div class="field">
             <label for="role">Rôle</label>
             @if ($isCurrentUser)
-                <input type="hidden" name="role" value="admin">
+                <input type="hidden" name="role" value="{{ $user->role }}">
                 <select id="role" disabled>
-                    <option value="admin" selected>Administrateur</option>
+                    <option value="{{ $user->role }}" selected>{{ $user->roleLabel() }}</option>
                 </select>
                 <p class="muted" style="margin: 6px 0 0; font-size: .88rem;">Vous ne pouvez pas modifier votre propre rôle.</p>
             @else
@@ -52,6 +52,9 @@
                     <option value="">---------------</option>
                     <option value="client" @selected($selectedRole === 'client')>Client</option>
                     <option value="admin" @selected($selectedRole === 'admin')>Administrateur</option>
+                    @if (auth()->user()?->isSuperAdmin())
+                        <option value="super_admin" @selected($selectedRole === 'super_admin')>Super Admin</option>
+                    @endif
                 </select>
             @endif
             @error('role')

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AppSetting;
+use App\Models\AuditLog;
 use App\Models\Certificate;
 use App\Models\Formation;
 use App\Models\FormationPayment;
@@ -101,6 +102,15 @@ class PaymentController extends Controller
 
         $count = $pendingPayments->count();
 
+        AuditLog::record(
+            $request,
+            'payment.bulk_approved',
+            AuditLog::CATEGORY_PAYMENT,
+            "Validation en masse de {$count} paiement(s).",
+            null,
+            ['count' => $count],
+        );
+
         return back()->with('success', "{$count} paiement(s) validé(s) en masse.");
     }
 
@@ -145,6 +155,17 @@ class PaymentController extends Controller
         if ($client !== null) {
             $this->notifyClient($payment, $client, $isApproved, $dispatcher);
         }
+
+        $targetLabel = $payment->formationEnrollment?->formation?->title
+            ?? $payment->serviceRequest?->service?->title
+            ?? 'Paiement';
+        AuditLog::record(
+            $request,
+            $isApproved ? 'payment.approved' : 'payment.rejected',
+            AuditLog::CATEGORY_PAYMENT,
+            ($isApproved ? 'Validation' : 'Refus').' du paiement #'.$payment->id.' ('.number_format($payment->amount, 0, ',', ' ').' FCFA) pour « '.$targetLabel.' ».',
+            $payment,
+        );
 
         return back()->with(
             'success',

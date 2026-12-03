@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminSessionController;
 use App\Http\Controllers\Admin\AnnouncementController;
+use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\CourseResourceController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\ServiceRequestController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\CertificatePublicController;
+use App\Http\Middleware\EnsureSuperAdmin;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -114,5 +116,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('announcements.notifications.send');
         Route::post('/actualites/messages', [AnnouncementController::class, 'sendMessage'])
             ->name('announcements.messages.send');
+
+        Route::middleware(EnsureSuperAdmin::class)->group(function (): void {
+            Route::get('/audit', [AuditLogController::class, 'index'])
+                ->name('audit.index');
+        });
     });
 });

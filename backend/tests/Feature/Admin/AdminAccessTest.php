@@ -807,6 +807,40 @@ class AdminAccessTest extends TestCase
             ->assertJsonPath('data.0.payment_summary.remaining_amount', 15000);
     }
 
+    public function test_super_admin_can_access_audit_logs_and_admin_cannot_modify_super_admin(): void
+    {
+        $admin = $this->createAdmin();
+        $superAdmin = User::factory()->create(['is_active' => true]);
+        $superAdmin->role = User::ROLE_SUPER_ADMIN;
+        $superAdmin->save();
+
+        // Standard admin cannot access /admin/audit
+        $this->actingAs($admin)
+            ->get(route('admin.audit.index'))
+            ->assertForbidden();
+
+        // Standard admin cannot suspend a super admin
+        $this->actingAs($admin)
+            ->patch(route('admin.users.status', $superAdmin), ['is_active' => '0'])
+            ->assertForbidden();
+
+        // Super admin updates config -> recorded in audit_logs and visible on /admin/audit
+        $this->actingAs($superAdmin)
+            ->put(route('admin.configuration.security.update'), ['require_email_verification' => '1'])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $superAdmin->id,
+            'action' => 'config.security_updated',
+            'category' => 'configuration',
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.audit.index'))
+            ->assertOk()
+            ->assertSee('config.security_updated');
+    }
+
     private function createAdmin(): User
     {
         $admin = User::factory()->create(['is_active' => true]);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,10 @@ class UserController extends Controller
                         ->orWhere('phone', 'like', "%{$search}%");
                 });
             })
-            ->when(in_array($role, ['client', 'admin'], true), fn ($q) => $q->where('role', $role))
+            ->when(
+                in_array($role, [User::ROLE_CLIENT, User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN], true),
+                fn ($q) => $q->where('role', $role),
+            )
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
             ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
             ->when($verified === 'yes', fn ($q) => $q->whereNotNull('email_verified_at'))
@@ -52,12 +56,17 @@ class UserController extends Controller
             'email' => Str::lower(trim((string) $request->input('email'))),
         ]);
 
-        $minPasswordLength = $request->input('role') === 'admin' ? 12 : 8;
+        $allowedRoles = $request->user()->isSuperAdmin()
+            ? [User::ROLE_CLIENT, User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN]
+            : [User::ROLE_CLIENT, User::ROLE_ADMIN];
+
+        $isPrivileged = in_array($request->input('role'), [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN], true);
+        $minPasswordLength = $isPrivileged ? 12 : 8;
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
-            'role' => ['required', Rule::in(['client', 'admin'])],
+            'role' => ['required', Rule::in($allowedRoles)],
             'password' => ['required', 'string', 'min:'.$minPasswordLength, 'confirmed'],
             'is_active' => ['required', 'boolean'],
         ], [
@@ -66,7 +75,7 @@ class UserController extends Controller
             'email.required' => 'L’adresse e-mail est obligatoire.',
             'email.email' => 'Saisissez une adresse e-mail valide.',
             'email.unique' => 'Cette adresse e-mail est déjà utilisée.',
-            'role.in' => 'Le rôle sélectionné est invalide.',
+            'role.in' => 'Le rôle sélectionné est invalide ou réservé au Super Admin.',
             'password.required' => 'Le mot de passe est obligatoire.',
             'password.min' => $minPasswordLength === 12
                 ? 'Le mot de passe administrateur doit contenir au moins 12 caractères.'
@@ -82,15 +91,27 @@ class UserController extends Controller
         $user->is_active = (bool) $validated['is_active'];
         $user->save();
 
+        AuditLog::record(
+            $request,
+            'user.created',
+            AuditLog::CATEGORY_USER,
+            "Création du compte {$user->name} ({$user->email}) avec le rôle {$user->roleLabel()}.",
+            $user,
+        );
+
         return redirect()
             ->route('admin.users.index')
-            ->with('success', $user->role === 'admin'
-                ? 'Le compte administrateur a été créé.'
-                : 'Le compte utilisateur a été créé.');
+            ->with('success', $user->role === User::ROLE_CLIENT
+                ? 'Le compte utilisateur a été créé.'
+                : 'Le compte administrateur a été créé.');
     }
 
-    public function edit(User $user): View
+    public function edit(Request $request, User $user): View
     {
+        if ($user->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Seul un Super Administrateur peut modifier ce compte.');
+        }
+
         return view('admin.users.form', [
             'user' => $user,
         ]);
@@ -98,17 +119,26 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        if ($user->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Seul un Super Administrateur peut modifier ce compte.');
+        }
+
         $request->merge([
             'email' => Str::lower(trim((string) $request->input('email'))),
         ]);
 
+        $allowedRoles = $request->user()->isSuperAdmin()
+            ? [User::ROLE_CLIENT, User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN]
+            : [User::ROLE_CLIENT, User::ROLE_ADMIN];
+
         $targetRole = $request->input('role', $user->role);
-        $minPasswordLength = $targetRole === 'admin' ? 12 : 8;
+        $isPrivileged = in_array($targetRole, [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN], true);
+        $minPasswordLength = $isPrivileged ? 12 : 8;
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'role' => ['required', Rule::in(['client', 'admin'])],
+            'role' => ['required', Rule::in($allowedRoles)],
             'password' => ['nullable', 'string', 'min:'.$minPasswordLength, 'confirmed'],
             'is_active' => ['required', 'boolean'],
         ], [
@@ -117,14 +147,14 @@ class UserController extends Controller
             'email.required' => 'L’adresse e-mail est obligatoire.',
             'email.email' => 'Saisissez une adresse e-mail valide.',
             'email.unique' => 'Cette adresse e-mail est déjà utilisée.',
-            'role.in' => 'Le rôle sélectionné est invalide.',
+            'role.in' => 'Le rôle sélectionné est invalide ou réservé au Super Admin.',
             'password.min' => $minPasswordLength === 12
                 ? 'Le mot de passe administrateur doit contenir au moins 12 caractères.'
                 : 'Le mot de passe doit contenir au moins 8 caractères.',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
         ]);
 
-        if ($request->user()->is($user) && ($validated['role'] !== 'admin' || ! (bool) $validated['is_active'])) {
+        if ($request->user()->is($user) && ($validated['role'] !== $user->role || ! (bool) $validated['is_active'])) {
             return back()
                 ->withInput()
                 ->withErrors([
@@ -132,6 +162,7 @@ class UserController extends Controller
                 ]);
         }
 
+        $oldRole = $user->role;
         $user->name = $validated['name'];
         $user->email = $validated['email'];
         $user->role = $validated['role'];
@@ -146,6 +177,14 @@ class UserController extends Controller
         if (! $user->is_active) {
             $user->tokens()->delete();
         }
+
+        AuditLog::record(
+            $request,
+            'user.updated',
+            AuditLog::CATEGORY_USER,
+            "Mise à jour du compte {$user->name} ({$user->email}) — rôle : {$oldRole} → {$user->role}.",
+            $user,
+        );
 
         return redirect()
             ->route('admin.users.index')
@@ -176,9 +215,17 @@ class UserController extends Controller
         $admin->name = $validated['name'];
         $admin->email = $validated['email'];
         $admin->password = $validated['password'];
-        $admin->role = 'admin';
+        $admin->role = User::ROLE_ADMIN;
         $admin->is_active = true;
         $admin->save();
+
+        AuditLog::record(
+            $request,
+            'user.admin_created',
+            AuditLog::CATEGORY_USER,
+            "Création du compte administrateur {$admin->name} ({$admin->email}).",
+            $admin,
+        );
 
         return redirect()
             ->route('admin.users.index')
@@ -187,6 +234,10 @@ class UserController extends Controller
 
     public function updateStatus(Request $request, User $user): RedirectResponse
     {
+        if ($user->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Seul un Super Administrateur peut modifier ce compte.');
+        }
+
         if ($request->user()->is($user)) {
             return back()->withErrors([
                 'user' => 'Vous ne pouvez pas modifier le statut de votre propre compte.',
@@ -204,10 +255,18 @@ class UserController extends Controller
             $user->tokens()->delete();
         }
 
+        AuditLog::record(
+            $request,
+            'user.status_changed',
+            AuditLog::CATEGORY_USER,
+            ($user->is_active ? 'Réactivation' : 'Suspension')." du compte {$user->name} ({$user->email}).",
+            $user,
+        );
+
         return back()->with('success', 'Le statut du compte a été mis à jour.');
     }
 
-    public function verifyEmail(User $user): RedirectResponse
+    public function verifyEmail(Request $request, User $user): RedirectResponse
     {
         if ($user->email_verified_at !== null) {
             return back()->with('success', 'L’adresse e-mail de ce compte est déjà vérifiée.');
@@ -215,11 +274,23 @@ class UserController extends Controller
 
         $user->forceFill(['email_verified_at' => now()])->save();
 
+        AuditLog::record(
+            $request,
+            'user.email_verified',
+            AuditLog::CATEGORY_USER,
+            "Validation manuelle de l’e-mail pour {$user->name} ({$user->email}).",
+            $user,
+        );
+
         return back()->with('success', "L’adresse e-mail de {$user->name} a été validée manuellement.");
     }
 
     public function destroy(Request $request, User $user): RedirectResponse
     {
+        if ($user->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Seul un Super Administrateur peut supprimer ce compte.');
+        }
+
         if ($request->user()->is($user)) {
             return back()->withErrors([
                 'user' => 'Vous ne pouvez pas supprimer votre propre compte.',
@@ -232,8 +303,19 @@ class UserController extends Controller
             ]);
         }
 
+        $summary = "{$user->name} ({$user->email})";
+        $userId = $user->id;
         $user->tokens()->delete();
         $user->delete();
+
+        AuditLog::record(
+            $request,
+            'user.deleted',
+            AuditLog::CATEGORY_USER,
+            "Suppression du compte {$summary}.",
+            null,
+            ['deleted_user_id' => $userId],
+        );
 
         return redirect()
             ->route('admin.users.index')

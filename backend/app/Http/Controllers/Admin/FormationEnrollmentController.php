@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Formation;
 use App\Models\FormationEnrollment;
 use App\Services\NotificationDispatcher;
@@ -91,6 +92,14 @@ class FormationEnrollmentController extends Controller
 
         $this->applyStatus($formationEnrollment, $validated['status'], $dispatcher);
 
+        AuditLog::record(
+            $request,
+            'enrollment.status_changed',
+            AuditLog::CATEGORY_OPERATION,
+            "Inscription #{$formationEnrollment->id} passée au statut « ".(self::STATUS_LABELS[$validated['status']] ?? $validated['status']).' ».',
+            $formationEnrollment,
+        );
+
         return back()->with('success', 'Le statut de l’inscription a été mis à jour.');
     }
 
@@ -126,6 +135,15 @@ class FormationEnrollmentController extends Controller
         }
 
         $count = $enrollments->count();
+
+        AuditLog::record(
+            $request,
+            'enrollment.bulk_status',
+            AuditLog::CATEGORY_OPERATION,
+            "Mise à jour en masse de {$count} inscription(s) vers « ".(self::STATUS_LABELS[$validated['target_status']] ?? $validated['target_status']).' ».',
+            null,
+            ['count' => $count, 'target_status' => $validated['target_status']],
+        );
 
         return back()->with('success', "{$count} inscription(s) mise(s) à jour en masse.");
     }

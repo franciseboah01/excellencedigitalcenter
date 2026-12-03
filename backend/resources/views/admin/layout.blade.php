@@ -207,11 +207,18 @@
                 <a class="sidebar-link {{ request()->routeIs('admin.payments.*') ? 'current' : '' }}" href="{{ route('admin.payments.index') }}">Paiements</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.announcements.*') ? 'current' : '' }}" href="{{ route('admin.announcements.index') }}">Actualités &amp; Notifs</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.configuration.*') ? 'current' : '' }}" href="{{ route('admin.configuration.index') }}">Configuration</a>
+                @if (auth()->user()?->isSuperAdmin())
+                    <a class="sidebar-link {{ request()->routeIs('admin.audit.*') ? 'current' : '' }}" href="{{ route('admin.audit.index') }}">Journal d’audit</a>
+                @endif
             </nav>
 
             <div class="sidebar-footer">
                 @auth
-                    <p class="sidebar-user" title="{{ auth()->user()->email }}">{{ auth()->user()->name }}</p>
+                    <p class="sidebar-user" title="{{ auth()->user()->email }}">
+                        {{ auth()->user()->name }}
+                        <br>
+                        <span class="badge active" style="font-size: .72rem; margin-top: 4px;">{{ auth()->user()->roleLabel() }}</span>
+                    </p>
                 @endauth
                 <form
                     method="post"
