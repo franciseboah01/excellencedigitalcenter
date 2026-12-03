@@ -6,6 +6,10 @@ use App\Jobs\SendFcmPushJob;
 use App\Mail\VerificationCodeMail;
 use App\Models\Category;
 use App\Models\DeviceToken;
+use App\Models\Formation;
+use App\Models\FormationEnrollment;
+use App\Models\FormationPayment;
+use App\Models\Module;
 use App\Models\Service;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
@@ -208,5 +212,81 @@ class SecurityAndAttachmentsTest extends TestCase
             return $job->tokens === ['fake-fcm-device-token-123']
                 && $job->title === 'Paiement validé';
         });
+    }
+
+    public function test_video_sessions_are_only_visible_to_paid_enrolled_learners(): void
+    {
+        $admin = User::factory()->create(['is_active' => true]);
+        $admin->role = User::ROLE_SUPER_ADMIN;
+        $admin->save();
+
+        $module = Module::create(['name' => 'Dev', 'slug' => 'dev', 'is_active' => true]);
+        $formation = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Flutter Pro',
+            'slug' => 'flutter-pro',
+            'description' => 'Formation Flutter.',
+            'price' => 30000,
+            'duration' => '6 semaines',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.video-sessions.store'), [
+                'formation_id' => $formation->id,
+                'title' => 'Live #1 Architecture',
+                'platform' => 'google_meet',
+                'meeting_url' => 'https://meet.google.com/abc-defg-hij',
+                'scheduled_at' => now()->addDay()->format('Y-m-d\TH:i'),
+                'duration_minutes' => 90,
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.video-sessions.index'));
+
+        auth('web')->logout();
+        $this->app['auth']->forgetGuards();
+
+        // Unpaid enrolled client gets empty list
+        $unpaidClient = User::factory()->create();
+        $unpaidClient->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+        $unpaidToken = $unpaidClient->createToken('mobile')->plainTextToken;
+
+        $this->withToken($unpaidToken)
+            ->getJson('/api/v1/visioconferences')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->app['auth']->forgetGuards();
+
+        // Paid client (even partial 1st payment) sees the session
+        $paidClient = User::factory()->create();
+        $enrollment = $paidClient->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+        FormationPayment::create([
+            'user_id' => $paidClient->id,
+            'formation_enrollment_id' => $enrollment->id,
+            'type' => FormationPayment::TYPE_PARTIAL,
+            'amount' => 10000,
+            'fee_amount' => 100,
+            'total_amount' => 10100,
+            'currency' => 'XOF',
+            'provider' => 'Wave',
+            'provider_transaction_id' => 'VISIO-PAY-001',
+            'status' => FormationPayment::STATUS_PAID,
+            'paid_at' => now(),
+        ]);
+        $paidToken = $paidClient->createToken('mobile')->plainTextToken;
+
+        $this->withToken($paidToken)
+            ->getJson('/api/v1/visioconferences')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Live #1 Architecture')
+            ->assertJsonPath('data.0.platform_label', 'Google Meet');
     }
 }

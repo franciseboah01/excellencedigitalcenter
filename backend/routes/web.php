@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\ServiceRequestController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\VideoSessionController;
 use App\Http\Controllers\CertificatePublicController;
 use App\Http\Middleware\EnsureSuperAdmin;
 use Illuminate\Support\Facades\Route;
@@ -80,6 +81,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->parameters(['cours' => 'course'])
             ->except('show')
             ->names('courses');
+        Route::resource('visioconferences', VideoSessionController::class)
+            ->parameters(['visioconferences' => 'videoSession'])
+            ->except('show')
+            ->names('video-sessions');
         Route::resource('quiz', QuizController::class)
             ->parameters(['quiz' => 'quiz'])
             ->except('show')

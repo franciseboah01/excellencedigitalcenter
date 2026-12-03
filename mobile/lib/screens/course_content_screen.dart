@@ -5,8 +5,10 @@ import '../models/course_content.dart';
 import '../services/course_content_api.dart';
 import '../services/quiz_api.dart';
 import '../services/token_storage.dart';
+import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
 import 'quiz_screen.dart';
+import 'video_sessions_screen.dart';
 
 class CourseContentScreen extends StatefulWidget {
   const CourseContentScreen({
@@ -124,6 +126,21 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       appBar: AppBar(
         title: Text('Cours : ${widget.formationTitle}'),
         actions: [
+          IconButton(
+            tooltip: 'Visioconférences',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => VideoSessionsScreen(
+                    api: VideoSessionsApi(),
+                    formationId: widget.formationId,
+                    formationTitle: widget.formationTitle,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.videocam_outlined),
+          ),
           IconButton(
             tooltip: 'Actualiser',
             onPressed: _loadCourse,

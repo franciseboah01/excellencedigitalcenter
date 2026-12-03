@@ -62,7 +62,11 @@ void main() {
     final formationSummary = find.byKey(
       const Key('dashboard-formations-summary'),
     );
-    await tester.ensureVisible(formationSummary);
+    await tester.scrollUntilVisible(
+      formationSummary,
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(formationSummary);
     await tester.pumpAndSettle();

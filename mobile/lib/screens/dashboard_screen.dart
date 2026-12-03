@@ -15,6 +15,7 @@ import '../services/payment_api.dart';
 import '../services/push_notifications_service.dart';
 import '../services/quiz_api.dart';
 import '../services/service_requests_api.dart';
+import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
 import 'certificates_screen.dart';
 import 'edit_profile_screen.dart';
@@ -23,6 +24,7 @@ import 'my_formations_screen.dart';
 import 'payment_history_screen.dart';
 import 'service_request_form_screen.dart';
 import 'service_requests_screen.dart';
+import 'video_sessions_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -471,6 +473,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 title: 'Mes certificats',
                 subtitle: 'Consultez et téléchargez vos certificats obtenus',
                 onTap: _openCertificates,
+              ),
+              const SizedBox(height: 10),
+              _QuickActionTile(
+                key: const Key('dashboard-video-sessions-button'),
+                icon: Icons.videocam_rounded,
+                iconBg: EdcColors.primaryBlue.withValues(alpha: 0.12),
+                iconColor: EdcColors.primaryBlue,
+                title: 'Visioconférences',
+                subtitle: 'Rejoignez vos séances en direct (Meet, Zoom, Jitsi)',
+                onTap: _openVideoSessions,
               ),
             ],
           ),
@@ -1914,6 +1926,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => CertificatesScreen(api: QuizApi()),
+      ),
+    );
+  }
+
+  void _openVideoSessions() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VideoSessionsScreen(api: VideoSessionsApi()),
       ),
     );
   }
