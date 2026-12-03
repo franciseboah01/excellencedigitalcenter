@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\AccountAnonymizer;
 use App\Support\PasswordPolicy;
 use App\Support\SessionInvalidator;
+use App\Support\SqlSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -30,10 +31,11 @@ class UserController extends Controller
                 fn ($q) => $q->where('role', User::ROLE_CLIENT),
             )
             ->when($search !== '', function ($query) use ($search): void {
-                $query->where(function ($query) use ($search): void {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%");
+                $pattern = SqlSearch::containsPattern($search);
+                $query->where(function ($query) use ($pattern): void {
+                    $query->where('name', 'like', $pattern)
+                        ->orWhere('email', 'like', $pattern)
+                        ->orWhere('phone', 'like', $pattern);
                 });
             })
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
@@ -62,16 +64,21 @@ class UserController extends Controller
 
         $allowedRoles = $request->user()->isSuperAdmin()
             ? [User::ROLE_CLIENT, User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN]
-            : [User::ROLE_CLIENT, User::ROLE_ADMIN];
+            : [User::ROLE_CLIENT];
 
         $isPrivileged = in_array($request->input('role'), [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN], true);
+        if ($isPrivileged && ! $request->user()->isSuperAdmin()) {
+            abort(403, 'Seul un Super Administrateur peut créer un compte administrateur.');
+        }
+
         $minPasswordLength = $isPrivileged ? 12 : 8;
+        $passwordRules = $isPrivileged ? PasswordPolicy::admin() : PasswordPolicy::client();
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in($allowedRoles)],
-            'password' => ['required', 'string', 'min:'.$minPasswordLength, 'confirmed'],
+            'password' => ['required', 'confirmed', ...$passwordRules],
             'is_active' => ['required', 'boolean'],
         ], [
             'name.required' => 'Le nom est obligatoire.',
@@ -112,9 +119,7 @@ class UserController extends Controller
 
     public function edit(Request $request, User $user): View
     {
-        if ($user->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
-            abort(403, 'Seul un Super Administrateur peut modifier ce compte.');
-        }
+        $this->authorize('update', $user);
 
         return view('admin.users.form', [
             'user' => $user,
@@ -123,9 +128,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
-        if ($user->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
-            abort(403, 'Seul un Super Administrateur peut modifier ce compte.');
-        }
+        $this->authorize('update', $user);
 
         $request->merge([
             'email' => Str::lower(trim((string) $request->input('email'))),
@@ -133,7 +136,7 @@ class UserController extends Controller
 
         $allowedRoles = $request->user()->isSuperAdmin()
             ? [User::ROLE_CLIENT, User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN]
-            : [User::ROLE_CLIENT, User::ROLE_ADMIN];
+            : [User::ROLE_CLIENT];
 
         $targetRole = $request->input('role', $user->role);
         $isPrivileged = in_array($targetRole, [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN], true);
@@ -220,6 +223,8 @@ class UserController extends Controller
 
     public function storeAdmin(Request $request): RedirectResponse
     {
+        $this->authorize('createAdmin', User::class);
+
         $request->merge([
             'email' => Str::lower(trim((string) $request->input('email'))),
         ]);
@@ -261,9 +266,7 @@ class UserController extends Controller
 
     public function updateStatus(Request $request, User $user): RedirectResponse
     {
-        if ($user->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
-            abort(403, 'Seul un Super Administrateur peut modifier ce compte.');
-        }
+        $this->authorize('update', $user);
 
         if ($request->user()->is($user)) {
             return back()->withErrors([
@@ -315,15 +318,13 @@ class UserController extends Controller
 
     public function destroy(Request $request, User $user, AccountAnonymizer $anonymizer): RedirectResponse
     {
-        if ($user->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
-            abort(403, 'Seul un Super Administrateur peut supprimer ce compte.');
-        }
-
         if ($request->user()->is($user)) {
             return back()->withErrors([
                 'user' => 'Vous ne pouvez pas supprimer votre propre compte.',
             ]);
         }
+
+        $this->authorize('delete', $user);
 
         $summary = "{$user->name} ({$user->email})";
         $userId = $user->id;

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\FaqItem;
+use App\Support\SqlSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,7 +19,7 @@ class FaqItemController extends Controller
         $status = $request->string('status')->trim()->toString();
 
         $items = FaqItem::query()
-            ->when($search !== '', fn ($q) => $q->where('question', 'like', "%{$search}%")->orWhere('answer', 'like', "%{$search}%"))
+            ->when($search !== '', fn ($q) => $q->where('question', 'like', SqlSearch::containsPattern($search))->orWhere('answer', 'like', SqlSearch::containsPattern($search)))
             ->when($category !== '', fn ($q) => $q->where('category', $category))
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
             ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))

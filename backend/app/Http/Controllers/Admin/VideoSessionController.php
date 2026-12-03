@@ -8,6 +8,7 @@ use App\Models\Formation;
 use App\Models\FormationEnrollment;
 use App\Models\VideoSession;
 use App\Services\NotificationDispatcher;
+use App\Support\SqlSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -26,7 +27,7 @@ class VideoSessionController extends Controller
         $sessions = VideoSession::query()
             ->with('formation:id,title')
             ->when($assignedIds !== null, fn ($q) => $q->whereIn('formation_id', $assignedIds))
-            ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
+            ->when($search !== '', fn ($q) => $q->where('title', 'like', SqlSearch::containsPattern($search)))
             ->when($formationId !== null, fn ($q) => $q->where('formation_id', $formationId))
             ->when($state === 'upcoming', fn ($q) => $q->where('is_active', true)->where('scheduled_at', '>=', now()->subHour()))
             ->when($state === 'past', fn ($q) => $q->where('scheduled_at', '<', now()->subHour()))

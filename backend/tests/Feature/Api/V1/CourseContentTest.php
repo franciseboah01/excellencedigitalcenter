@@ -17,7 +17,10 @@ class CourseContentTest extends TestCase
 
     public function test_admin_can_manage_course_resources(): void
     {
-        $admin = User::factory()->create(['is_active' => true]);
+        $admin = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
+        ]);
         $admin->role = 'admin';
         $admin->save();
 

@@ -126,7 +126,10 @@ class SecurityAndAttachmentsTest extends TestCase
 
         $this->assertNotNull($response->json('data.attachment_url'));
 
-        $admin = User::factory()->create(['is_active' => true]);
+        $admin = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
+        ]);
         $admin->role = 'admin';
         $admin->save();
 
@@ -156,7 +159,10 @@ class SecurityAndAttachmentsTest extends TestCase
     public function test_admin_can_allow_registration_without_code_and_manually_verify_user(): void
     {
         Mail::fake();
-        $admin = User::factory()->create(['is_active' => true]);
+        $admin = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
+        ]);
         $admin->role = 'admin';
         $admin->save();
 

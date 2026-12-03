@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../models/service_request_entry.dart';
+import 'idempotency_key.dart';
 import 'token_storage.dart';
 
 class ServiceRequestApiException implements Exception {
@@ -103,6 +104,7 @@ class ServiceRequestsApi {
     final request = http.MultipartRequest('POST', uri)
       ..headers['Accept'] = 'application/json'
       ..headers['Authorization'] = 'Bearer $token'
+      ..headers['Idempotency-Key'] = IdempotencyKey.generate()
       ..fields['service_id'] = serviceId.toString()
       ..fields['description'] = description
       ..files.add(

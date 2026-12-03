@@ -8,6 +8,7 @@ use App\Models\Module;
 use App\Models\User;
 use App\Support\PasswordPolicy;
 use App\Support\SessionInvalidator;
+use App\Support\SqlSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -33,8 +34,8 @@ class AdminAccountController extends Controller
             ->with('assignedModules:id,name')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($sub) use ($search): void {
-                    $sub->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                    $sub->where('name', 'like', SqlSearch::containsPattern($search))
+                        ->orWhere('email', 'like', SqlSearch::containsPattern($search));
                 });
             })
             ->when(

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CourseResource;
 use App\Models\Formation;
+use App\Support\SqlSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -28,7 +29,7 @@ class CourseResourceController extends Controller
             ->when(array_key_exists($section, CourseResource::SECTION_LABELS), fn ($query) => $query->where('section', $section))
             ->when($status === 'active', fn ($query) => $query->where('is_active', true))
             ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
-            ->when($search !== '', fn ($query) => $query->where('title', 'like', "%{$search}%"))
+            ->when($search !== '', fn ($query) => $query->where('title', 'like', SqlSearch::containsPattern($search)))
             ->orderBy('formation_id')
             ->orderBy('sort_order')
             ->orderBy('id')

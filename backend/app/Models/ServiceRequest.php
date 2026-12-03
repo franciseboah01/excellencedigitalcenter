@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
 #[Fillable(['service_id', 'description', 'attachment_path', 'attachment_name', 'quoted_price', 'status'])]
@@ -87,6 +88,15 @@ class ServiceRequest extends Model
             'remaining_amount' => $remainingAmount,
             'is_fully_paid' => $paidAmount >= (int) $totalPrice,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (self $request): void {
+            if (is_string($request->attachment_path) && trim($request->attachment_path) !== '') {
+                Storage::disk('local')->delete($request->attachment_path);
+            }
+        });
     }
 
     public function attachmentUrl(): ?string

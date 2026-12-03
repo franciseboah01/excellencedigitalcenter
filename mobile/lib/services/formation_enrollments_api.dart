@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../models/formation_enrollment.dart';
+import 'idempotency_key.dart';
 import 'token_storage.dart';
 
 class FormationEnrollmentApiException implements Exception {
@@ -87,6 +88,7 @@ class FormationEnrollmentsApi {
     final headers = <String, String>{
       'Accept': 'application/json',
       'Authorization': 'Bearer $token',
+      if (method == 'POST') 'Idempotency-Key': IdempotencyKey.generate(),
       if (body != null) 'Content-Type': 'application/json',
     };
     final uri = Uri.parse('${ApiConfig.baseUrl}/inscriptions-formations');

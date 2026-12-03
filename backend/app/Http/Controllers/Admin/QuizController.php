@@ -8,6 +8,7 @@ use App\Models\Certificate;
 use App\Models\Formation;
 use App\Models\Quiz;
 use App\Models\QuizQuestion;
+use App\Support\SqlSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -42,7 +43,7 @@ class QuizController extends Controller
                 ->when($formationId !== null, fn ($query) => $query->where('formation_id', $formationId))
                 ->when($status === 'active', fn ($query) => $query->where('is_active', true))
                 ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
-                ->when($search !== '', fn ($query) => $query->where('title', 'like', "%{$search}%"))
+                ->when($search !== '', fn ($query) => $query->where('title', 'like', SqlSearch::containsPattern($search)))
                 ->orderByDesc('id')
                 ->paginate(20, ['*'], 'quizzes_page')
                 ->withQueryString(),
@@ -52,8 +53,8 @@ class QuizController extends Controller
                 ->when($formationId !== null, fn ($query) => $query->where('formation_id', $formationId))
                 ->when($search !== '', function ($query) use ($search): void {
                     $query->where(function ($sub) use ($search): void {
-                        $sub->where('certificate_code', 'like', "%{$search}%")
-                            ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
+                        $sub->where('certificate_code', 'like', SqlSearch::containsPattern($search))
+                            ->orWhereHas('user', fn ($u) => $u->where('name', 'like', SqlSearch::containsPattern($search))->orWhere('email', 'like', SqlSearch::containsPattern($search)));
                     });
                 })
                 ->orderByDesc('issued_at')

@@ -35,12 +35,29 @@ class ExportController extends Controller
         'audit_logs' => 'Journal d’audit (Super Admin)',
     ];
 
+    public const MAX_EXPORT_ROWS = 5000;
+
+    /**
+     * Section requise pour autoriser l'export de chaque jeu de données.
+     *
+     * @var array<string, string>
+     */
+    private const DATASET_REQUIRED_SECTION = [
+        'clients' => 'users',
+        'admins' => 'admins',
+        'payments' => 'payments',
+        'enrollments' => 'formation_enrollments',
+        'service_requests' => 'service_requests',
+        'formations' => 'formations',
+        'services' => 'services',
+        'certificates' => 'quizzes',
+        'video_sessions' => 'video_sessions',
+        'audit_logs' => 'audit',
+    ];
+
     public function index(Request $request): View
     {
-        $datasets = self::DATASETS;
-        if (! $request->user()->isSuperAdmin()) {
-            unset($datasets['audit_logs']);
-        }
+        $datasets = $this->allowedDatasetsFor($request->user());
 
         return view('admin.exports.index', [
             'datasets' => $datasets,
@@ -50,10 +67,7 @@ class ExportController extends Controller
 
     public function download(Request $request): StreamedResponse
     {
-        $allowedKeys = array_keys(self::DATASETS);
-        if (! $request->user()->isSuperAdmin()) {
-            $allowedKeys = array_values(array_diff($allowedKeys, ['audit_logs']));
-        }
+        $allowedKeys = array_keys($this->allowedDatasetsFor($request->user()));
 
         $validated = $request->validate([
             'dataset' => ['required', Rule::in($allowedKeys)],
@@ -72,6 +86,7 @@ class ExportController extends Controller
         $status = trim((string) ($validated['status'] ?? ''));
 
         [$headers, $rows] = $this->buildDataset($dataset, $from, $to, $formationId, $status);
+        $rows = array_slice($rows, 0, self::MAX_EXPORT_ROWS);
 
         AuditLog::record(
             $request,
@@ -91,14 +106,54 @@ class ExportController extends Controller
             }
             // UTF-8 BOM for clean accent display in Microsoft Excel
             fwrite($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, $headers, ';');
+            fputcsv($handle, array_map([self::class, 'sanitizeCsvCell'], $headers), ';');
             foreach ($rows as $row) {
-                fputcsv($handle, $row, ';');
+                fputcsv($handle, array_map([self::class, 'sanitizeCsvCell'], $row), ';');
             }
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    /**
+     * Neutralise les formules Excel/LibreOffice (CSV injection).
+     */
+    public static function sanitizeCsvCell(mixed $value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        $str = (string) $value;
+        if ($str === '') {
+            return '';
+        }
+
+        $firstChar = $str[0];
+        if (in_array($firstChar, ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$str;
+        }
+
+        return $str;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function allowedDatasetsFor(User $user): array
+    {
+        $result = [];
+        foreach (self::DATASETS as $key => $label) {
+            $requiredSection = self::DATASET_REQUIRED_SECTION[$key] ?? 'exports';
+            if ($user->isSuperAdmin() || $user->canAccessAdminSection($requiredSection)) {
+                $result[$key] = $label;
+            }
+        }
+
+        return $result;
     }
 
     /**

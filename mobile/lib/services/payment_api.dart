@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../models/payment_models.dart';
+import 'idempotency_key.dart';
 import 'token_storage.dart';
 
 class PaymentApiException implements Exception {
@@ -114,6 +115,7 @@ class PaymentApi {
     );
     request.headers['Accept'] = 'application/json';
     request.headers['Authorization'] = 'Bearer $token';
+    request.headers['Idempotency-Key'] = IdempotencyKey.generate();
     request.fields['target_type'] = targetType;
     request.fields['target_id'] = targetId.toString();
     request.fields['amount'] = amount.toString();

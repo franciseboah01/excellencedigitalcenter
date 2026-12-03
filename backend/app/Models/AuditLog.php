@@ -20,6 +20,8 @@ use Illuminate\Support\Str;
     'description',
     'metadata',
     'ip_address',
+    'previous_hash',
+    'entry_hash',
     'created_at',
 ])]
 class AuditLog extends Model
@@ -75,7 +77,9 @@ class AuditLog extends Model
         // Ne jamais enregistrer de mot de passe ou secret dans les métadonnées.
         unset($metadata['password'], $metadata['password_confirmation'], $metadata['secret'], $metadata['token']);
 
-        static::create([
+        $createdAt = now();
+        $previousHash = static::query()->orderByDesc('id')->value('entry_hash');
+        $payload = [
             'user_id' => $actor?->id,
             'actor_name' => $actor?->name ?? 'Système',
             'actor_role' => $actor?->role ?? 'system',
@@ -86,8 +90,12 @@ class AuditLog extends Model
             'description' => $description,
             'metadata' => $metadata !== [] ? $metadata : null,
             'ip_address' => $request->ip(),
-            'created_at' => now(),
-        ]);
+            'previous_hash' => $previousHash,
+            'created_at' => $createdAt,
+        ];
+        $payload['entry_hash'] = self::computeHash($payload);
+
+        static::create($payload);
 
         if ($category === self::CATEGORY_AUTH) {
             Log::channel('security')->info($action, [
@@ -99,6 +107,35 @@ class AuditLog extends Model
                 'metadata' => $metadata,
             ]);
         }
+    }
+
+    /**
+     * Calcule l'empreinte SHA-256 chaînée d'une entrée d'audit.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function computeHash(array $data): string
+    {
+        $created = $data['created_at'] ?? null;
+        $createdStr = $created instanceof \DateTimeInterface
+            ? $created->format('Y-m-d H:i:s')
+            : (string) $created;
+
+        $canonical = json_encode([
+            'previous_hash' => $data['previous_hash'] ?? null,
+            'user_id' => $data['user_id'] ?? null,
+            'actor_name' => $data['actor_name'] ?? null,
+            'actor_role' => $data['actor_role'] ?? null,
+            'action' => $data['action'] ?? null,
+            'category' => $data['category'] ?? null,
+            'subject_type' => $data['subject_type'] ?? null,
+            'subject_id' => $data['subject_id'] ?? null,
+            'description' => $data['description'] ?? null,
+            'ip_address' => $data['ip_address'] ?? null,
+            'created_at' => $createdStr,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return hash('sha256', (string) $canonical);
     }
 
     protected function casts(): array
