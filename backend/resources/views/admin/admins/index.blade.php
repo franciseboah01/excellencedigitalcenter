@@ -49,7 +49,7 @@
                 <tr>
                     <th>Membre</th>
                     <th>Rôle</th>
-                    <th>Onglets autorisés / Formations</th>
+                    <th>Onglets autorisés / Modules</th>
                     <th>État</th>
                     <th>Actions</th>
                 </tr>
@@ -83,11 +83,11 @@
 
                             @if ($account->role === 'formateur')
                                 <div style="margin-top:6px;font-size:.82rem;">
-                                    <span class="muted">Formations assignées :</span>
-                                    @if ($account->assignedFormations->isEmpty())
-                                        <span class="error">Aucune formation assignée</span>
+                                    <span class="muted">Modules assignés :</span>
+                                    @if ($account->assignedModules->isEmpty())
+                                        <span class="error">Aucun module assigné</span>
                                     @else
-                                        <strong>{{ $account->assignedFormations->pluck('title')->join(', ') }}</strong>
+                                        <strong>{{ $account->assignedModules->pluck('name')->join(', ') }}</strong>
                                     @endif
                                 </div>
                             @endif

@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
-use App\Models\Formation;
+use App\Models\Module;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +22,7 @@ class AdminAccountController extends Controller
 
         $admins = User::query()
             ->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_INSTRUCTOR])
-            ->with('assignedFormations:id,title')
+            ->with('assignedModules:id,name')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($sub) use ($search): void {
                     $sub->where('name', 'like', "%{$search}%")
@@ -55,8 +55,8 @@ class AdminAccountController extends Controller
             'account' => null,
             'sections' => User::ADMIN_SECTIONS,
             'instructorDefaults' => User::INSTRUCTOR_DEFAULT_SECTIONS,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
-            'assignedFormationIds' => [],
+            'modules' => Module::query()->withCount('formations')->orderBy('name')->get(['id', 'name']),
+            'assignedModuleIds' => [],
         ]);
     }
 
@@ -78,8 +78,8 @@ class AdminAccountController extends Controller
             'is_active' => ['required', 'boolean'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => [Rule::in(array_keys(User::ADMIN_SECTIONS))],
-            'formation_ids' => ['nullable', 'array'],
-            'formation_ids.*' => ['integer', 'exists:formations,id'],
+            'module_ids' => ['nullable', 'array'],
+            'module_ids.*' => ['integer', 'exists:modules,id'],
         ], [
             'name.required' => 'Le nom est obligatoire.',
             'email.required' => 'L’adresse e-mail est obligatoire.',
@@ -102,7 +102,7 @@ class AdminAccountController extends Controller
         $account->save();
 
         if ($account->role === User::ROLE_INSTRUCTOR) {
-            $account->assignedFormations()->sync($validated['formation_ids'] ?? []);
+            $account->assignedModules()->sync($validated['module_ids'] ?? []);
         }
 
         AuditLog::record(
@@ -111,7 +111,7 @@ class AdminAccountController extends Controller
             AuditLog::CATEGORY_USER,
             "Création du compte {$account->roleLabel()} {$account->name} ({$account->email}).",
             $account,
-            ['permissions' => $permissions, 'formation_ids' => $validated['formation_ids'] ?? []],
+            ['permissions' => $permissions, 'module_ids' => $validated['module_ids'] ?? []],
         );
 
         return redirect()
@@ -129,8 +129,8 @@ class AdminAccountController extends Controller
             'account' => $adminAccount,
             'sections' => User::ADMIN_SECTIONS,
             'instructorDefaults' => User::INSTRUCTOR_DEFAULT_SECTIONS,
-            'formations' => Formation::query()->orderBy('title')->get(['id', 'title']),
-            'assignedFormationIds' => $adminAccount->assignedFormationIds(),
+            'modules' => Module::query()->withCount('formations')->orderBy('name')->get(['id', 'name']),
+            'assignedModuleIds' => $adminAccount->assignedModuleIds(),
         ]);
     }
 
@@ -156,8 +156,8 @@ class AdminAccountController extends Controller
             'is_active' => ['required', 'boolean'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => [Rule::in(array_keys(User::ADMIN_SECTIONS))],
-            'formation_ids' => ['nullable', 'array'],
-            'formation_ids.*' => ['integer', 'exists:formations,id'],
+            'module_ids' => ['nullable', 'array'],
+            'module_ids.*' => ['integer', 'exists:modules,id'],
         ], [
             'password.min' => 'Le mot de passe d’un compte d’équipe doit contenir au moins 12 caractères.',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
@@ -186,9 +186,9 @@ class AdminAccountController extends Controller
         $adminAccount->save();
 
         if ($adminAccount->role === User::ROLE_INSTRUCTOR) {
-            $adminAccount->assignedFormations()->sync($validated['formation_ids'] ?? []);
+            $adminAccount->assignedModules()->sync($validated['module_ids'] ?? []);
         } else {
-            $adminAccount->assignedFormations()->detach();
+            $adminAccount->assignedModules()->detach();
         }
 
         if (! $adminAccount->is_active) {
@@ -201,7 +201,7 @@ class AdminAccountController extends Controller
             AuditLog::CATEGORY_USER,
             "Mise à jour du compte {$adminAccount->roleLabel()} {$adminAccount->name} ({$adminAccount->email}).",
             $adminAccount,
-            ['permissions' => $permissions, 'formation_ids' => $validated['formation_ids'] ?? []],
+            ['permissions' => $permissions, 'module_ids' => $validated['module_ids'] ?? []],
         );
 
         return redirect()
@@ -220,6 +220,7 @@ class AdminAccountController extends Controller
         }
 
         $summary = "{$adminAccount->roleLabel()} {$adminAccount->name} ({$adminAccount->email})";
+        $adminAccount->assignedModules()->detach();
         $adminAccount->assignedFormations()->detach();
         $adminAccount->tokens()->delete();
         $adminAccount->delete();

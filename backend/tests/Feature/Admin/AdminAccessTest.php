@@ -847,9 +847,10 @@ class AdminAccessTest extends TestCase
         $superAdmin->role = User::ROLE_SUPER_ADMIN;
         $superAdmin->save();
 
-        $module = Module::create(['name' => 'Tech', 'slug' => 'tech', 'is_active' => true]);
+        $moduleA = Module::create(['name' => 'Tech', 'slug' => 'tech', 'is_active' => true]);
+        $moduleB = Module::create(['name' => 'Design', 'slug' => 'design', 'is_active' => true]);
         $formationA = Formation::create([
-            'module_id' => $module->id,
+            'module_id' => $moduleA->id,
             'title' => 'Formation A',
             'slug' => 'formation-a',
             'description' => 'Desc A',
@@ -858,7 +859,7 @@ class AdminAccessTest extends TestCase
             'is_active' => true,
         ]);
         $formationB = Formation::create([
-            'module_id' => $module->id,
+            'module_id' => $moduleB->id,
             'title' => 'Formation B',
             'slug' => 'formation-b',
             'description' => 'Desc B',
@@ -895,7 +896,7 @@ class AdminAccessTest extends TestCase
             ->get(route('admin.configuration.index'))
             ->assertForbidden();
 
-        // 2. Create a formateur assigned ONLY to Formation A
+        // 2. Create a formateur assigned ONLY to Module A (gives access to Formation A, not Formation B)
         $this->actingAs($superAdmin)
             ->post(route('admin.admins.store'), [
                 'name' => 'Formateur Alpha',
@@ -905,7 +906,7 @@ class AdminAccessTest extends TestCase
                 'password_confirmation' => 'SuperSecretFormateur123!',
                 'is_active' => '1',
                 'permissions' => ['dashboard', 'courses', 'quizzes', 'video_sessions'],
-                'formation_ids' => [$formationA->id],
+                'module_ids' => [$moduleA->id],
             ])
             ->assertRedirect(route('admin.admins.index'));
 

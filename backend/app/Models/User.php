@@ -80,7 +80,25 @@ class User extends Authenticatable
     }
 
     /**
-     * Formations assigned to this instructor (role = formateur).
+     * Modules assigned to this instructor (role = formateur).
+     *
+     * @return BelongsToMany<Module, $this>
+     */
+    public function assignedModules(): BelongsToMany
+    {
+        return $this->belongsToMany(Module::class, 'module_instructor')->withTimestamps();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function assignedModuleIds(): array
+    {
+        return $this->assignedModules()->pluck('modules.id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /**
+     * Legacy direct formation assignments (kept for backward compatibility).
      *
      * @return BelongsToMany<Formation, $this>
      */
@@ -90,11 +108,22 @@ class User extends Authenticatable
     }
 
     /**
+     * All formation IDs accessible to this instructor via their assigned modules.
+     *
      * @return list<int>
      */
     public function assignedFormationIds(): array
     {
-        return $this->assignedFormations()->pluck('formations.id')->map(fn ($id) => (int) $id)->all();
+        $moduleIds = $this->assignedModuleIds();
+        if ($moduleIds === []) {
+            return [];
+        }
+
+        return Formation::query()
+            ->whereIn('module_id', $moduleIds)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     /**

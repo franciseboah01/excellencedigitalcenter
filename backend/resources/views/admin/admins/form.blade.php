@@ -4,7 +4,7 @@
 @php($isCurrentUser = $editing && auth()->id() === $account->id)
 @php($selectedRole = old('role', $account?->role ?? 'admin'))
 @php($checkedPermissions = old('permissions', $account?->admin_permissions ?? ($selectedRole === 'formateur' ? $instructorDefaults : array_keys($sections))))
-@php($checkedFormations = array_map('intval', (array) old('formation_ids', $assignedFormationIds)))
+@php($checkedModules = array_map('intval', (array) old('module_ids', $assignedModuleIds)))
 
 @section('title', ($editing ? 'Modifier un compte équipe' : 'Ajouter un administrateur / formateur').' · Administration EDC')
 
@@ -87,23 +87,23 @@
             </div>
 
             <div id="formations-panel" class="card" style="background:#10101d;margin-bottom:18px;">
-                <strong style="font-size:1rem;">Formations assignées au formateur</strong>
+                <strong style="font-size:1rem;">Modules de formation assignés au formateur</strong>
                 <p class="muted" style="margin:4px 0 12px;font-size:.86rem;">
-                    Le formateur ne pourra gérer les cours, quiz et visioconférences que pour les formations cochées ci-dessous.
+                    Le formateur accède automatiquement à toutes les formations (cours, quiz et visioconférences) des modules cochés ci-dessous.
                 </p>
-                @if ($formations->isEmpty())
-                    <p class="muted">Aucune formation disponible.</p>
+                @if ($modules->isEmpty())
+                    <p class="muted">Aucun module de formation disponible.</p>
                 @else
                     <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px;">
-                        @foreach ($formations as $formation)
+                        @foreach ($modules as $module)
                             <label style="display:flex;align-items:center;gap:8px;font-weight:500;margin:0;padding:8px 10px;border:1px solid #34344d;border-radius:8px;background:#1a1a2e;cursor:pointer;">
                                 <input
                                     type="checkbox"
-                                    name="formation_ids[]"
-                                    value="{{ $formation->id }}"
-                                    @checked(in_array($formation->id, $checkedFormations, true))
+                                    name="module_ids[]"
+                                    value="{{ $module->id }}"
+                                    @checked(in_array($module->id, $checkedModules, true))
                                 >
-                                <span>{{ $formation->title }}</span>
+                                <span>{{ $module->name }} <span class="muted" style="font-size:.8rem;">({{ $module->formations_count }} formation{{ $module->formations_count > 1 ? 's' : '' }})</span></span>
                             </label>
                         @endforeach
                     </div>

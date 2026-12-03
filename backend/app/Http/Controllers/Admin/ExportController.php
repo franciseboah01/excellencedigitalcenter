@@ -132,10 +132,10 @@ class ExportController extends Controller
                     ->all(),
             ],
             'admins' => [
-                ['ID', 'Nom', 'E-mail', 'Rôle', 'État', 'Formations assignées', 'Créé le'],
+                ['ID', 'Nom', 'E-mail', 'Rôle', 'État', 'Modules assignés', 'Créé le'],
                 User::query()
                     ->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_INSTRUCTOR])
-                    ->with('assignedFormations:id,title')
+                    ->with('assignedModules:id,name')
                     ->orderBy('name')
                     ->get()
                     ->map(fn (User $u): array => [
@@ -144,7 +144,7 @@ class ExportController extends Controller
                         $u->email,
                         $u->roleLabel(),
                         $u->is_active ? 'Actif' : 'Suspendu',
-                        $u->assignedFormations->pluck('title')->join(', '),
+                        $u->assignedModules->pluck('name')->join(', '),
                         $u->created_at?->format('d/m/Y H:i') ?? '',
                     ])
                     ->all(),
