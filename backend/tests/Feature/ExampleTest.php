@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
+    use RefreshDatabase;
+
     /**
      * A basic test example.
      */
@@ -17,7 +19,7 @@ class ExampleTest extends TestCase
         $response
             ->assertStatus(200)
             ->assertSee('Excellence Digital Center')
-            ->assertSee("Se connecter en tant qu'administrateur", false)
+            ->assertSee('Espace administration')
             ->assertSee(route('admin.login'), false);
     }
 }

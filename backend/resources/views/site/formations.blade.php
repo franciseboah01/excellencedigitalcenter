@@ -1,0 +1,45 @@
+@extends('site.layout')
+
+@section('title', 'Nos formations · Excellence Digital Center')
+
+@section('content')
+    <section class="section">
+        <div class="container">
+            <h1 style="margin-top:0;color:var(--deep);">Nos formations certifiantes</h1>
+            <p class="muted" style="margin-bottom:20px;">Cours accessibles dès le 1er paiement validé, séances en visioconférence, quiz d’évaluation et certificat officiel.</p>
+
+            <div class="chips">
+                <a class="chip {{ $selectedModuleId === null ? 'active' : '' }}" href="{{ route('site.formations') }}">Tous les modules</a>
+                @foreach ($modules as $module)
+                    <a
+                        class="chip {{ $selectedModuleId === $module->id ? 'active' : '' }}"
+                        href="{{ route('site.formations', ['module_id' => $module->id]) }}"
+                    >
+                        {{ $module->name }}
+                    </a>
+                @endforeach
+            </div>
+
+            <div class="grid">
+                @forelse ($formations as $formation)
+                    <article class="card">
+                        <span class="tag">{{ $formation->module?->name ?? 'Formation' }}</span>
+                        <h3>{{ $formation->title }}</h3>
+                        <p class="muted">{{ $formation->description }}</p>
+                        <div class="price">{{ number_format($formation->price, 0, ',', ' ') }} FCFA · {{ $formation->duration }}</div>
+                        @if ($formation->min_payment_amount)
+                            <div class="muted" style="font-size:.85rem;margin-top:4px;">
+                                Paiement en tranches dès {{ number_format($formation->min_payment_amount, 0, ',', ' ') }} FCFA
+                            </div>
+                        @endif
+                        <div style="margin-top:14px;">
+                            <a class="btn" href="{{ route('site.download') }}">S’inscrire dans l’app</a>
+                        </div>
+                    </article>
+                @empty
+                    <div class="card muted">Aucune formation disponible dans ce module pour le moment.</div>
+                @endforelse
+            </div>
+        </div>
+    </section>
+@endsection

@@ -207,6 +207,8 @@
                 <a class="sidebar-link {{ request()->routeIs('admin.formation-enrollments.*') ? 'current' : '' }}" href="{{ route('admin.formation-enrollments.index') }}">Inscriptions</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.payments.*') ? 'current' : '' }}" href="{{ route('admin.payments.index') }}">Paiements</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.announcements.*') ? 'current' : '' }}" href="{{ route('admin.announcements.index') }}">Actualités &amp; Notifs</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.blog.*') ? 'current' : '' }}" href="{{ route('admin.blog.index') }}">Blog</a>
+                <a class="sidebar-link {{ request()->routeIs('admin.faq.*') ? 'current' : '' }}" href="{{ route('admin.faq.index') }}">FAQ</a>
                 <a class="sidebar-link {{ request()->routeIs('admin.configuration.*') ? 'current' : '' }}" href="{{ route('admin.configuration.index') }}">Configuration</a>
                 @if (auth()->user()?->isSuperAdmin())
                     <a class="sidebar-link {{ request()->routeIs('admin.audit.*') ? 'current' : '' }}" href="{{ route('admin.audit.index') }}">Journal d’audit</a>

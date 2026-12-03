@@ -3,10 +3,12 @@
 use App\Http\Controllers\Admin\AdminSessionController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\CourseResourceController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\FaqItemController;
 use App\Http\Controllers\Admin\FormationController;
 use App\Http\Controllers\Admin\FormationEnrollmentController;
 use App\Http\Controllers\Admin\ModuleController;
@@ -17,12 +19,22 @@ use App\Http\Controllers\Admin\ServiceRequestController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VideoSessionController;
 use App\Http\Controllers\CertificatePublicController;
+use App\Http\Controllers\PublicSiteController;
 use App\Http\Middleware\EnsureSuperAdmin;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [PublicSiteController::class, 'home'])->name('site.home');
+Route::get('/services', [PublicSiteController::class, 'services'])->name('site.services');
+Route::get('/formations', [PublicSiteController::class, 'formations'])->name('site.formations');
+Route::get('/blog', [PublicSiteController::class, 'blog'])->name('site.blog.index');
+Route::get('/blog/{slug}', [PublicSiteController::class, 'blogShow'])->name('site.blog.show');
+Route::get('/faq', [PublicSiteController::class, 'faq'])->name('site.faq');
+Route::get('/a-propos', [PublicSiteController::class, 'about'])->name('site.about');
+Route::get('/contact', [PublicSiteController::class, 'contact'])->name('site.contact');
+Route::get('/telecharger', [PublicSiteController::class, 'download'])->name('site.download');
+Route::get('/mentions-legales', [PublicSiteController::class, 'legal'])->defaults('page', 'mentions-legales')->name('site.legal.mentions');
+Route::get('/cgu', [PublicSiteController::class, 'legal'])->defaults('page', 'cgu')->name('site.legal.cgu');
+Route::get('/confidentialite', [PublicSiteController::class, 'legal'])->defaults('page', 'confidentialite')->name('site.legal.privacy');
 
 Route::get('/certificats/{code}', [CertificatePublicController::class, 'show'])
     ->name('certificates.show');
@@ -121,6 +133,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('announcements.notifications.send');
         Route::post('/actualites/messages', [AnnouncementController::class, 'sendMessage'])
             ->name('announcements.messages.send');
+        Route::resource('blog', BlogPostController::class)
+            ->except('show')
+            ->names('blog');
+        Route::resource('faq', FaqItemController::class)
+            ->except('show')
+            ->names('faq');
 
         Route::middleware(EnsureSuperAdmin::class)->group(function (): void {
             Route::get('/audit', [AuditLogController::class, 'index'])
