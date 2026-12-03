@@ -18,6 +18,7 @@ class AuthenticationTest extends TestCase
             'email' => 'AWA@example.com',
             'password' => 'password-123',
             'password_confirmation' => 'password-123',
+            'accepted_terms' => true,
             'role' => 'admin',
             'is_active' => false,
         ]);

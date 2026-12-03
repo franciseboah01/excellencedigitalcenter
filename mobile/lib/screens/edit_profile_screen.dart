@@ -4,6 +4,7 @@ import '../models/authenticated_user.dart';
 import '../services/auth_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+import 'delete_account_screen.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({
@@ -246,6 +247,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 ),
                               )
                             : const Text('Enregistrer les modifications'),
+                      ),
+                      const Divider(height: 32),
+                      OutlinedButton.icon(
+                        key: const Key('open-delete-account-button'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: EdcColors.danger,
+                          side: const BorderSide(color: EdcColors.danger),
+                        ),
+                        onPressed: _isSubmitting
+                            ? null
+                            : () async {
+                                final deleted = await Navigator.of(context)
+                                    .push<bool>(
+                                      MaterialPageRoute<bool>(
+                                        builder: (_) => DeleteAccountScreen(
+                                          api: widget.api,
+                                        ),
+                                      ),
+                                    );
+                                if (deleted == true && context.mounted) {
+                                  Navigator.of(context).pop('deleted');
+                                }
+                              },
+                        icon: const Icon(Icons.delete_forever_outlined),
+                        label: const Text('Supprimer mon compte'),
                       ),
                     ],
                   ),

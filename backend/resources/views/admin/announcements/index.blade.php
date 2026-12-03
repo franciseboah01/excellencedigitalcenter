@@ -257,7 +257,7 @@
             </form>
         </section>
 
-        <script>
+        <script nonce="{{ $cspNonce ?? '' }}">
             (function () {
                 const targetSelect = document.getElementById('notif-target-type');
                 const clientGroup = document.getElementById('target-client-group');
@@ -431,7 +431,7 @@
                         <button type="submit" style="height: 44px; padding: 0 18px;">Envoyer</button>
                     </form>
 
-                    <script>
+                    <script nonce="{{ $cspNonce ?? '' }}">
                         (function () {
                             const scrollBox = document.getElementById('admin-chat-scroll');
                             if (scrollBox) {

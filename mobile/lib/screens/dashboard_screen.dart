@@ -1764,15 +1764,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _openEditProfile() async {
-    final updated = await Navigator.of(context).push<AuthenticatedUser>(
-      MaterialPageRoute<AuthenticatedUser>(
+    final result = await Navigator.of(context).push<Object?>(
+      MaterialPageRoute<Object?>(
         builder: (_) =>
             EditProfileScreen(user: _currentUser, api: AuthApi()),
       ),
     );
 
-    if (!mounted || updated == null) return;
-    setState(() => _currentUser = updated);
+    if (!mounted || result == null) return;
+    if (result == 'deleted') {
+      widget.onLogout();
+      return;
+    }
+    if (result is! AuthenticatedUser) return;
+    setState(() => _currentUser = result);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Votre profil a bien été mis à jour.')),
     );

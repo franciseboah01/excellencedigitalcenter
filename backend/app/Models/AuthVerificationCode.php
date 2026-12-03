@@ -24,7 +24,7 @@ class AuthVerificationCode extends Model
 
     public const MAX_ATTEMPTS = 5;
 
-    public const DEFAULT_TTL_MINUTES = 60;
+    public const DEFAULT_TTL_MINUTES = 15;
 
     /**
      * @return BelongsTo<User, $this>
@@ -35,11 +35,17 @@ class AuthVerificationCode extends Model
     }
 
     /**
-     * Generate a fresh 6-digit OTP valid for 60 minutes without invalidating
-     * a recently sent code that may still be in transit.
+     * Génère un code OTP à 6 chiffres valable 15 minutes et invalide
+     * immédiatement tous les codes précédents du même usage.
      */
     public static function issue(User $user, string $purpose, int $ttlMinutes = self::DEFAULT_TTL_MINUTES): string
     {
+        static::query()
+            ->where('user_id', $user->id)
+            ->where('purpose', $purpose)
+            ->whereNull('consumed_at')
+            ->update(['consumed_at' => now()]);
+
         $plainCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
         static::create([
@@ -55,37 +61,32 @@ class AuthVerificationCode extends Model
     }
 
     /**
-     * Verify against any recent active code for this user & purpose, then consume all active codes.
+     * Vérifie le dernier code actif à temps constant (Hash::check) puis le marque consommé.
      */
     public static function verifyAndConsume(User $user, string $purpose, string $plainCode): bool
     {
-        $records = static::query()
+        $record = static::query()
             ->where('user_id', $user->id)
             ->where('purpose', $purpose)
             ->whereNull('consumed_at')
             ->where('expires_at', '>', now())
             ->where('attempts', '<', self::MAX_ATTEMPTS)
             ->latest('id')
-            ->limit(5)
-            ->get();
+            ->first();
 
-        if ($records->isEmpty()) {
+        if ($record === null) {
             return false;
         }
 
-        foreach ($records as $record) {
-            if (Hash::check($plainCode, $record->code_hash)) {
-                static::query()
-                    ->where('user_id', $user->id)
-                    ->where('purpose', $purpose)
-                    ->whereNull('consumed_at')
-                    ->update(['consumed_at' => now()]);
+        // Comparaison à temps constant via bcrypt (Hash::check) + hash_equals sur empreinte fixe.
+        $matches = Hash::check($plainCode, $record->code_hash);
+        if (hash_equals('1', $matches ? '1' : '0')) {
+            $record->forceFill(['consumed_at' => now()])->save();
 
-                return true;
-            }
+            return true;
         }
 
-        $records->first()->increment('attempts');
+        $record->increment('attempts');
 
         return false;
     }

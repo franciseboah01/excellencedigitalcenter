@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\AccountAnonymizer;
+use App\Support\PasswordPolicy;
+use App\Support\SessionInvalidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -136,11 +139,13 @@ class UserController extends Controller
         $isPrivileged = in_array($targetRole, [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN], true);
         $minPasswordLength = $isPrivileged ? 12 : 8;
 
+        $passwordRules = $isPrivileged ? PasswordPolicy::admin() : PasswordPolicy::client();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in($allowedRoles)],
-            'password' => ['nullable', 'string', 'min:'.$minPasswordLength, 'confirmed'],
+            'password' => ['nullable', 'confirmed', ...$passwordRules],
             'is_active' => ['required', 'boolean'],
         ], [
             'name.required' => 'Le nom est obligatoire.',
@@ -164,12 +169,15 @@ class UserController extends Controller
         }
 
         $oldRole = $user->role;
+        $wasActive = (bool) $user->is_active;
+        $passwordChanged = filled($validated['password'] ?? null);
+
         $user->name = $validated['name'];
         $user->email = $validated['email'];
         $user->role = $validated['role'];
         $user->is_active = (bool) $validated['is_active'];
 
-        if (filled($validated['password'] ?? null)) {
+        if ($passwordChanged) {
             $user->password = $validated['password'];
         }
 
@@ -177,6 +185,24 @@ class UserController extends Controller
 
         if (! $user->is_active) {
             $user->tokens()->delete();
+            SessionInvalidator::invalidateForUser($user);
+        }
+
+        if ($passwordChanged || $oldRole !== $user->role || ($wasActive && ! $user->is_active)) {
+            SessionInvalidator::invalidateForUser(
+                $user,
+                $request->user()->is($user) ? $request->session()->getId() : null
+            );
+        }
+
+        if ($passwordChanged) {
+            AuditLog::record(
+                $request,
+                'auth.password_changed',
+                AuditLog::CATEGORY_AUTH,
+                "Modification du mot de passe de {$user->email} depuis l’administration.",
+                $user,
+            );
         }
 
         AuditLog::record(
@@ -201,7 +227,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'confirmed', ...PasswordPolicy::admin()],
         ], [
             'name.required' => 'Le nom est obligatoire.',
             'name.max' => 'Le nom ne peut pas dépasser 255 caractères.',
@@ -254,6 +280,7 @@ class UserController extends Controller
 
         if (! $user->is_active) {
             $user->tokens()->delete();
+            SessionInvalidator::invalidateForUser($user);
         }
 
         AuditLog::record(
@@ -286,7 +313,7 @@ class UserController extends Controller
         return back()->with('success', "L’adresse e-mail de {$user->name} a été validée manuellement.");
     }
 
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(Request $request, User $user, AccountAnonymizer $anonymizer): RedirectResponse
     {
         if ($user->role === User::ROLE_SUPER_ADMIN && ! $request->user()->isSuperAdmin()) {
             abort(403, 'Seul un Super Administrateur peut supprimer ce compte.');
@@ -298,15 +325,28 @@ class UserController extends Controller
             ]);
         }
 
-        if ($user->serviceRequests()->exists() || $user->formationEnrollments()->exists()) {
-            return back()->withErrors([
-                'user' => 'Ce compte ne peut pas être supprimé car il possède des demandes ou des inscriptions. Vous pouvez le suspendre à la place.',
-            ]);
-        }
-
         $summary = "{$user->name} ({$user->email})";
         $userId = $user->id;
+
+        if ($user->serviceRequests()->exists() || $user->formationEnrollments()->exists()) {
+            $anonymizer->anonymize($user);
+
+            AuditLog::record(
+                $request,
+                'user.anonymized',
+                AuditLog::CATEGORY_USER,
+                "Anonymisation du compte {$summary} (lignes financières/inscriptions conservées sans PII).",
+                $user,
+                ['anonymized_user_id' => $userId],
+            );
+
+            return redirect()
+                ->route('admin.users.index')
+                ->with('success', 'Le compte a été anonymisé (les écritures comptables et inscriptions ont été conservées sans données personnelles).');
+        }
+
         $user->tokens()->delete();
+        SessionInvalidator::invalidateForUser($user);
         $user->delete();
 
         AuditLog::record(

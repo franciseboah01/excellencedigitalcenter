@@ -30,6 +30,7 @@ class AuthApi {
     required String email,
     required String password,
     required String passwordConfirmation,
+    bool acceptedTerms = true,
   }) async {
     final response = await _request(
       'POST',
@@ -39,6 +40,7 @@ class AuthApi {
         'email': email.trim(),
         'password': password,
         'password_confirmation': passwordConfirmation,
+        'accepted_terms': acceptedTerms ? '1' : '0',
       },
     );
 
@@ -65,6 +67,21 @@ class AuthApi {
     }
 
     try {
+      final issuedAt = await _tokenStorage.readIssuedAt();
+      final shouldRefresh = issuedAt != null &&
+          DateTime.now().toUtc().difference(issuedAt) >=
+              const Duration(days: 1);
+
+      if (shouldRefresh) {
+        final refreshed = await _request(
+          'POST',
+          '/auth/refresh',
+          body: const {},
+          token: token,
+        );
+        return await _saveSession(refreshed);
+      }
+
       final response = await _request('GET', '/user', token: token);
       return _parseUser(response);
     } on ApiException catch (error) {
@@ -75,6 +92,42 @@ class AuthApi {
 
       rethrow;
     }
+  }
+
+  Future<({String minAppVersion, String updateUrl})?> fetchVersionPolicy() async {
+    try {
+      final response = await _request('GET', '/config');
+      final data = response['data'];
+      if (data is! Map<String, dynamic>) return null;
+      final minVersion = data['min_app_version'];
+      final updateUrl = data['update_url'];
+      if (minVersion is String && minVersion.isNotEmpty) {
+        return (
+          minAppVersion: minVersion,
+          updateUrl: updateUrl is String && updateUrl.isNotEmpty
+              ? updateUrl
+              : 'https://excellencedc.alwaysdata.net/telecharger',
+        );
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> deleteAccount({required String password}) async {
+    final token = await _tokenStorage.read();
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Votre session a expiré. Reconnectez-vous.');
+    }
+
+    await _request(
+      'DELETE',
+      '/profile',
+      body: {'password': password},
+      token: token,
+    );
+    await _tokenStorage.clear();
   }
 
   Future<AuthenticatedUser> updateProfile({
@@ -234,6 +287,10 @@ class AuthApi {
         case 'PATCH':
           response = await _client
               .patch(uri, headers: headers, body: jsonEncode(body))
+              .timeout(const Duration(seconds: 15));
+        case 'DELETE':
+          response = await _client
+              .delete(uri, headers: headers, body: jsonEncode(body))
               .timeout(const Duration(seconds: 15));
         default:
           throw const ApiException('Méthode API non prise en charge.');

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'user_id',
@@ -32,6 +34,8 @@ class AuditLog extends Model
 
     public const CATEGORY_OPERATION = 'operation';
 
+    public const CATEGORY_AUTH = 'auth';
+
     /**
      * @var array<string, string>
      */
@@ -40,6 +44,7 @@ class AuditLog extends Model
         self::CATEGORY_USER => 'Utilisateur',
         self::CATEGORY_CONFIG => 'Configuration',
         self::CATEGORY_OPERATION => 'Opération',
+        self::CATEGORY_AUTH => 'Authentification',
     ];
 
     /**
@@ -62,6 +67,13 @@ class AuditLog extends Model
         array $metadata = [],
     ): void {
         $actor = $request->user();
+        $userAgent = Str::limit((string) $request->userAgent(), 255, '');
+        if ($userAgent !== '' && ! array_key_exists('user_agent', $metadata)) {
+            $metadata['user_agent'] = $userAgent;
+        }
+
+        // Ne jamais enregistrer de mot de passe ou secret dans les métadonnées.
+        unset($metadata['password'], $metadata['password_confirmation'], $metadata['secret'], $metadata['token']);
 
         static::create([
             'user_id' => $actor?->id,
@@ -76,6 +88,17 @@ class AuditLog extends Model
             'ip_address' => $request->ip(),
             'created_at' => now(),
         ]);
+
+        if ($category === self::CATEGORY_AUTH) {
+            Log::channel('security')->info($action, [
+                'actor_id' => $actor?->id,
+                'actor_role' => $actor?->role ?? 'guest',
+                'description' => $description,
+                'ip' => $request->ip(),
+                'user_agent' => $userAgent,
+                'metadata' => $metadata,
+            ]);
+        }
     }
 
     protected function casts(): array

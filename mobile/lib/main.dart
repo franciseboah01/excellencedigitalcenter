@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'config/app_version.dart';
 import 'models/authenticated_user.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/email_verification_screen.dart';
+import 'screens/force_update_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import 'services/auth_api.dart';
 import 'services/catalog_api.dart';
@@ -48,9 +50,11 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
   AuthenticatedUser? _user;
   String? _errorMessage;
   bool _isRegistering = false;
+  bool _acceptedTerms = false;
   bool _isLoading = true;
   bool _isSubmitting = false;
   bool _obscurePassword = true;
+  ({String minAppVersion, String updateUrl})? _requiredUpdate;
 
   @override
   void initState() {
@@ -74,6 +78,17 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
     });
 
     try {
+      final policy = await _api.fetchVersionPolicy();
+      if (policy != null &&
+          AppVersion.isOutdated(AppVersion.current, policy.minAppVersion)) {
+        if (!mounted) return;
+        setState(() {
+          _requiredUpdate = policy;
+          _isLoading = false;
+        });
+        return;
+      }
+
       final user = await _api.restoreSession();
       if (!mounted) return;
       setState(() {
@@ -97,6 +112,13 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_isRegistering && !_acceptedTerms) {
+      setState(() {
+        _errorMessage =
+            'Vous devez accepter les CGU et la politique de confidentialité pour créer un compte.';
+      });
+      return;
+    }
 
     setState(() {
       _isSubmitting = true;
@@ -110,6 +132,7 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
               email: _emailController.text,
               password: _passwordController.text,
               passwordConfirmation: _confirmationController.text,
+              acceptedTerms: _acceptedTerms,
             )
           : await _api.login(
               email: _emailController.text,
@@ -202,6 +225,13 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
             ],
           ),
         ),
+      );
+    }
+
+    if (_requiredUpdate case final update?) {
+      return ForceUpdateScreen(
+        minVersion: update.minAppVersion,
+        updateUrl: update.updateUrl,
       );
     }
 
@@ -443,6 +473,23 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
                                   return null;
                                 },
                                 onFieldSubmitted: (_) => _submit(),
+                              ),
+                              const SizedBox(height: 10),
+                              CheckboxListTile(
+                                key: const Key('accept-terms-checkbox'),
+                                value: _acceptedTerms,
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                                onChanged: _isSubmitting
+                                    ? null
+                                    : (val) => setState(
+                                        () => _acceptedTerms = val ?? false,
+                                      ),
+                                title: const Text(
+                                  'J’accepte les CGU et la politique de confidentialité d’EDC',
+                                  style: TextStyle(fontSize: 13),
+                                ),
                               ),
                             ],
                             if (!_isRegistering) ...[

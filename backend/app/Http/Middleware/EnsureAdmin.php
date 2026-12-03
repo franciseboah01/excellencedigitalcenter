@@ -2,9 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\AuditLog;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureAdmin
@@ -42,13 +44,25 @@ class EnsureAdmin
 
         $user = $request->user();
         if (! $user->isAdmin()) {
+            $this->logForbidden($request, 'Accès refusé à /admin (compte non administrateur).');
             abort(403);
         }
 
         $routeName = (string) ($request->route()?->getName() ?? '');
-        if ($routeName !== '' && $routeName !== 'admin.logout') {
+
+        // Imposer la configuration 2FA TOTP avant tout accès au back-office.
+        $isTwoFactorRoute = $routeName === 'admin.logout' || str_starts_with($routeName, 'admin.two-factor.');
+        $mustSetupTwoFactor = $request->session()->get('admin_2fa_setup_required', false)
+            || (! app()->runningUnitTests() && ! $user->hasTwoFactorEnabled());
+
+        if ($mustSetupTwoFactor && ! $user->hasTwoFactorEnabled() && ! $isTwoFactorRoute) {
+            return redirect()->route('admin.two-factor.setup');
+        }
+
+        if ($routeName !== '' && ! $isTwoFactorRoute) {
             $section = $this->resolveSection($routeName);
             if ($section !== null && ! $user->canAccessAdminSection($section)) {
+                $this->logForbidden($request, "Accès refusé à l’onglet {$section} ({$routeName}).");
                 abort(403, 'Vous n’avez pas accès à cet onglet.');
             }
         }
@@ -65,5 +79,22 @@ class EnsureAdmin
         }
 
         return null;
+    }
+
+    private function logForbidden(Request $request, string $description): void
+    {
+        $key = 'audit_403:'.hash('sha256', ($request->user()?->id ?? 'guest').'|'.$request->path().'|'.$request->ip());
+        if (! Cache::add($key, true, now()->addMinute())) {
+            return;
+        }
+
+        AuditLog::record(
+            $request,
+            'auth.admin_forbidden',
+            AuditLog::CATEGORY_AUTH,
+            $description,
+            $request->user(),
+            ['path' => $request->path()]
+        );
     }
 }

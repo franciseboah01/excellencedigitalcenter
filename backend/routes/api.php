@@ -38,6 +38,8 @@ Route::prefix('v1')->group(function (): void {
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
+        Route::post('/auth/refresh', [AuthController::class, 'refresh'])->middleware('throttle:20,1');
         Route::post('/auth/email/verify', [AuthController::class, 'verifyEmail'])->middleware('throttle:10,1');
         Route::post('/auth/email/resend', [AuthController::class, 'resendEmailVerification'])->middleware('throttle:3,1');
         Route::get('/user', fn (Request $request) => UserResource::make($request->user()));
@@ -69,6 +71,8 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/cours/{courseResource}/complete', [CourseContentController::class, 'toggleComplete']);
             Route::post('/quiz/{quiz}/submit', [QuizController::class, 'submit']);
             Route::patch('/user/profile', [ProfileController::class, 'update']);
+            Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:5,1,profile_delete');
+            Route::get('/profile/export', [ProfileController::class, 'export'])->middleware('throttle:5,60,profile_export');
             Route::post('/messages', [MessageController::class, 'store']);
             Route::post('/messages/read', [MessageController::class, 'markRead']);
             Route::post('/device-tokens', [NotificationController::class, 'registerDeviceToken']);

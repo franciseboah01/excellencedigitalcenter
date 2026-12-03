@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Module;
 use App\Models\User;
+use App\Support\PasswordPolicy;
+use App\Support\SessionInvalidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -86,7 +88,7 @@ class AdminAccountController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
             'role' => ['required', Rule::in($allowedRoles)],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'confirmed', ...PasswordPolicy::admin()],
             'is_active' => ['required', 'boolean'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => [Rule::in(array_keys(User::ADMIN_SECTIONS))],
@@ -164,7 +166,7 @@ class AdminAccountController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($adminAccount->id)],
             'role' => ['required', Rule::in($allowedRoles)],
-            'password' => ['nullable', 'string', 'min:12', 'confirmed'],
+            'password' => ['nullable', 'confirmed', ...PasswordPolicy::admin()],
             'is_active' => ['required', 'boolean'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => [Rule::in(array_keys(User::ADMIN_SECTIONS))],
@@ -185,17 +187,38 @@ class AdminAccountController extends Controller
             ? $adminAccount->admin_permissions
             : $this->resolvePermissions($validated['role'], $validated['permissions'] ?? []);
 
+        $oldRole = $adminAccount->role;
+        $wasActive = (bool) $adminAccount->is_active;
+        $passwordChanged = filled($validated['password'] ?? null);
+
         $adminAccount->name = trim($validated['name']);
         $adminAccount->email = $validated['email'];
         $adminAccount->role = $validated['role'];
         $adminAccount->admin_permissions = $permissions;
         $adminAccount->is_active = (bool) $validated['is_active'];
 
-        if (filled($validated['password'] ?? null)) {
+        if ($passwordChanged) {
             $adminAccount->password = $validated['password'];
         }
 
         $adminAccount->save();
+
+        if ($passwordChanged || $oldRole !== $adminAccount->role || ($wasActive && ! $adminAccount->is_active)) {
+            SessionInvalidator::invalidateForUser(
+                $adminAccount,
+                $request->user()->is($adminAccount) ? $request->session()->getId() : null
+            );
+        }
+
+        if ($passwordChanged) {
+            AuditLog::record(
+                $request,
+                'auth.password_changed',
+                AuditLog::CATEGORY_AUTH,
+                "Modification du mot de passe du compte équipe {$adminAccount->email}.",
+                $adminAccount,
+            );
+        }
 
         if ($adminAccount->role === User::ROLE_INSTRUCTOR) {
             $adminAccount->assignedModules()->sync($validated['module_ids'] ?? []);

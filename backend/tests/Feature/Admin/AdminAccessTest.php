@@ -73,9 +73,9 @@ class AdminAccessTest extends TestCase
         $this->post('/admin/login', [
             'email' => strtoupper($admin->email),
             'password' => 'admin-password',
-        ])->assertRedirect(route('admin.dashboard'));
+        ])->assertRedirect(route('admin.two-factor.setup'));
 
-        $this->get('/admin')->assertOk()->assertSee('Tableau de bord');
+        $this->get(route('admin.two-factor.setup'))->assertOk()->assertSee('Activation obligatoire du 2FA');
     }
 
     public function test_admin_can_create_catalog_records_with_validated_data(): void
@@ -348,8 +348,8 @@ class AdminAccessTest extends TestCase
         $this->post(route('admin.users.admins.store'), [
             'name' => 'Administratrice EDC',
             'email' => 'NEW.ADMIN@EXAMPLE.COM',
-            'password' => 'a-strong-admin-password',
-            'password_confirmation' => 'a-strong-admin-password',
+            'password' => 'AdminStrong#2026!',
+            'password_confirmation' => 'AdminStrong#2026!',
         ])->assertRedirect(route('admin.users.index'))
             ->assertSessionHas('success', 'Le compte administrateur a été créé.');
 
@@ -358,7 +358,7 @@ class AdminAccessTest extends TestCase
         $this->assertSame('admin', $admin->role);
         $this->assertTrue($admin->is_active);
         $this->assertTrue(Hash::check(
-            'a-strong-admin-password',
+            'AdminStrong#2026!',
             $admin->password,
         ));
     }
@@ -444,9 +444,12 @@ class AdminAccessTest extends TestCase
 
         $this->actingAs($admin)
             ->delete(route('admin.users.destroy', $client))
-            ->assertSessionHasErrors('user');
+            ->assertRedirect(route('admin.users.index'));
 
-        $this->assertDatabaseHas('users', ['id' => $client->id]);
+        $client->refresh();
+        $this->assertSame('Utilisateur supprimé', $client->name);
+        $this->assertNotNull($client->anonymized_at);
+        $this->assertFalse($client->is_active);
     }
 
     public function test_admin_creation_rejects_duplicate_emails_short_passwords_and_mismatches(): void
@@ -939,20 +942,20 @@ class AdminAccessTest extends TestCase
             ->get(route('admin.payments.index'))
             ->assertForbidden();
 
-        // Super Admin and Formateur can both log in via /admin/login
+        // Super Admin and Formateur can both log in via /admin/login (2FA setup required on first login)
         auth('web')->logout();
         $superAdmin->password = 'SuperAdminLogin123!';
         $superAdmin->save();
         $this->post(route('admin.login.store'), [
             'email' => $superAdmin->email,
             'password' => 'SuperAdminLogin123!',
-        ])->assertRedirect(route('admin.dashboard'));
+        ])->assertRedirect(route('admin.two-factor.setup'));
 
         auth('web')->logout();
         $this->post(route('admin.login.store'), [
             'email' => $formateur->email,
             'password' => 'SuperSecretFormateur123!',
-        ])->assertRedirect(route('admin.dashboard'));
+        ])->assertRedirect(route('admin.two-factor.setup'));
     }
 
     private function createAdmin(): User

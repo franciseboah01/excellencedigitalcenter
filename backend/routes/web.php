@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAccountController;
+use App\Http\Controllers\Admin\AdminPasswordResetController;
 use App\Http\Controllers\Admin\AdminSessionController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\QuizController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\ServiceRequestController;
+use App\Http\Controllers\Admin\TwoFactorController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VideoSessionController;
 use App\Http\Controllers\CertificatePublicController;
@@ -38,6 +40,7 @@ Route::get('/telecharger', [PublicSiteController::class, 'download'])->name('sit
 Route::get('/mentions-legales', [PublicSiteController::class, 'legal'])->defaults('page', 'mentions-legales')->name('site.legal.mentions');
 Route::get('/cgu', [PublicSiteController::class, 'legal'])->defaults('page', 'cgu')->name('site.legal.cgu');
 Route::get('/confidentialite', [PublicSiteController::class, 'legal'])->defaults('page', 'confidentialite')->name('site.legal.privacy');
+Route::get('/suppression-compte', [PublicSiteController::class, 'accountDeletion'])->name('site.account-deletion');
 
 Route::get('/certificats/{code}', [CertificatePublicController::class, 'show'])
     ->name('certificates.show');
@@ -57,8 +60,30 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         ->middleware('throttle:5,1')
         ->name('login.store');
 
+    Route::get('/2fa/verification', [TwoFactorController::class, 'showChallenge'])
+        ->name('two-factor.challenge');
+    Route::post('/2fa/verification', [TwoFactorController::class, 'verifyChallenge'])
+        ->middleware('throttle:5,1')
+        ->name('two-factor.verify');
+
+    Route::get('/mot-de-passe-oublie', [AdminPasswordResetController::class, 'showLinkRequestForm'])
+        ->name('password.request');
+    Route::post('/mot-de-passe-oublie', [AdminPasswordResetController::class, 'sendResetLinkEmail'])
+        ->middleware('throttle:3,1')
+        ->name('password.email');
+    Route::get('/reinitialiser-mot-de-passe/{token}', [AdminPasswordResetController::class, 'showResetForm'])
+        ->name('password.reset');
+    Route::post('/reinitialiser-mot-de-passe', [AdminPasswordResetController::class, 'reset'])
+        ->middleware('throttle:5,1')
+        ->name('password.update');
+
     Route::middleware('admin')->group(function (): void {
         Route::post('/logout', [AdminSessionController::class, 'destroy'])->name('logout');
+        Route::get('/2fa/configuration', [TwoFactorController::class, 'showSetup'])
+            ->name('two-factor.setup');
+        Route::post('/2fa/configuration', [TwoFactorController::class, 'confirmSetup'])
+            ->middleware('throttle:10,1')
+            ->name('two-factor.confirm');
         Route::get('/', DashboardController::class)->name('dashboard');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
@@ -169,6 +194,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::middleware(EnsureSuperAdmin::class)->group(function (): void {
             Route::get('/audit', [AuditLogController::class, 'index'])
                 ->name('audit.index');
+            Route::post('/admins/{adminAccount}/reset-2fa', [TwoFactorController::class, 'resetForAdmin'])
+                ->name('admins.reset-2fa');
         });
     });
 });

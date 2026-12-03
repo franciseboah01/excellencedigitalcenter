@@ -144,7 +144,7 @@
 <body>
     <div class="toolbar">
         <span style="color: #475569; font-weight: 600;">Certificat authentifié · {{ $settings['organization_name'] }}</span>
-        <button class="btn" type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+        <button id="print-certificate-btn" class="btn" type="button">Imprimer / Enregistrer en PDF</button>
     </div>
 
     <article class="certificate">
@@ -201,5 +201,10 @@
             </div>
         </footer>
     </article>
+    <script nonce="{{ $cspNonce ?? '' }}">
+        document.getElementById('print-certificate-btn')?.addEventListener('click', function () {
+            window.print();
+        });
+    </script>
 </body>
 </html>
