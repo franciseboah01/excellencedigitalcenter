@@ -4,19 +4,18 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
-use App\Mail\VerificationCodeMail;
 use App\Models\AuthVerificationCode;
 use App\Models\User;
+use App\Services\VerificationEmailSender;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
 
 class AuthController extends Controller
 {
-    public function register(Request $request): JsonResponse
+    public function register(Request $request, VerificationEmailSender $emailSender): JsonResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -43,11 +42,7 @@ class AuthController extends Controller
 
         $code = AuthVerificationCode::issue($user, AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION);
         try {
-            Mail::to($user->email)->send(new VerificationCodeMail(
-                $user->name,
-                $code,
-                AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION,
-            ));
+            $emailSender->send($user, $code, AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION);
         } catch (Throwable $exception) {
             report($exception);
         }
@@ -118,7 +113,7 @@ class AuthController extends Controller
             ->response($request);
     }
 
-    public function resendEmailVerification(Request $request): JsonResponse
+    public function resendEmailVerification(Request $request, VerificationEmailSender $emailSender): JsonResponse
     {
         $user = $request->user();
         if ($user->email_verified_at !== null) {
@@ -130,11 +125,7 @@ class AuthController extends Controller
         $code = AuthVerificationCode::issue($user, AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION);
 
         try {
-            Mail::to($user->email)->send(new VerificationCodeMail(
-                $user->name,
-                $code,
-                AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION,
-            ));
+            $emailSender->send($user, $code, AuthVerificationCode::PURPOSE_EMAIL_VERIFICATION);
         } catch (Throwable $exception) {
             report($exception);
 
@@ -148,7 +139,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function forgotPassword(Request $request): JsonResponse
+    public function forgotPassword(Request $request, VerificationEmailSender $emailSender): JsonResponse
     {
         $validated = $request->validate([
             'email' => ['required', 'string', 'email:rfc', 'max:255'],
@@ -165,11 +156,7 @@ class AuthController extends Controller
         if ($user !== null) {
             $code = AuthVerificationCode::issue($user, AuthVerificationCode::PURPOSE_PASSWORD_RESET);
             try {
-                Mail::to($user->email)->send(new VerificationCodeMail(
-                    $user->name,
-                    $code,
-                    AuthVerificationCode::PURPOSE_PASSWORD_RESET,
-                ));
+                $emailSender->send($user, $code, AuthVerificationCode::PURPOSE_PASSWORD_RESET);
             } catch (Throwable $exception) {
                 report($exception);
 

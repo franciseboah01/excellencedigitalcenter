@@ -66,7 +66,16 @@
                 @forelse ($users as $user)
                     <tr>
                         <td>{{ $user->name }}</td>
-                        <td>{{ $user->email }}</td>
+                        <td>
+                            {{ $user->email }}
+                            <div style="margin-top: 4px;">
+                                @if ($user->email_verified_at)
+                                    <span class="badge active" style="font-size: .75rem;">E-mail vérifié</span>
+                                @else
+                                    <span class="badge inactive" style="font-size: .75rem;">E-mail non vérifié</span>
+                                @endif
+                            </div>
+                        </td>
                         <td>{{ $user->role === 'admin' ? 'Administrateur' : 'Client' }}</td>
                         <td>
                             <span class="badge {{ $user->is_active ? 'active' : 'inactive' }}">
