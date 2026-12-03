@@ -2176,63 +2176,88 @@ class _FormationGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final imageUrl = formation.imageUrl;
+    final hasImage = imageUrl != null && imageUrl.isNotEmpty;
+
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: Key('formation-details-${formation.id}'),
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: EdcColors.primaryBlue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: const Icon(
-                  Icons.school_rounded,
-                  color: EdcColors.primaryBlue,
-                  size: 28,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasImage)
+              SizedBox(
+                height: 82,
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  errorBuilder: (_, _, _) => _fallbackVisual(Icons.school_rounded),
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                formation.title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: EdcColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.all(hasImage ? 10 : 14),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (!hasImage) ...[
+                      _fallbackVisual(Icons.school_rounded),
+                      const SizedBox(height: 10),
+                    ],
+                    Text(
+                      formation.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      formation.duration,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${_formatPrice(formation.price)} FCFA',
+                      style: const TextStyle(
+                        color: EdcColors.primaryBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                formation.duration,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: EdcColors.textMuted,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '${_formatPrice(formation.price)} FCFA',
-                style: const TextStyle(
-                  color: EdcColors.primaryBlue,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _fallbackVisual(IconData iconData) {
+    return Center(
+      child: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: EdcColors.primaryBlue.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Icon(iconData, color: EdcColors.primaryBlue, size: 28),
       ),
     );
   }
@@ -2252,62 +2277,90 @@ class _ServiceGridCard extends StatelessWidget {
       'code' => Icons.code_rounded,
       _ => Icons.support_agent_rounded,
     };
+    final imageUrl = service.imageUrl;
+    final hasImage = imageUrl != null && imageUrl.isNotEmpty;
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: Key('request-service-${service.id}'),
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: EdcColors.primaryBlue.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Icon(icon, color: EdcColors.primaryBlue, size: 28),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                service.title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: EdcColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasImage)
+              SizedBox(
+                height: 82,
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  errorBuilder: (_, _, _) => _fallbackVisual(icon),
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                service.category.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: EdcColors.textMuted,
-                  fontSize: 12,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.all(hasImage ? 10 : 14),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (!hasImage) ...[
+                      _fallbackVisual(icon),
+                      const SizedBox(height: 10),
+                    ],
+                    Text(
+                      service.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      service.category.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      service.price == null
+                          ? 'Sur devis'
+                          : '${_formatPrice(service.price!)} FCFA',
+                      style: const TextStyle(
+                        color: EdcColors.primaryBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                service.price == null
-                    ? 'Sur devis'
-                    : '${_formatPrice(service.price!)} FCFA',
-                style: const TextStyle(
-                  color: EdcColors.primaryBlue,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _fallbackVisual(IconData iconData) {
+    return Center(
+      child: Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: EdcColors.primaryBlue.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Icon(iconData, color: EdcColors.primaryBlue, size: 28),
       ),
     );
   }

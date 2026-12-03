@@ -27,6 +27,7 @@ class ServiceListing {
     required this.price,
     required this.category,
     this.icon,
+    this.imageUrl,
   });
 
   final int id;
@@ -35,6 +36,7 @@ class ServiceListing {
   final String description;
   final int? price;
   final String? icon;
+  final String? imageUrl;
   final CatalogCategory category;
 
   factory ServiceListing.fromJson(Map<String, dynamic> json) {
@@ -50,6 +52,7 @@ class ServiceListing {
       description: json['description'] as String,
       price: json['price'] as int?,
       icon: json['icon'] as String?,
+      imageUrl: json['image_url'] as String?,
       category: CatalogCategory.fromJson(category),
     );
   }

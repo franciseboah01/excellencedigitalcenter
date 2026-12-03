@@ -13,6 +13,14 @@ class FormationResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $imageUrl = null;
+        if (is_string($this->image_path) && trim($this->image_path) !== '') {
+            $raw = trim($this->image_path);
+            $imageUrl = (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://'))
+                ? $raw
+                : Storage::disk('public')->url($raw);
+        }
+
         return [
             'id' => $this->id,
             'title' => $this->title,
@@ -20,9 +28,7 @@ class FormationResource extends JsonResource
             'description' => $this->description,
             'price' => $this->price,
             'duration' => $this->duration,
-            'image_url' => $this->image_path
-                ? Storage::disk('public')->url($this->image_path)
-                : null,
+            'image_url' => $imageUrl,
             'module' => ModuleResource::make($this->whenLoaded('module')),
         ];
     }

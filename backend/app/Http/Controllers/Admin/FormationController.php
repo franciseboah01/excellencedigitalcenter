@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Formation;
 use App\Models\Module;
+use App\Services\ImageSanitizer;
 use App\Services\NotificationDispatcher;
 use App\Support\SqlSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -42,6 +44,7 @@ class FormationController extends Controller
             ],
             'hasActiveFilters' => $search !== '' || $moduleId !== null || $status !== '',
             'columns' => [
+                ['label' => 'Aperçu', 'field' => 'image_path', 'format' => 'image'],
                 ['label' => 'Formation', 'field' => 'title'],
                 ['label' => 'Module', 'field' => 'module.name'],
                 ['label' => 'Tarif (FCFA)', 'field' => 'price'],
@@ -64,9 +67,19 @@ class FormationController extends Controller
         return $this->form(new Formation, 'Créer une formation');
     }
 
-    public function store(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
+    public function store(Request $request, NotificationDispatcher $dispatcher, ImageSanitizer $imageSanitizer): RedirectResponse
     {
-        $formation = Formation::create($request->validate($this->rules()));
+        $validated = $request->validate($this->rules());
+        $imagePath = $validated['image_path'] ?? null;
+
+        if ($request->hasFile('image')) {
+            $imagePath = $imageSanitizer->storeSanitizedImage($request->file('image'), 'catalog-images/formations', 'public');
+        }
+
+        unset($validated['image'], $validated['remove_image']);
+        $validated['image_path'] = $imagePath;
+
+        $formation = Formation::create($validated);
 
         if ($formation->is_active) {
             $dispatcher->notifyAll(
@@ -86,9 +99,29 @@ class FormationController extends Controller
         return $this->form($formation, 'Modifier la formation');
     }
 
-    public function update(Request $request, Formation $formation): RedirectResponse
+    public function update(Request $request, Formation $formation, ImageSanitizer $imageSanitizer): RedirectResponse
     {
-        $formation->update($request->validate($this->rules($formation)));
+        $validated = $request->validate($this->rules($formation));
+        $currentImage = $formation->image_path;
+
+        if ($request->boolean('remove_image') && is_string($currentImage) && ! str_starts_with($currentImage, 'http')) {
+            Storage::disk('public')->delete($currentImage);
+            $currentImage = null;
+        }
+
+        if ($request->hasFile('image')) {
+            if (is_string($currentImage) && ! str_starts_with($currentImage, 'http')) {
+                Storage::disk('public')->delete($currentImage);
+            }
+            $currentImage = $imageSanitizer->storeSanitizedImage($request->file('image'), 'catalog-images/formations', 'public');
+        } elseif (array_key_exists('image_path', $validated) && $validated['image_path'] !== null) {
+            $currentImage = $validated['image_path'];
+        }
+
+        unset($validated['image'], $validated['remove_image']);
+        $validated['image_path'] = $currentImage;
+
+        $formation->update($validated);
 
         return redirect()
             ->route('admin.formations.index')
@@ -103,6 +136,10 @@ class FormationController extends Controller
             ]);
         }
 
+        if (is_string($formation->image_path) && ! str_starts_with($formation->image_path, 'http')) {
+            Storage::disk('public')->delete($formation->image_path);
+        }
+
         $formation->delete();
 
         return redirect()
@@ -112,6 +149,14 @@ class FormationController extends Controller
 
     private function form(Formation $formation, string $title): View
     {
+        $currentImageUrl = null;
+        if (is_string($formation->image_path) && trim($formation->image_path) !== '') {
+            $raw = trim($formation->image_path);
+            $currentImageUrl = (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://'))
+                ? $raw
+                : Storage::disk('public')->url($raw);
+        }
+
         return view('admin.catalog.form', [
             'title' => $title,
             'routePrefix' => 'admin.formations',
@@ -130,7 +175,12 @@ class FormationController extends Controller
                 ['name' => 'price', 'label' => 'Tarif indicatif (FCFA)', 'type' => 'number', 'min' => 0, 'required' => true],
                 ['name' => 'min_payment_amount', 'label' => 'Montant minimum à payer en cas de paiement partiel (FCFA, facultatif)', 'type' => 'number', 'min' => 0],
                 ['name' => 'duration', 'label' => 'Durée', 'required' => true],
-                ['name' => 'image_path', 'label' => 'Chemin de l’image (facultatif)'],
+                [
+                    'name' => 'image',
+                    'label' => 'Image de couverture (JPG, PNG, WebP — max 4 Mo)',
+                    'type' => 'image',
+                    'current_url' => $currentImageUrl,
+                ],
                 ['name' => 'sort_order', 'label' => 'Ordre', 'type' => 'number', 'min' => 0, 'default' => 0],
                 ['name' => 'is_active', 'label' => 'Formation active', 'type' => 'checkbox', 'default' => true],
             ],
@@ -154,6 +204,8 @@ class FormationController extends Controller
             'min_payment_amount' => ['nullable', 'integer', 'min:0', 'lte:price'],
             'duration' => ['required', 'string', 'max:120'],
             'image_path' => ['nullable', 'string', 'max:2048'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:4096'],
+            'remove_image' => ['nullable', 'boolean'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:65535'],
             'is_active' => ['required', 'boolean'],
         ];

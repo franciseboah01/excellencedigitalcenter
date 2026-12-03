@@ -66,6 +66,21 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(18),
           children: [
+            if (formation.imageUrl != null && formation.imageUrl!.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Image.network(
+                    formation.imageUrl!,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(

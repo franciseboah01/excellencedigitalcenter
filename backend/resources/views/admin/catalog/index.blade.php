@@ -69,6 +69,13 @@
                                         <span class="badge {{ $value ? 'active' : 'inactive' }}">
                                             {{ $value ? 'Actif' : 'Inactif' }}
                                         </span>
+                                    @elseif (($column['format'] ?? null) === 'image')
+                                        @php($thumbUrl = is_string($value) && trim($value) !== '' ? (str_starts_with(trim($value), 'http') ? trim($value) : (str_contains(trim($value), '/') ? \Illuminate\Support\Facades\Storage::disk('public')->url(trim($value)) : null)) : null)
+                                        @if ($thumbUrl)
+                                            <img src="{{ $thumbUrl }}" alt="Aperçu" style="width: 64px; height: 42px; object-fit: cover; border-radius: 8px; border: 1px solid #34344d; display: block;">
+                                        @else
+                                            <span class="muted">—</span>
+                                        @endif
                                     @else
                                         {{ $value ?? '—' }}
                                     @endif

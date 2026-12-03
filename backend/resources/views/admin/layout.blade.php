@@ -429,6 +429,25 @@
                 btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
             });
 
+            // Prévisualisation instantanée des images uploadées dans les formulaires.
+            document.addEventListener('change', function (event) {
+                const input = event.target;
+                if (!(input instanceof HTMLInputElement) || !input.dataset.imagePreview) {
+                    return;
+                }
+                const preview = document.getElementById(input.dataset.imagePreview);
+                const empty = document.getElementById(input.dataset.imagePreview + '-empty');
+                const file = input.files && input.files[0];
+                if (!preview || !file) {
+                    return;
+                }
+                preview.src = URL.createObjectURL(file);
+                preview.style.display = 'block';
+                if (empty) {
+                    empty.style.display = 'none';
+                }
+            });
+
             const dialog = document.getElementById('edc-confirm-dialog');
             if (!dialog || typeof dialog.showModal !== 'function') {
                 return;
