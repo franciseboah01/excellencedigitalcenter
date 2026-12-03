@@ -126,4 +126,21 @@ class SecurityAndAttachmentsTest extends TestCase
             ->assertOk()
             ->assertSee('brief.pdf');
     }
+
+    public function test_verification_email_is_queued_when_database_queue_is_enabled(): void
+    {
+        config(['queue.default' => 'database']);
+        Mail::fake();
+
+        $user = User::factory()->unverified()->create([
+            'email' => 'queued.client@example.com',
+        ]);
+        $token = $user->createToken('mobile')->plainTextToken;
+
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/email/resend')
+            ->assertOk();
+
+        Mail::assertQueued(VerificationCodeMail::class, fn (VerificationCodeMail $mail): bool => $mail->hasTo('queued.client@example.com'));
+    }
 }
