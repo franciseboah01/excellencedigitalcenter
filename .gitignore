@@ -11,3 +11,5 @@ mobile/android/app/google-services-edc.json
 mobile/android/app/google-services.json
 backend/storage/app/firebase-*.json
 *firebase-adminsdk*.json
+desktop-admin/node_modules/
+desktop-admin/dist/

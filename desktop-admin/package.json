@@ -1,0 +1,50 @@
+{
+  "name": "edc-admin-desktop",
+  "version": "1.0.0",
+  "description": "Logiciel Windows dédié à l'administration et aux formateurs Excellence Digital Center (EDC)",
+  "main": "main.js",
+  "author": "Excellence Digital Center",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "icon": "node scripts/generate-icon.js",
+    "build": "npm run icon && electron-builder --win portable",
+    "build:installer": "npm run icon && electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.excellencedigital.edc.admin",
+    "productName": "EDC-Admin",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "offline.html",
+      "assets/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "EDC-Admin.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "EDC Admin"
+    }
+  }
+}
