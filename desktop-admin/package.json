@@ -9,8 +9,8 @@
   "scripts": {
     "start": "electron .",
     "icon": "node scripts/generate-icon.js",
-    "build": "npm run icon && electron-builder --win portable",
-    "build:installer": "npm run icon && electron-builder --win nsis"
+    "build": "npm run icon && electron-builder --win nsis",
+    "build:portable": "npm run icon && electron-builder --win portable"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "com.excellencedigital.edc.admin",
-    "productName": "EDC-Admin",
+    "productName": "EDC Admin",
     "directories": {
       "output": "dist"
     },
@@ -31,13 +31,13 @@
       "icon": "assets/icon.ico",
       "target": [
         {
-          "target": "portable",
+          "target": "nsis",
           "arch": [
             "x64"
           ]
         }
       ],
-      "artifactName": "EDC-Admin.exe"
+      "artifactName": "EDC-Admin-Setup.exe"
     },
     "nsis": {
       "oneClick": false,

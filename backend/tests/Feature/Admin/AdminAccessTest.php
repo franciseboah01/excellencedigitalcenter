@@ -938,6 +938,21 @@ class AdminAccessTest extends TestCase
         $this->actingAs($formateur)
             ->get(route('admin.payments.index'))
             ->assertForbidden();
+
+        // Super Admin and Formateur can both log in via /admin/login
+        auth('web')->logout();
+        $superAdmin->password = 'SuperAdminLogin123!';
+        $superAdmin->save();
+        $this->post(route('admin.login.store'), [
+            'email' => $superAdmin->email,
+            'password' => 'SuperAdminLogin123!',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        auth('web')->logout();
+        $this->post(route('admin.login.store'), [
+            'email' => $formateur->email,
+            'password' => 'SuperSecretFormateur123!',
+        ])->assertRedirect(route('admin.dashboard'));
     }
 
     private function createAdmin(): User
