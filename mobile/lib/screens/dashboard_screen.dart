@@ -12,6 +12,7 @@ import '../services/auth_api.dart';
 import '../services/catalog_api.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/payment_api.dart';
+import '../services/push_notifications_service.dart';
 import '../services/quiz_api.dart';
 import '../services/service_requests_api.dart';
 import '../theme/edc_theme.dart';
@@ -76,6 +77,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _currentUser = widget.user;
     _initAndLoad();
     if (widget.enableAutoRefresh) {
+      PushNotificationsService.instance.onForegroundNotification =
+          (title, body) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('$title — $body'),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+            _refreshActivitySilently();
+          };
+      unawaited(PushNotificationsService.instance.syncDeviceToken());
       _refreshTimer = Timer.periodic(
         const Duration(seconds: 30),
         (_) => _refreshActivitySilently(),
@@ -85,6 +98,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   void dispose() {
+    PushNotificationsService.instance.onForegroundNotification = null;
     _refreshTimer?.cancel();
     _messageController.dispose();
     super.dispose();

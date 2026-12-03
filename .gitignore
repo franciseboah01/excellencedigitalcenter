@@ -8,3 +8,6 @@
 /mobile/.flutter-plugins-dependencies
 
 mobile/android/app/google-services-edc.json
+mobile/android/app/google-services.json
+backend/storage/app/firebase-*.json
+*firebase-adminsdk*.json

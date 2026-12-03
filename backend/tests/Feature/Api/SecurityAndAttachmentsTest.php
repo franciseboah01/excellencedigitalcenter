@@ -2,14 +2,18 @@
 
 namespace Tests\Feature\Api;
 
+use App\Jobs\SendFcmPushJob;
 use App\Mail\VerificationCodeMail;
 use App\Models\Category;
+use App\Models\DeviceToken;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\NotificationDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -176,5 +180,33 @@ class SecurityAndAttachmentsTest extends TestCase
             ->assertRedirect();
 
         $this->assertNotNull($unverified->fresh()->email_verified_at);
+    }
+
+    public function test_fcm_push_is_queued_when_database_queue_and_firebase_credentials_are_configured(): void
+    {
+        Queue::fake();
+        config([
+            'queue.default' => 'database',
+            'services.firebase.credentials_path' => __FILE__,
+        ]);
+
+        $user = User::factory()->create();
+        DeviceToken::create([
+            'user_id' => $user->id,
+            'token' => 'fake-fcm-device-token-123',
+            'platform' => 'android',
+        ]);
+
+        app(NotificationDispatcher::class)->notifyUser(
+            $user,
+            'Paiement validé',
+            'Votre paiement est confirmé.',
+            'paiement',
+        );
+
+        Queue::assertPushed(SendFcmPushJob::class, function (SendFcmPushJob $job): bool {
+            return $job->tokens === ['fake-fcm-device-token-123']
+                && $job->title === 'Paiement validé';
+        });
     }
 }

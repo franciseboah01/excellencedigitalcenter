@@ -6,10 +6,13 @@ import 'screens/email_verification_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import 'services/auth_api.dart';
 import 'services/catalog_api.dart';
+import 'services/push_notifications_service.dart';
 import 'services/token_storage.dart';
 import 'theme/edc_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await PushNotificationsService.instance.initializeFirebase();
   runApp(const MainApp());
 }
 

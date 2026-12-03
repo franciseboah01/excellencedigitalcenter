@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendFcmPushJob;
 use App\Models\ClientNotification;
 use App\Models\DeviceToken;
 use App\Models\User;
@@ -27,7 +28,7 @@ class NotificationDispatcher
         ]);
 
         $tokens = DeviceToken::query()->pluck('token')->all();
-        $this->sendPushIfConfigured($tokens, $title, $body, $category);
+        $this->dispatchPushIfConfigured($tokens, $title, $body, $category);
 
         return $notification;
     }
@@ -53,23 +54,49 @@ class NotificationDispatcher
             ->where('user_id', $user->id)
             ->pluck('token')
             ->all();
-        $this->sendPushIfConfigured($tokens, $title, $body, $category);
+        $this->dispatchPushIfConfigured($tokens, $title, $body, $category);
 
         return $notification;
     }
 
     /**
-     * Envoi Firebase Cloud Messaging (HTTP v1) lorsqu'un compte de service Firebase est configuré via FIREBASE_CREDENTIALS_PATH.
+     * Dispatch FCM delivery via queue when database queue is enabled (required on shared hosts
+     * like Alwaysdata where web workers cannot open outbound HTTPS sockets).
      *
      * @param  list<string>  $tokens
      */
-    private function sendPushIfConfigured(array $tokens, string $title, string $body, string $category): void
+    private function dispatchPushIfConfigured(array $tokens, string $title, string $body, string $category): void
     {
         if ($tokens === []) {
             return;
         }
 
-        $credentialsPath = (string) env('FIREBASE_CREDENTIALS_PATH', '');
+        $credentialsPath = (string) config('services.firebase.credentials_path', '');
+        if ($credentialsPath === '' || ! is_file($credentialsPath)) {
+            return;
+        }
+
+        if (config('queue.default', 'sync') !== 'sync') {
+            SendFcmPushJob::dispatch($tokens, $title, $body, $category);
+
+            return;
+        }
+
+        $this->deliverFcmNow($tokens, $title, $body, $category);
+    }
+
+    /**
+     * Envoi Firebase Cloud Messaging (HTTP v1) lorsqu'un compte de service Firebase est configuré.
+     *
+     * @param  list<string>  $tokens
+     */
+    public function deliverFcmNow(array $tokens, string $title, string $body, string $category): void
+    {
+        if ($tokens === []) {
+            return;
+        }
+
+        $credentialsPath = (string) config('services.firebase.credentials_path', '');
         if ($credentialsPath === '' || ! is_file($credentialsPath)) {
             return;
         }
@@ -88,8 +115,8 @@ class NotificationDispatcher
 
             $endpoint = "https://fcm.googleapis.com/v1/projects/{$credentials['project_id']}/messages:send";
             foreach ($tokens as $token) {
-                Http::withToken($accessToken)
-                    ->timeout(8)
+                $response = Http::withToken($accessToken)
+                    ->timeout(10)
                     ->post($endpoint, [
                         'message' => [
                             'token' => $token,
@@ -97,11 +124,23 @@ class NotificationDispatcher
                                 'title' => $title,
                                 'body' => $body,
                             ],
+                            'android' => [
+                                'priority' => 'high',
+                                'notification' => [
+                                    'channel_id' => 'edc_notifications',
+                                    'sound' => 'default',
+                                ],
+                            ],
                             'data' => [
                                 'category' => $category,
                             ],
                         ],
                     ]);
+
+                // Remove invalid/unregistered FCM tokens automatically
+                if ($response->status() === 404 || str_contains($response->body(), 'UNREGISTERED')) {
+                    DeviceToken::query()->where('token', $token)->delete();
+                }
             }
         } catch (\Throwable $exception) {
             Log::warning('FCM notification delivery failed.', [
@@ -134,7 +173,7 @@ class NotificationDispatcher
         $jwt = "{$header}.{$claims}.".$this->base64UrlEncode($signature);
 
         $response = Http::asForm()
-            ->timeout(8)
+            ->timeout(10)
             ->post('https://oauth2.googleapis.com/token', [
                 'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
                 'assertion' => $jwt,
