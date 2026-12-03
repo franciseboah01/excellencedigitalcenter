@@ -113,13 +113,19 @@
 
         <div class="grid" style="margin-bottom: 16px;">
             <div>
-                <label for="password">{{ $editing ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe (12 caractères min.)' }}</label>
-                <input id="password" name="password" type="password" autocomplete="new-password" @required(! $editing)>
+                <label for="password">{{ $editing ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe (12 car. min., maj., min., chiffre, symbole)' }}</label>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <input id="password" name="password" type="password" autocomplete="new-password" style="flex: 1;" @required(! $editing)>
+                    <button type="button" class="secondary" data-toggle-password="password" aria-pressed="false" style="white-space: nowrap;">👁 Afficher</button>
+                </div>
                 @error('password')<div class="error">{{ $message }}</div>@enderror
             </div>
             <div>
                 <label for="password_confirmation">Confirmer le mot de passe</label>
-                <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" @required(! $editing)>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" style="flex: 1;" @required(! $editing)>
+                    <button type="button" class="secondary" data-toggle-password="password_confirmation" aria-pressed="false" style="white-space: nowrap;">👁 Afficher</button>
+                </div>
             </div>
         </div>
 

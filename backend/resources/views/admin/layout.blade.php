@@ -412,6 +412,23 @@
                 });
             });
 
+            // Boutons Afficher / Masquer sur les champs mot de passe.
+            document.addEventListener('click', function (event) {
+                const btn = event.target instanceof Element ? event.target.closest('[data-toggle-password]') : null;
+                if (!btn) {
+                    return;
+                }
+                const targetId = btn.getAttribute('data-toggle-password');
+                const input = targetId ? document.getElementById(targetId) : null;
+                if (!input) {
+                    return;
+                }
+                const showing = input.type === 'text';
+                input.type = showing ? 'password' : 'text';
+                btn.textContent = showing ? '👁 Afficher' : '🙈 Masquer';
+                btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+            });
+
             const dialog = document.getElementById('edc-confirm-dialog');
             if (!dialog || typeof dialog.showModal !== 'function') {
                 return;

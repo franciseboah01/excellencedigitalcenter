@@ -66,9 +66,12 @@
             <label for="password">
                 {{ $editing ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe' }}
             </label>
-            <input id="password" name="password" type="password" autocomplete="new-password" @required(! $editing)>
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <input id="password" name="password" type="password" autocomplete="new-password" style="flex: 1;" @required(! $editing)>
+                <button type="button" class="secondary" data-toggle-password="password" aria-pressed="false" style="white-space: nowrap;">👁 Afficher</button>
+            </div>
             <p class="muted" style="margin: 6px 0 0; font-size: .88rem;">
-                {{ $editing ? 'Laissez vide pour conserver le mot de passe actuel. ' : '' }}12 caractères minimum pour un administrateur, 8 caractères minimum pour un client.
+                {{ $editing ? 'Laissez vide pour conserver le mot de passe actuel. ' : '' }}12 caractères min. (majuscule, minuscule, chiffre, symbole) pour un admin, 8 caractères min. pour un client.
             </p>
             @error('password')
                 <div class="error">{{ $message }}</div>
@@ -77,7 +80,10 @@
 
         <div class="field">
             <label for="password_confirmation">Confirmer le mot de passe</label>
-            <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" @required(! $editing)>
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" style="flex: 1;" @required(! $editing)>
+                <button type="button" class="secondary" data-toggle-password="password_confirmation" aria-pressed="false" style="white-space: nowrap;">👁 Afficher</button>
+            </div>
         </div>
 
         <div class="field">
