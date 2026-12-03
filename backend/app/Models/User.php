@@ -184,16 +184,12 @@ class User extends Authenticatable
             return false;
         }
 
-        if (is_array($this->admin_permissions)) {
+        if (is_array($this->admin_permissions) && $this->admin_permissions !== []) {
             return in_array($section, $this->admin_permissions, true);
         }
 
-        if ($this->isInstructor()) {
-            return in_array($section, self::INSTRUCTOR_DEFAULT_SECTIONS, true);
-        }
-
-        // Legacy admins with null admin_permissions keep full admin access (except audit).
-        return true;
+        // Refus par défaut pour tout compte hors super_admin sans permissions explicites.
+        return false;
     }
 
     public function roleLabel(): string

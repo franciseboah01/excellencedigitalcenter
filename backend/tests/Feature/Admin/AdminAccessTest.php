@@ -320,6 +320,8 @@ class AdminAccessTest extends TestCase
     public function test_admin_cannot_suspend_their_own_account(): void
     {
         $admin = $this->createAdmin();
+        $admin->role = User::ROLE_SUPER_ADMIN;
+        $admin->save();
 
         $this->actingAs($admin)
             ->patch(route('admin.users.status', $admin), [
@@ -335,7 +337,11 @@ class AdminAccessTest extends TestCase
 
     public function test_admin_can_create_a_separate_admin_account_from_users_page(): void
     {
-        $this->actingAs($this->createAdmin())
+        $superAdmin = $this->createAdmin();
+        $superAdmin->role = User::ROLE_SUPER_ADMIN;
+        $superAdmin->save();
+
+        $this->actingAs($superAdmin)
             ->get(route('admin.users.index'))
             ->assertOk()
             ->assertSee('Ajouter')
@@ -366,6 +372,8 @@ class AdminAccessTest extends TestCase
     public function test_admin_can_create_update_and_delete_user_accounts(): void
     {
         $admin = $this->createAdmin();
+        $admin->role = User::ROLE_SUPER_ADMIN;
+        $admin->save();
         $this->actingAs($admin);
 
         $this->post(route('admin.users.store'), [
@@ -455,6 +463,8 @@ class AdminAccessTest extends TestCase
     public function test_admin_creation_rejects_duplicate_emails_short_passwords_and_mismatches(): void
     {
         $admin = $this->createAdmin();
+        $admin->role = User::ROLE_SUPER_ADMIN;
+        $admin->save();
         $existing = User::factory()->create(['email' => 'existing@example.com']);
         $this->actingAs($admin);
 
@@ -960,7 +970,10 @@ class AdminAccessTest extends TestCase
 
     private function createAdmin(): User
     {
-        $admin = User::factory()->create(['is_active' => true]);
+        $admin = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
+        ]);
         $admin->role = 'admin';
         $admin->save();
 

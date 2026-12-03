@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Service;
 use App\Services\NotificationDispatcher;
+use App\Support\SqlSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -48,7 +49,7 @@ class ServiceController extends Controller
             ],
             'items' => Service::query()
                 ->with('category:id,name')
-                ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
+                ->when($search !== '', fn ($q) => $q->where('title', 'like', SqlSearch::containsPattern($search)))
                 ->when($categoryId !== null, fn ($q) => $q->where('category_id', $categoryId))
                 ->when($status === 'active', fn ($q) => $q->where('is_active', true))
                 ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))

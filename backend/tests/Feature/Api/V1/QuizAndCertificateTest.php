@@ -18,7 +18,10 @@ class QuizAndCertificateTest extends TestCase
 
     public function test_admin_can_create_quiz_and_questions_and_paid_learner_earns_certificate(): void
     {
-        $admin = User::factory()->create(['is_active' => true]);
+        $admin = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
+        ]);
         $admin->role = 'admin';
         $admin->save();
 
@@ -152,7 +155,10 @@ class QuizAndCertificateTest extends TestCase
 
     public function test_admin_can_configure_quiz_and_certificate_settings(): void
     {
-        $admin = User::factory()->create(['is_active' => true]);
+        $admin = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
+        ]);
         $admin->role = 'admin';
         $admin->save();
 

@@ -263,7 +263,10 @@ class Phase0PrivateFilesTest extends TestCase
             ->assertForbidden();
 
         // Formateur assigné au module -> 200
-        $assignedInstructor = User::factory()->create(['is_active' => true]);
+        $assignedInstructor = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => User::INSTRUCTOR_DEFAULT_SECTIONS,
+        ]);
         $assignedInstructor->role = User::ROLE_INSTRUCTOR;
         $assignedInstructor->save();
         $assignedInstructor->assignedModules()->sync([$moduleA->id]);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\SqlSearch;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -19,9 +20,9 @@ class AuditLogController extends Controller
         $logs = AuditLog::query()
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($sub) use ($search): void {
-                    $sub->where('description', 'like', "%{$search}%")
-                        ->orWhere('actor_name', 'like', "%{$search}%")
-                        ->orWhere('action', 'like', "%{$search}%");
+                    $sub->where('description', 'like', SqlSearch::containsPattern($search))
+                        ->orWhere('actor_name', 'like', SqlSearch::containsPattern($search))
+                        ->orWhere('action', 'like', SqlSearch::containsPattern($search));
                 });
             })
             ->when(array_key_exists($category, AuditLog::CATEGORY_LABELS), fn ($q) => $q->where('category', $category))

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
 #[Fillable([
@@ -62,6 +63,15 @@ class FormationPayment extends Model
     /**
      * @return BelongsTo<ServiceRequest, $this>
      */
+    protected static function booted(): void
+    {
+        static::deleting(function (self $payment): void {
+            if (is_string($payment->proof_path) && trim($payment->proof_path) !== '') {
+                Storage::disk('local')->delete($payment->proof_path);
+            }
+        });
+    }
+
     public function serviceRequest(): BelongsTo
     {
         return $this->belongsTo(ServiceRequest::class);

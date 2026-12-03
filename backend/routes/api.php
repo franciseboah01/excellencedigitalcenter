@@ -67,7 +67,8 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::middleware('throttle:30,1')->group(function (): void {
-            Route::post('/paiements', [PaymentController::class, 'store']);
+            Route::post('/paiements', [PaymentController::class, 'store'])
+                ->middleware(['throttle:daily-payment-proofs', 'idempotent']);
             Route::post('/cours/{courseResource}/complete', [CourseContentController::class, 'toggleComplete']);
             Route::post('/quiz/{quiz}/submit', [QuizController::class, 'submit']);
             Route::patch('/user/profile', [ProfileController::class, 'update']);
@@ -77,9 +78,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/messages/read', [MessageController::class, 'markRead']);
             Route::post('/device-tokens', [NotificationController::class, 'registerDeviceToken']);
             Route::get('/demandes', [ServiceRequestController::class, 'index']);
-            Route::post('/demandes', [ServiceRequestController::class, 'store']);
+            Route::post('/demandes', [ServiceRequestController::class, 'store'])
+                ->middleware(['throttle:daily-service-requests', 'idempotent']);
             Route::get('/inscriptions-formations', [FormationEnrollmentController::class, 'index']);
-            Route::post('/inscriptions-formations', [FormationEnrollmentController::class, 'store']);
+            Route::post('/inscriptions-formations', [FormationEnrollmentController::class, 'store'])
+                ->middleware('idempotent');
         });
     });
 });

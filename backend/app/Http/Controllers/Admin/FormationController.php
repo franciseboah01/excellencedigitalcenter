@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Formation;
 use App\Models\Module;
 use App\Services\NotificationDispatcher;
+use App\Support\SqlSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -48,7 +49,7 @@ class FormationController extends Controller
             ],
             'items' => Formation::query()
                 ->with('module:id,name')
-                ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
+                ->when($search !== '', fn ($q) => $q->where('title', 'like', SqlSearch::containsPattern($search)))
                 ->when($moduleId !== null, fn ($q) => $q->where('module_id', $moduleId))
                 ->when($status === 'active', fn ($q) => $q->where('is_active', true))
                 ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))

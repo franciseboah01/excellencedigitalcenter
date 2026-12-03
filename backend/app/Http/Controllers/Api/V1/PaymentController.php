@@ -7,6 +7,7 @@ use App\Models\AppSetting;
 use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
 use App\Models\ServiceRequest;
+use App\Services\ImageSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -55,13 +56,13 @@ class PaymentController extends Controller
         return response()->json(['data' => $payments]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ImageSanitizer $imageSanitizer): JsonResponse
     {
         $validated = $request->validate([
             'target_type' => ['required', Rule::in(['formation', 'service'])],
             'target_id' => ['required', 'integer', 'min:1'],
             'amount' => ['required', 'integer', 'min:5'],
-            'proof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:6144'],
+            'proof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:6144'],
             'client_note' => ['nullable', 'string', 'max:500'],
         ], [
             'target_type.required' => 'Précisez le type de paiement.',
@@ -151,7 +152,7 @@ class PaymentController extends Controller
             $serviceRequestId = $serviceRequest->id;
         }
 
-        $proofPath = $request->file('proof')->store('payment-proofs', 'local');
+        $proofPath = $imageSanitizer->storeSanitizedImage($request->file('proof'), 'payment-proofs', 'local');
 
         $payment = FormationPayment::create([
             'user_id' => $request->user()->id,

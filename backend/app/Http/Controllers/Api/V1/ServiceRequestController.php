@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ServiceRequestResource;
 use App\Models\Service;
 use App\Models\ServiceRequest;
+use App\Services\ImageSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -28,12 +29,12 @@ class ServiceRequestController extends Controller
         return ServiceRequestResource::collection($serviceRequests);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ImageSanitizer $imageSanitizer): JsonResponse
     {
         $validated = $request->validate([
             'service_id' => ['required', 'integer', 'exists:services,id'],
             'description' => ['required', 'string', 'min:10', 'max:5000'],
-            'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:8192'],
+            'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'mimetypes:image/jpeg,image/png,image/webp,application/pdf', 'max:8192'],
         ], [
             'service_id.required' => 'Sélectionnez un service.',
             'service_id.exists' => 'Le service sélectionné est introuvable.',
@@ -61,7 +62,10 @@ class ServiceRequestController extends Controller
         $attachmentName = null;
         if ($request->hasFile('attachment')) {
             $file = $request->file('attachment');
-            $attachmentPath = $file->store('service-request-attachments', 'local');
+            $mime = (string) $file->getMimeType();
+            $attachmentPath = str_starts_with($mime, 'image/')
+                ? $imageSanitizer->storeSanitizedImage($file, 'service-request-attachments', 'local')
+                : $file->store('service-request-attachments', 'local');
             $attachmentName = $file->getClientOriginalName();
         }
 

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
 #[Fillable([
@@ -63,6 +64,15 @@ class CourseResource extends Model
             now()->addMinutes(30),
             ['course' => $this->id],
         );
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (self $resource): void {
+            if (is_string($resource->file_path) && trim($resource->file_path) !== '') {
+                Storage::disk('local')->delete($resource->file_path);
+            }
+        });
     }
 
     protected function casts(): array

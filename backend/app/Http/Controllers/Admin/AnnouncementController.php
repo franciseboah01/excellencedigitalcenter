@@ -12,6 +12,7 @@ use App\Models\Service;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Services\NotificationDispatcher;
+use App\Support\SqlSearch;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,7 +67,7 @@ class AnnouncementController extends Controller
             'selectedType' => $announcementType,
             'selectedState' => $announcementState,
             'announcements' => Announcement::query()
-                ->when($search !== '', fn ($q) => $q->where('title', 'like', "%{$search}%"))
+                ->when($search !== '', fn ($q) => $q->where('title', 'like', SqlSearch::containsPattern($search)))
                 ->when($announcementType !== '', fn ($q) => $q->where('type', $announcementType))
                 ->when($announcementState === 'active', fn ($q) => $q->where(fn ($sub) => $sub->whereNull('expires_at')->orWhere('expires_at', '>', now())))
                 ->when($announcementState === 'expired', fn ($q) => $q->whereNotNull('expires_at')->where('expires_at', '<=', now()))
@@ -78,8 +79,8 @@ class AnnouncementController extends Controller
                 ->with('user:id,name,email')
                 ->when($activeTab === 'notifications' && $search !== '', function ($q) use ($search): void {
                     $q->where(function ($sub) use ($search): void {
-                        $sub->where('title', 'like', "%{$search}%")
-                            ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"));
+                        $sub->where('title', 'like', SqlSearch::containsPattern($search))
+                            ->orWhereHas('user', fn ($u) => $u->where('name', 'like', SqlSearch::containsPattern($search))->orWhere('email', 'like', SqlSearch::containsPattern($search)));
                     });
                 })
                 ->when($activeTab === 'notifications' && $announcementType !== '', fn ($q) => $q->where('category', $announcementType))
