@@ -308,6 +308,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           formation: formation,
           api: FormationEnrollmentsApi(),
           isAuthenticated: widget.user != null,
+          initialPhone: widget.user?.phone,
         ),
       ),
     );
@@ -316,7 +317,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Votre demande d’inscription a bien été envoyée.'),
+        content: Text('Inscription enregistrée. Retrouvez-la dans Mes formations.'),
       ),
     );
   }

@@ -59,17 +59,19 @@ class ServiceRequest extends Model
         $rawPrice = $this->quoted_price ?? $this->service?->price;
         $basePrice = ($rawPrice !== null && (int) $rawPrice > 0) ? (int) $rawPrice : null;
 
-        if ($this->relationLoaded('payments')) {
-            $paidAmount = (int) $this->payments
-                ->filter(fn (FormationPayment $payment): bool => $payment->status === FormationPayment::STATUS_PAID
-                    && $payment->currency === 'XOF'
-                    && $payment->provider !== null
-                    && $payment->provider_transaction_id !== null
-                    && $payment->paid_at !== null)
-                ->sum('amount');
-        } else {
-            $paidAmount = (int) $this->payments()->successful()->sum('amount');
-        }
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        $paidAmount = (int) $payments
+            ->filter(fn (FormationPayment $payment): bool => $payment->status === FormationPayment::STATUS_PAID
+                && $payment->currency === 'XOF'
+                && $payment->provider !== null
+                && $payment->provider_transaction_id !== null
+                && $payment->paid_at !== null)
+            ->sum('amount');
+
+        $workflow = FormationPayment::summarizeWorkflowState($payments);
 
         if ($basePrice === null) {
             return [
@@ -79,6 +81,7 @@ class ServiceRequest extends Model
                 'paid_amount' => $paidAmount,
                 'remaining_amount' => null,
                 'is_fully_paid' => false,
+                ...$workflow,
             ];
         }
 
@@ -104,6 +107,7 @@ class ServiceRequest extends Model
             'paid_amount' => $paidAmount,
             'remaining_amount' => $remainingAmount,
             'is_fully_paid' => $paidAmount >= $totalPrice,
+            ...$workflow,
         ];
     }
 

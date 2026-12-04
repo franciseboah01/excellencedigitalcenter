@@ -388,16 +388,12 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
           formation: formation,
           api: widget.api,
           isAuthenticated: true,
+          initialPhone: widget.user.phone,
         ),
       ),
     );
     if (!mounted) return;
     if (enrolled == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Demande d’inscription envoyée avec succès.'),
-        ),
-      );
       await _loadEnrollments();
     }
   }
@@ -418,7 +414,7 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
     FormationEnrollment enrollment,
     PaymentSummary summary,
   ) async {
-    final submitted = await Navigator.of(context).push<bool>(
+    final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => PaymentScreen(
           targetType: 'formation',
@@ -426,18 +422,12 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
           targetTitle: enrollment.formation.title,
           summary: summary,
           api: PaymentApi(),
+          initialPhone: widget.user.phone,
         ),
       ),
     );
 
-    if (!mounted || submitted != true) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Preuve de paiement envoyée. En attente de validation par EDC.',
-        ),
-      ),
-    );
+    if (!mounted || changed != true) return;
     await _loadEnrollments();
   }
 }
@@ -605,54 +595,99 @@ class _EnrollmentCard extends StatelessWidget {
                   fontSize: 13,
                 ),
               ),
+              if (summary.latestPendingPayment case final pending?) ...[
+                const SizedBox(height: 4),
+                Text(
+                  pending.hasProof
+                      ? 'Paiement de ${_formatPrice(pending.amount)} FCFA en cours de vérification.'
+                      : 'Paiement de ${_formatPrice(pending.amount)} FCFA initié : envoyez la capture de preuve.',
+                  style: const TextStyle(
+                    color: Color(0xFFB45309),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
             ],
             if (onOpenCourse != null || onPay != null) ...[
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  if (onOpenCourse != null)
-                    Expanded(
-                      child: FilledButton.icon(
-                        key: Key('open-course-${enrollment.formation.id}'),
-                        onPressed: onOpenCourse,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: EdcColors.primaryBlue,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(0, 44),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+              Builder(
+                builder: (context) {
+                  final action = enrollment.paymentSummary?.resolveActionState();
+                  final showPayButton = onPay != null && action != null;
+                  final isSendProof = action?.kind == PaymentActionKind.sendProof;
+                  final isVerifying = action?.kind == PaymentActionKind.verifying;
+                  final isRetry = action?.kind == PaymentActionKind.retry;
+                  return Row(
+                    children: [
+                      if (onOpenCourse != null)
+                        Expanded(
+                          child: FilledButton.icon(
+                            key: Key('open-course-${enrollment.formation.id}'),
+                            onPressed: onOpenCourse,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: EdcColors.primaryBlue,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.play_lesson_rounded,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Cours',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
                           ),
                         ),
-                        icon: const Icon(Icons.play_lesson_rounded, size: 18),
-                        label: const Text(
-                          'Cours',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                  if (onOpenCourse != null && onPay != null)
-                    const SizedBox(width: 10),
-                  if (onPay != null)
-                    Expanded(
-                      child: FilledButton.icon(
-                        key: Key('pay-enrollment-${enrollment.id}'),
-                        onPressed: onPay,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: EdcColors.accentYellow,
-                          foregroundColor: EdcColors.deepBlue,
-                          minimumSize: const Size(0, 44),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      if (onOpenCourse != null && showPayButton)
+                        const SizedBox(width: 10),
+                      if (showPayButton)
+                        Expanded(
+                          child: FilledButton.icon(
+                            key: Key('pay-enrollment-${enrollment.id}'),
+                            onPressed: action.clickable ? onPay : null,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: isSendProof
+                                  ? EdcColors.primaryBlue
+                                  : isRetry
+                                  ? const Color(0xFFDC2626)
+                                  : EdcColors.accentYellow,
+                              foregroundColor: (isSendProof || isRetry)
+                                  ? Colors.white
+                                  : EdcColors.deepBlue,
+                              disabledBackgroundColor: const Color(0xFFE2E8F0),
+                              disabledForegroundColor: EdcColors.textMuted,
+                              minimumSize: const Size(0, 44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: Icon(
+                              isSendProof
+                                  ? Icons.upload_file_rounded
+                                  : isVerifying
+                                  ? Icons.hourglass_top_rounded
+                                  : isRetry
+                                  ? Icons.refresh_rounded
+                                  : Icons.payments_outlined,
+                              size: 18,
+                            ),
+                            label: Text(
+                              action.label,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                         ),
-                        icon: const Icon(Icons.payments_outlined, size: 18),
-                        label: const Text(
-                          'Payer',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ),
-                ],
+                    ],
+                  );
+                },
               ),
             ],
           ],

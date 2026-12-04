@@ -62,17 +62,19 @@ class FormationEnrollment extends Model
     {
         $basePrice = (int) ($this->formation?->price ?? 0);
 
-        if ($this->relationLoaded('payments')) {
-            $paidAmount = (int) $this->payments
-                ->filter(fn (FormationPayment $payment): bool => $payment->status === FormationPayment::STATUS_PAID
-                    && $payment->currency === 'XOF'
-                    && $payment->provider !== null
-                    && $payment->provider_transaction_id !== null
-                    && $payment->paid_at !== null)
-                ->sum('amount');
-        } else {
-            $paidAmount = (int) $this->payments()->successful()->sum('amount');
-        }
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        $paidAmount = (int) $payments
+            ->filter(fn (FormationPayment $payment): bool => $payment->status === FormationPayment::STATUS_PAID
+                && $payment->currency === 'XOF'
+                && $payment->provider !== null
+                && $payment->provider_transaction_id !== null
+                && $payment->paid_at !== null)
+            ->sum('amount');
+
+        $workflow = FormationPayment::summarizeWorkflowState($payments);
 
         // Règle métier :
         // 1. Si un prix a déjà été figé (locked_price), on le conserve.
@@ -106,6 +108,7 @@ class FormationEnrollment extends Model
             'remaining_amount' => $remainingAmount,
             'has_payment' => $paidAmount > 0 || $totalPrice === 0,
             'is_fully_paid' => $paidAmount >= $totalPrice,
+            ...$workflow,
         ];
     }
 

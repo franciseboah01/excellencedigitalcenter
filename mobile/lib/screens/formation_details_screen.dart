@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../models/catalog_item.dart';
 import '../services/formation_enrollments_api.dart';
+import '../services/payment_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_cached_image.dart';
+import 'payment_screen.dart';
 
 class FormationDetailsScreen extends StatefulWidget {
   const FormationDetailsScreen({
@@ -12,11 +14,15 @@ class FormationDetailsScreen extends StatefulWidget {
     required this.formation,
     required this.api,
     required this.isAuthenticated,
+    this.initialPhone,
+    this.paymentApi,
   });
 
   final FormationListing formation;
   final FormationEnrollmentsApi api;
   final bool isAuthenticated;
+  final String? initialPhone;
+  final PaymentApi? paymentApi;
 
   @override
   State<FormationDetailsScreen> createState() => _FormationDetailsScreenState();
@@ -38,8 +44,31 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
     });
 
     try {
-      await widget.api.enroll(widget.formation.id);
+      final enrollment = await widget.api.enroll(widget.formation.id);
       if (!mounted) return;
+
+      final summary = enrollment.paymentSummary;
+      final needsPayment =
+          summary != null &&
+          !summary.isFullyPaid &&
+          (summary.remainingAmount ?? 0) > 0;
+
+      if (needsPayment) {
+        await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (_) => PaymentScreen(
+              targetType: 'formation',
+              targetId: enrollment.id,
+              targetTitle: widget.formation.title,
+              summary: summary,
+              api: widget.paymentApi ?? PaymentApi(),
+              initialPhone: widget.initialPhone,
+            ),
+          ),
+        );
+        if (!mounted) return;
+      }
+
       Navigator.of(context).pop(true);
     } on FormationEnrollmentApiException catch (error) {
       if (!mounted) return;
@@ -250,15 +279,15 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
                     ),
               label: Text(
                 widget.isAuthenticated
-                    ? 'Demander mon inscription'
+                    ? 'S’inscrire'
                     : 'Se connecter pour s’inscrire',
               ),
             ),
             const SizedBox(height: 12),
             Text(
               widget.isAuthenticated
-                  ? 'Votre inscription sera soumise à validation par l’administration. Le paiement et l’accès aux ressources ne sont pas inclus dans cette étape.'
-                  : 'Connectez-vous pour envoyer une demande d’inscription.',
+                  ? 'Votre inscription est validée automatiquement : vous passez directement au paiement pour débloquer l’accès aux cours.'
+                  : 'Connectez-vous pour vous inscrire à cette formation.',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: EdcColors.textMuted,

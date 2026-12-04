@@ -17,6 +17,7 @@ class PaymentScreen extends StatefulWidget {
     required this.targetTitle,
     required this.summary,
     required this.api,
+    this.initialPhone,
   });
 
   final String targetType; // 'formation' or 'service'
@@ -24,6 +25,7 @@ class PaymentScreen extends StatefulWidget {
   final String targetTitle;
   final PaymentSummary summary;
   final PaymentApi api;
+  final String? initialPhone;
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -31,13 +33,17 @@ class PaymentScreen extends StatefulWidget {
 
 class _PaymentScreenState extends State<PaymentScreen> {
   final _amountController = TextEditingController();
+  final _phoneController = TextEditingController();
   final _noteController = TextEditingController();
   final _picker = ImagePicker();
 
   PaymentConfig _config = const PaymentConfig();
   bool _isLoadingConfig = true;
   bool _payFull = true;
+  bool _isInitiating = false;
   bool _isSubmitting = false;
+  bool _hasChanges = false;
+  PendingPaymentInfo? _pendingPayment;
   XFile? _proofFile;
   Uint8List? _proofBytes;
   String? _errorMessage;
@@ -45,6 +51,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   void initState() {
     super.initState();
+    _pendingPayment = widget.summary.latestPendingPayment;
+    final initialPhone =
+        _pendingPayment?.payerPhone ?? widget.initialPhone ?? '';
+    if (initialPhone.trim().isNotEmpty) {
+      _phoneController.text = initialPhone.trim();
+    }
+
     final remaining = widget.summary.remainingAmount;
     if (remaining != null && remaining > 0) {
       _amountController.text = remaining.toString();
@@ -57,6 +70,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   void dispose() {
     _amountController.dispose();
+    _phoneController.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -106,13 +120,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return null;
   }
 
+  String? get _phoneValidationError {
+    final digits = _phoneController.text.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (digits.isEmpty) {
+      return null;
+    }
+    if (digits.length < 8) {
+      return 'Indiquez un numéro ${_config.providerName} valide (au moins 8 chiffres).';
+    }
+    return null;
+  }
+
+  bool get _isPhoneValid {
+    final digits = _phoneController.text.replaceAll(RegExp(r'[^0-9+]'), '');
+    return digits.length >= 8;
+  }
+
   bool get _isAmountValid {
     final net = _enteredNetAmount;
     if (net < 5) return false;
     return _amountValidationError == null;
   }
 
-  Future<void> _openPaymentApp() async {
+  bool get _hasPendingWithoutProof =>
+      _pendingPayment != null && !_pendingPayment!.hasProof;
+
+  Future<void> _confirmAndLaunchPayment() async {
     final net = _enteredNetAmount;
     if (net < 5) {
       setState(() => _errorMessage = 'Saisissez un montant valide.');
@@ -137,6 +170,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
       return;
     }
 
+    if (!_isPhoneValid) {
+      setState(
+        () => _errorMessage =
+            'Renseignez le numéro de téléphone ${_config.providerName} avant de continuer.',
+      );
+      return;
+    }
+
     final amounts = _config.calculateAmounts(net);
     final uri = _config.buildPaymentUri(amounts.totalAmount);
     if (uri == null) {
@@ -147,7 +188,169 @@ class _PaymentScreenState extends State<PaymentScreen> {
       return;
     }
 
-    setState(() => _errorMessage = null);
+    final phone = _phoneController.text.trim();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.verified_user_outlined, color: EdcColors.primaryBlue),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Confirmer le paiement ${_config.providerName}',
+                style: const TextStyle(
+                  color: EdcColors.deepBlue,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: EdcColors.border),
+                ),
+                child: Column(
+                  children: [
+                    _SummaryRow(label: 'Objet', value: widget.targetTitle),
+                    _SummaryRow(
+                      label: 'N° ${_config.providerName}',
+                      value: phone,
+                    ),
+                    _SummaryRow(
+                      label: 'Montant EDC',
+                      value: '${_formatMoney(amounts.netAmount)} FCFA',
+                    ),
+                    if (_config.feePercent > 0)
+                      _SummaryRow(
+                        label: 'Frais (${_config.feePercent}%)',
+                        value: '+ ${_formatMoney(amounts.feeAmount)} FCFA',
+                      ),
+                    const Divider(height: 16),
+                    _SummaryRow(
+                      label: 'Total à payer',
+                      value: '${_formatMoney(amounts.totalAmount)} FCFA',
+                      valueColor: EdcColors.primaryBlue,
+                      bold: true,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Étapes de validation :',
+                style: TextStyle(
+                  color: EdcColors.deepBlue,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _StepItem(
+                number: '1',
+                text:
+                    'Vos informations de paiement sont enregistrées et vous êtes redirigé vers votre compte ${_config.providerName}.',
+              ),
+              const SizedBox(height: 6),
+              const _StepItem(
+                number: '2',
+                text:
+                    'Effectuez le transfert puis faites une capture d’écran du reçu.',
+              ),
+              const SizedBox(height: 6),
+              const _StepItem(
+                number: '3',
+                text:
+                    'Revenez dans EDC pour envoyer votre capture. Dès vérification par l’administration, votre accès est débloqué.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton.icon(
+            key: const Key('confirm-wave-redirect-button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: EdcColors.primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: Text('Ouvrir ${_config.providerName}'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _isInitiating = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final pending = await widget.api.initiatePayment(
+        targetType: widget.targetType,
+        targetId: widget.targetId,
+        amount: net,
+        payerPhone: phone,
+        clientNote: _noteController.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        _pendingPayment = pending;
+        _hasChanges = true;
+        _isInitiating = false;
+      });
+
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Paiement enregistré, mais impossible d’ouvrir ${_config.providerName} automatiquement.',
+            ),
+          ),
+        );
+      }
+    } on PaymentApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = error.message;
+        _isInitiating = false;
+      });
+    } on TokenStorageException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = error.toString();
+        _isInitiating = false;
+      });
+    }
+  }
+
+  Future<void> _reopenPaymentLink() async {
+    final pending = _pendingPayment;
+    if (pending == null) return;
+    final uri = _config.buildPaymentUri(pending.totalAmount);
+    if (uri == null) return;
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -176,29 +379,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _submitProof() async {
-    final net = _enteredNetAmount;
-    if (net < 5) {
-      setState(() => _errorMessage = 'Saisissez un montant valide.');
-      return;
-    }
-
-    final minAllowed = _effectiveMinPayment;
-    if (!_payFull && minAllowed != null && net < minAllowed) {
-      setState(
-        () => _errorMessage =
-            'Le montant minimum à payer est de ${_formatMoney(minAllowed)} FCFA.',
-      );
-      return;
-    }
-
-    final remaining = widget.summary.remainingAmount;
-    if (remaining != null && net > remaining) {
-      setState(
-        () => _errorMessage =
-            'Le montant dépasse le reste à payer (${_formatMoney(remaining)} FCFA).',
-      );
-      return;
-    }
+    final pending = _pendingPayment;
+    if (pending == null) return;
 
     if (_proofFile == null) {
       setState(
@@ -214,10 +396,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
     });
 
     try {
-      await widget.api.submitPaymentProof(
-        targetType: widget.targetType,
-        targetId: widget.targetId,
-        amount: net,
+      await widget.api.attachPaymentProof(
+        paymentId: pending.id,
         proofFilePath: _proofFile!.path,
         clientNote: _noteController.text,
       );
@@ -243,306 +423,483 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final amounts = _config.calculateAmounts(_enteredNetAmount);
     final remaining = widget.summary.remainingAmount;
     final minAllowed = _effectiveMinPayment;
+    final pending = _pendingPayment;
 
-    return Scaffold(
-      backgroundColor: EdcColors.background,
-      appBar: AppBar(title: const Text('Paiement')),
-      body: _isLoadingConfig
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(18),
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.targetTitle,
-                          style: const TextStyle(
-                            color: EdcColors.deepBlue,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        if (widget.summary.totalPrice case final total?)
-                          _SummaryRow(
-                            label: 'Montant total',
-                            value: '${_formatMoney(total)} FCFA',
-                          ),
-                        _SummaryRow(
-                          label: 'Déjà payé (validé)',
-                          value: '${_formatMoney(widget.summary.paidAmount)} FCFA',
-                          valueColor: EdcColors.success,
-                        ),
-                        if (remaining != null)
-                          _SummaryRow(
-                            label: 'Reste à payer',
-                            value: '${_formatMoney(remaining)} FCFA',
-                            valueColor: EdcColors.primaryBlue,
-                            bold: true,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'Montant à verser',
-                          style: TextStyle(
-                            color: EdcColors.deepBlue,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        if (remaining != null)
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ChoiceChip(
-                                  label: const Center(
-                                    child: Text('Totalité'),
-                                  ),
-                                  selected: _payFull,
-                                  selectedColor: EdcColors.primaryBlue,
-                                  labelStyle: TextStyle(
-                                    color: _payFull
-                                        ? Colors.white
-                                        : EdcColors.deepBlue,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  showCheckmark: false,
-                                  onSelected: (_) {
-                                    setState(() {
-                                      _payFull = true;
-                                      _amountController.text =
-                                          remaining.toString();
-                                      _errorMessage = null;
-                                    });
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: ChoiceChip(
-                                  label: const Center(
-                                    child: Text('Payer une partie'),
-                                  ),
-                                  selected: !_payFull,
-                                  selectedColor: EdcColors.primaryBlue,
-                                  labelStyle: TextStyle(
-                                    color: !_payFull
-                                        ? Colors.white
-                                        : EdcColors.deepBlue,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  showCheckmark: false,
-                                  onSelected: (_) {
-                                    setState(() {
-                                      _payFull = false;
-                                      if (minAllowed != null) {
-                                        _amountController.text =
-                                            minAllowed.toString();
-                                      }
-                                      _errorMessage = null;
-                                    });
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (!_payFull) ...[
-                          const SizedBox(height: 12),
-                          TextField(
-                            key: const Key('payment-amount-field'),
-                            controller: _amountController,
-                            keyboardType: TextInputType.number,
-                            onChanged: (_) => setState(() {}),
-                            decoration: InputDecoration(
-                              labelText: 'Montant à créditer (FCFA)',
-                              suffixText: 'FCFA',
-                              errorText: _amountValidationError,
-                              errorMaxLines: 2,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        Navigator.of(context).pop(_hasChanges);
+      },
+      child: Scaffold(
+        backgroundColor: EdcColors.background,
+        appBar: AppBar(
+          title: Text(
+            _hasPendingWithoutProof ? 'Finaliser le paiement' : 'Paiement',
+          ),
+        ),
+        body: _isLoadingConfig
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.all(18),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.targetTitle,
+                            style: const TextStyle(
+                              color: EdcColors.deepBlue,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                          if (minAllowed != null || remaining != null) ...[
-                            const SizedBox(height: 6),
+                          const SizedBox(height: 12),
+                          if (widget.summary.totalPrice case final total?)
+                            _SummaryRow(
+                              label: 'Montant total',
+                              value: '${_formatMoney(total)} FCFA',
+                            ),
+                          _SummaryRow(
+                            label: 'Déjà payé (validé)',
+                            value:
+                                '${_formatMoney(widget.summary.paidAmount)} FCFA',
+                            valueColor: EdcColors.success,
+                          ),
+                          if (remaining != null)
+                            _SummaryRow(
+                              label: 'Reste à payer',
+                              value: '${_formatMoney(remaining)} FCFA',
+                              valueColor: EdcColors.primaryBlue,
+                              bold: true,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (_hasPendingWithoutProof && pending != null) ...[
+                    // Paiement déjà initié sur Wave : on affiche le récap + la section preuve
+                    Card(
+                      color: const Color(0xFFFFFBEB),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: const BorderSide(color: Color(0xFFFDE68A)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.schedule_rounded,
+                                  color: Color(0xFFB45309),
+                                ),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Paiement en attente de capture',
+                                    style: TextStyle(
+                                      color: Color(0xFF92400E),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            _SummaryRow(
+                              label: 'Montant crédité',
+                              value: '${_formatMoney(pending.amount)} FCFA',
+                            ),
+                            _SummaryRow(
+                              label: 'Total ${_config.providerName}',
+                              value:
+                                  '${_formatMoney(pending.totalAmount)} FCFA',
+                              bold: true,
+                            ),
+                            if (pending.payerPhone case final phone?)
+                              _SummaryRow(
+                                label: 'Numéro ${_config.providerName}',
+                                value: phone,
+                              ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _config.isConfigured
+                                  ? _reopenPaymentLink
+                                  : null,
+                              icon: const Icon(Icons.open_in_new, size: 17),
+                              label: Text('Rouvrir ${_config.providerName}'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'Preuve de paiement (capture d’écran)',
+                              style: TextStyle(
+                                color: EdcColors.deepBlue,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             Text(
-                              [
-                                if (minAllowed != null)
-                                  'Min : ${_formatMoney(minAllowed)} FCFA',
-                                if (remaining != null)
-                                  'Max : ${_formatMoney(remaining)} FCFA',
-                              ].join(' · '),
+                              'Importez la capture d’écran du reçu ${_config.providerName} pour validation rapide par l’administration.',
                               style: const TextStyle(
                                 color: EdcColors.textMuted,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (_proofBytes case final bytes?) ...[
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: EdcColors.border),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Image.memory(
+                                    bytes,
+                                    height: 220,
+                                    width: double.infinity,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Image compressée (${(bytes.lengthInBytes / 1024).round()} Ko)',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: EdcColors.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            OutlinedButton.icon(
+                              key: const Key('pick-proof-button'),
+                              onPressed: _isSubmitting ? null : _pickProof,
+                              icon: const Icon(Icons.upload_file_rounded),
+                              label: Text(
+                                _proofFile == null
+                                    ? 'Choisir la capture d’écran'
+                                    : 'Changer la capture d’écran',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _noteController,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                labelText: 'Note complémentaire (facultatif)',
+                                hintText: 'Ex. Référence de transaction...',
                               ),
                             ),
                           ],
-                        ],
-                        const Divider(height: 26),
-                        _SummaryRow(
-                          label: 'Montant EDC',
-                          value: '${_formatMoney(amounts.netAmount)} FCFA',
                         ),
-                        if (_config.feePercent > 0)
-                          _SummaryRow(
-                            label:
-                                'Frais ${_config.providerName} (${_config.feePercent}%)',
-                            value: '+ ${_formatMoney(amounts.feeAmount)} FCFA',
-                          ),
-                        _SummaryRow(
-                          label: 'Total à payer (${_config.providerName})',
-                          value: '${_formatMoney(amounts.totalAmount)} FCFA',
-                          valueColor: EdcColors.primaryBlue,
-                          bold: true,
-                        ),
-                        if (_config.instructions case final info?) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            info,
-                            style: const TextStyle(
-                              color: EdcColors.textMuted,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        FilledButton.icon(
-                          key: const Key('open-payment-link-button'),
-                          onPressed: (_config.isConfigured && _isAmountValid)
-                              ? _openPaymentApp
-                              : null,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: EdcColors.accentYellow,
-                            foregroundColor: EdcColors.deepBlue,
-                            minimumSize: const Size.fromHeight(48),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          icon: const Icon(Icons.open_in_new),
-                          label: Text(
-                            _config.isConfigured
-                                ? 'Payer ${_formatMoney(amounts.totalAmount)} FCFA sur ${_config.providerName}'
-                                : 'Lien de paiement non configuré',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'Preuve de paiement (capture d’écran)',
-                          style: TextStyle(
-                            color: EdcColors.deepBlue,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Après avoir validé votre paiement, importez la capture d’écran du reçu pour vérification par l’administration.',
-                          style: TextStyle(
-                            color: EdcColors.textMuted,
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        if (_proofBytes case final bytes?) ...[
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(color: EdcColors.border),
-                                borderRadius: BorderRadius.circular(14),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: 12),
+                      _ErrorBox(message: _errorMessage!),
+                    ],
+                    const SizedBox(height: 16),
+                    ElevatedButton.icon(
+                      key: const Key('submit-proof-button'),
+                      onPressed: _isSubmitting ? null : _submitProof,
+                      icon: _isSubmitting
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
                               ),
-                              child: Image.memory(
-                                bytes,
-                                height: 220,
-                                width: double.infinity,
-                                fit: BoxFit.contain,
+                            )
+                          : const Icon(Icons.send_rounded),
+                      label: const Text('Envoyer la preuve de paiement'),
+                    ),
+                  ] else ...[
+                    // Aucun paiement en attente sans preuve : on choisit le montant + numéro Wave
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'Montant à verser',
+                              style: TextStyle(
+                                color: EdcColors.deepBlue,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Image compressée (${(bytes.lengthInBytes / 1024).round()} Ko)',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: EdcColors.textMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        OutlinedButton.icon(
-                          key: const Key('pick-proof-button'),
-                          onPressed: _isSubmitting ? null : _pickProof,
-                          icon: const Icon(Icons.photo_library_outlined),
-                          label: Text(
-                            _proofFile == null
-                                ? 'Choisir la capture d’écran'
-                                : 'Changer la capture d’écran',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _noteController,
-                          decoration: const InputDecoration(
-                            labelText: 'Référence ou note (facultatif)',
-                          ),
-                        ),
-                        if (_errorMessage != null) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            _errorMessage!,
-                            style: const TextStyle(color: EdcColors.danger),
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          key: const Key('submit-payment-proof-button'),
-                          onPressed: (_isSubmitting || !_isAmountValid)
-                              ? null
-                              : _submitProof,
-                          child: _isSubmitting
-                              ? const SizedBox(
-                                  height: 22,
-                                  width: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
+                            const SizedBox(height: 10),
+                            if (remaining != null)
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ChoiceChip(
+                                      label: const Center(
+                                        child: Text('Totalité'),
+                                      ),
+                                      selected: _payFull,
+                                      selectedColor: EdcColors.primaryBlue,
+                                      labelStyle: TextStyle(
+                                        color: _payFull
+                                            ? Colors.white
+                                            : EdcColors.deepBlue,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      showCheckmark: false,
+                                      onSelected: (_) {
+                                        setState(() {
+                                          _payFull = true;
+                                          _amountController.text = remaining
+                                              .toString();
+                                          _errorMessage = null;
+                                        });
+                                      },
+                                    ),
                                   ),
-                                )
-                              : const Text('Envoyer la preuve de paiement'),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: ChoiceChip(
+                                      label: const Center(
+                                        child: Text('Payer une partie'),
+                                      ),
+                                      selected: !_payFull,
+                                      selectedColor: EdcColors.primaryBlue,
+                                      labelStyle: TextStyle(
+                                        color: !_payFull
+                                            ? Colors.white
+                                            : EdcColors.deepBlue,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      showCheckmark: false,
+                                      onSelected: (_) {
+                                        setState(() {
+                                          _payFull = false;
+                                          if (minAllowed != null) {
+                                            _amountController.text = minAllowed
+                                                .toString();
+                                          }
+                                          _errorMessage = null;
+                                        });
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            if (!_payFull) ...[
+                              const SizedBox(height: 12),
+                              TextField(
+                                key: const Key('payment-amount-field'),
+                                controller: _amountController,
+                                keyboardType: TextInputType.number,
+                                onChanged: (_) => setState(() {}),
+                                decoration: InputDecoration(
+                                  labelText: 'Montant à créditer (FCFA)',
+                                  suffixText: 'FCFA',
+                                  errorText: _amountValidationError,
+                                  errorMaxLines: 2,
+                                ),
+                              ),
+                              if (minAllowed != null || remaining != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  [
+                                    if (minAllowed != null)
+                                      'Min : ${_formatMoney(minAllowed)} FCFA',
+                                    if (remaining != null)
+                                      'Max : ${_formatMoney(remaining)} FCFA',
+                                  ].join(' · '),
+                                  style: const TextStyle(
+                                    color: EdcColors.textMuted,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ],
+                            const SizedBox(height: 14),
+                            TextField(
+                              key: const Key('payment-phone-field'),
+                              controller: _phoneController,
+                              keyboardType: TextInputType.phone,
+                              onChanged: (_) => setState(() {
+                                _errorMessage = null;
+                              }),
+                              decoration: InputDecoration(
+                                labelText:
+                                    'Numéro ${_config.providerName} utilisé pour le paiement',
+                                hintText: 'Ex. 07 00 00 00 00',
+                                prefixIcon: const Icon(Icons.phone_outlined),
+                                errorText: _phoneValidationError,
+                              ),
+                            ),
+                            const Divider(height: 26),
+                            _SummaryRow(
+                              label: 'Montant EDC',
+                              value: '${_formatMoney(amounts.netAmount)} FCFA',
+                            ),
+                            if (_config.feePercent > 0)
+                              _SummaryRow(
+                                label:
+                                    'Frais ${_config.providerName} (${_config.feePercent}%)',
+                                value:
+                                    '+ ${_formatMoney(amounts.feeAmount)} FCFA',
+                              ),
+                            _SummaryRow(
+                              label: 'Total à payer (${_config.providerName})',
+                              value:
+                                  '${_formatMoney(amounts.totalAmount)} FCFA',
+                              valueColor: EdcColors.primaryBlue,
+                              bold: true,
+                            ),
+                            if (_config.instructions case final info?) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                info,
+                                style: const TextStyle(
+                                  color: EdcColors.textMuted,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                            if (_errorMessage != null) ...[
+                              const SizedBox(height: 12),
+                              _ErrorBox(message: _errorMessage!),
+                            ],
+                            const SizedBox(height: 14),
+                            FilledButton.icon(
+                              key: const Key('open-payment-link-button'),
+                              onPressed:
+                                  (_config.isConfigured &&
+                                      _isAmountValid &&
+                                      !_isInitiating)
+                                  ? _confirmAndLaunchPayment
+                                  : null,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: EdcColors.accentYellow,
+                                foregroundColor: EdcColors.deepBlue,
+                                minimumSize: const Size.fromHeight(48),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: _isInitiating
+                                  ? const SizedBox(
+                                      height: 18,
+                                      width: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: EdcColors.deepBlue,
+                                      ),
+                                    )
+                                  : const Icon(Icons.open_in_new),
+                              label: Text(
+                                _config.isConfigured
+                                    ? 'Payer ${_formatMoney(amounts.totalAmount)} FCFA sur ${_config.providerName}'
+                                    : 'Lien de paiement non configuré',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                  ],
+                  const SizedBox(height: 16),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _StepItem extends StatelessWidget {
+  const _StepItem({required this.number, required this.text});
+
+  final String number;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            color: EdcColors.primaryBlue,
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            number,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
             ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: EdcColors.textPrimary,
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ErrorBox extends StatelessWidget {
+  const _ErrorBox({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: EdcColors.danger.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: EdcColors.danger.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        message,
+        style: const TextStyle(color: Color(0xFFB91C1C)),
+        textAlign: TextAlign.center,
+      ),
     );
   }
 }
@@ -565,21 +922,23 @@ class _SummaryRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: bold ? EdcColors.textPrimary : EdcColors.textMuted,
-              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(color: EdcColors.textMuted, fontSize: 13.5),
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              color: valueColor ?? EdcColors.textPrimary,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.w700,
-              fontSize: bold ? 15.5 : 14,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: valueColor ?? EdcColors.textPrimary,
+                fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+                fontSize: bold ? 15 : 13.5,
+              ),
             ),
           ),
         ],

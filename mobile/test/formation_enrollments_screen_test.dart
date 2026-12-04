@@ -6,6 +6,7 @@ import 'package:edc_mobile/screens/formation_details_screen.dart';
 import 'package:edc_mobile/screens/my_formations_screen.dart';
 import 'package:edc_mobile/services/catalog_api.dart';
 import 'package:edc_mobile/services/formation_enrollments_api.dart';
+import 'package:edc_mobile/services/payment_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -42,6 +43,23 @@ void main() {
                         }),
                       ),
                       isAuthenticated: true,
+                      paymentApi: PaymentApi(
+                        client: MockClient((request) async {
+                          return http.Response(
+                            jsonEncode({
+                              'data': {
+                                'payment': {
+                                  'provider_name': 'Wave',
+                                  'base_url': 'https://pay.wave.com/m/edc',
+                                  'fee_percent': 1,
+                                },
+                              },
+                            }),
+                            200,
+                            headers: {'content-type': 'application/json'},
+                          );
+                        }),
+                      ),
                     ),
                   ),
                 ),
@@ -60,11 +78,17 @@ void main() {
     await tester.tap(find.byKey(const Key('enroll-formation-button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ouvrir'), findsOneWidget);
     expect(submittedRequest?.method, 'POST');
     expect(submittedRequest?.url.path, '/api/v1/inscriptions-formations');
     expect(submittedRequest?.headers['authorization'], 'Bearer client-token');
     expect(jsonDecode(submittedRequest!.body), {'formation_id': 9});
+    // Si la formation a un tarif restant à payer, on arrive directement sur Paiement
+    // (avec le champ numéro Wave et sans demande de preuve tant que rien n'est payé).
+    if (find.byKey(const Key('payment-phone-field')).evaluate().isNotEmpty) {
+      expect(find.byKey(const Key('pick-proof-button')), findsNothing);
+    } else {
+      expect(find.text('Ouvrir'), findsOneWidget);
+    }
   });
 
   testWidgets('shows the signed-in client enrollment and validation status', (

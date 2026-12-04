@@ -71,6 +71,10 @@ Route::prefix('v1')->group(function (): void {
         Route::middleware('throttle:30,1')->group(function (): void {
             Route::post('/paiements', [PaymentController::class, 'store'])
                 ->middleware(['throttle:daily-payment-proofs', 'idempotent']);
+            Route::post('/paiements/initier', [PaymentController::class, 'initiate'])
+                ->middleware('throttle:daily-payment-proofs');
+            Route::post('/paiements/{payment}/preuve', [PaymentController::class, 'attachProof'])
+                ->middleware('throttle:daily-payment-proofs');
             Route::post('/cours/{courseResource}/complete', [CourseContentController::class, 'toggleComplete']);
             Route::post('/quiz/{quiz}/submit', [QuizController::class, 'submit']);
             Route::patch('/user/profile', [ProfileController::class, 'update']);

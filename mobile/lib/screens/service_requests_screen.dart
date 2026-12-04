@@ -404,18 +404,12 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
           targetTitle: request.serviceTitle,
           summary: summary,
           api: PaymentApi(),
+          initialPhone: widget.user.phone,
         ),
       ),
     );
 
     if (!mounted || submitted != true) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Preuve de paiement envoyée. En attente de validation par EDC.',
-        ),
-      ),
-    );
     await _loadRequests();
   }
 }
@@ -608,6 +602,19 @@ class _ServiceRequestCard extends StatelessWidget {
                     fontSize: 13,
                   ),
                 ),
+                if (summary.latestPendingPayment case final pending?) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    pending.hasProof
+                        ? 'Paiement de ${_formatPrice(pending.amount)} FCFA en cours de vérification.'
+                        : 'Paiement de ${_formatPrice(pending.amount)} FCFA initié : envoyez la capture de preuve.',
+                    style: const TextStyle(
+                      color: Color(0xFFB45309),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
               ] else if (request.status != 'annule') ...[
                 const SizedBox(height: 8),
                 const Text(
@@ -622,22 +629,50 @@ class _ServiceRequestCard extends StatelessWidget {
             ],
             if (onPay != null) ...[
               const SizedBox(height: 14),
-              FilledButton.icon(
-                key: Key('pay-service-request-${request.id}'),
-                onPressed: onPay,
-                style: FilledButton.styleFrom(
-                  backgroundColor: EdcColors.accentYellow,
-                  foregroundColor: EdcColors.deepBlue,
-                  minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.payments_outlined, size: 18),
-                label: const Text(
-                  'Payer ce service',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
+              Builder(
+                builder: (context) {
+                  final action = request.paymentSummary?.resolveActionState(
+                    defaultLabel: 'Payer ce service',
+                  );
+                  if (action == null) return const SizedBox.shrink();
+                  final isSendProof = action.kind == PaymentActionKind.sendProof;
+                  final isVerifying = action.kind == PaymentActionKind.verifying;
+                  final isRetry = action.kind == PaymentActionKind.retry;
+                  return FilledButton.icon(
+                    key: Key('pay-service-request-${request.id}'),
+                    onPressed: action.clickable ? onPay : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: isSendProof
+                          ? EdcColors.primaryBlue
+                          : isRetry
+                          ? const Color(0xFFDC2626)
+                          : EdcColors.accentYellow,
+                      foregroundColor: (isSendProof || isRetry)
+                          ? Colors.white
+                          : EdcColors.deepBlue,
+                      disabledBackgroundColor: const Color(0xFFE2E8F0),
+                      disabledForegroundColor: EdcColors.textMuted,
+                      minimumSize: const Size.fromHeight(44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: Icon(
+                      isSendProof
+                          ? Icons.upload_file_rounded
+                          : isVerifying
+                          ? Icons.hourglass_top_rounded
+                          : isRetry
+                          ? Icons.refresh_rounded
+                          : Icons.payments_outlined,
+                      size: 18,
+                    ),
+                    label: Text(
+                      action.label,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  );
+                },
               ),
             ],
           ],

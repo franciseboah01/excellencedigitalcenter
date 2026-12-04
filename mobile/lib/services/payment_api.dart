@@ -100,6 +100,104 @@ class PaymentApi {
         .toList();
   }
 
+  /// Enregistre les informations du paiement (dont le numéro Wave) avant la redirection.
+  Future<PendingPaymentInfo> initiatePayment({
+    required String targetType,
+    required int targetId,
+    required int amount,
+    required String payerPhone,
+    String? clientNote,
+  }) async {
+    final token = await _readToken();
+
+    late final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/paiements/initier'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'target_type': targetType,
+              'target_id': targetId,
+              'amount': amount,
+              'payer_phone': payerPhone.trim(),
+              if (clientNote != null && clientNote.trim().isNotEmpty)
+                'client_note': clientNote.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw const PaymentApiException('Vérifiez votre connexion internet.');
+    } on http.ClientException {
+      throw const PaymentApiException('Vérifiez votre connexion internet.');
+    }
+
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded['message'];
+      throw PaymentApiException(
+        message is String
+            ? message
+            : 'Impossible d’enregistrer le paiement avant redirection.',
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const PaymentApiException('Réponse de paiement invalide.');
+    }
+
+    return PendingPaymentInfo.fromJson(data);
+  }
+
+  /// Attache une capture d'écran de preuve à un paiement déjà initié.
+  Future<void> attachPaymentProof({
+    required int paymentId,
+    required String proofFilePath,
+    String? clientNote,
+  }) async {
+    final token = await _readToken();
+
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiConfig.baseUrl}/paiements/$paymentId/preuve'),
+    );
+    request.headers['Accept'] = 'application/json';
+    request.headers['Authorization'] = 'Bearer $token';
+    if (clientNote != null && clientNote.trim().isNotEmpty) {
+      request.fields['client_note'] = clientNote.trim();
+    }
+    request.files.add(
+      await http.MultipartFile.fromPath('proof', proofFilePath),
+    );
+
+    late final http.Response response;
+    try {
+      final streamed = await _client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      response = await http.Response.fromStream(streamed);
+    } on TimeoutException {
+      throw const PaymentApiException('Vérifiez votre connexion internet.');
+    } on http.ClientException {
+      throw const PaymentApiException('Vérifiez votre connexion internet.');
+    }
+
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded['message'];
+      throw PaymentApiException(
+        message is String
+            ? message
+            : 'Impossible d’envoyer la preuve de paiement.',
+      );
+    }
+  }
+
   Future<void> submitPaymentProof({
     required String targetType,
     required int targetId,

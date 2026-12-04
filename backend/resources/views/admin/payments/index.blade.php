@@ -107,6 +107,11 @@
                             <td>
                                 <strong>{{ $client?->name ?? '—' }}</strong><br>
                                 <span class="muted">{{ $client?->email ?? '' }}</span>
+                                @if ($payment->payer_phone)
+                                    <div style="margin-top: 4px; font-size: .85rem;">
+                                        <span class="badge" style="background: #1e3a5f; color: #bae6fd;">N° {{ $payment->provider ?? 'Wave' }} : {{ $payment->payer_phone }}</span>
+                                    </div>
+                                @endif
                             </td>
                             <td>
                                 <span class="badge">{{ $isFormation ? 'Formation' : 'Service' }}</span><br>
@@ -132,7 +137,7 @@
                                         Télécharger la capture
                                     </a>
                                 @else
-                                    <span class="muted">Aucune</span>
+                                    <span class="muted">{{ $payment->status === 'en_attente' ? 'En attente de capture' : 'Aucune' }}</span>
                                 @endif
                             </td>
                             <td>

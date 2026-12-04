@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\URL;
     'currency',
     'provider',
     'provider_transaction_id',
+    'payer_phone',
     'status',
     'proof_path',
     'client_note',
@@ -107,6 +109,50 @@ class FormationPayment extends Model
     {
         return $this->scopeSuccessful($query)
             ->where('type', self::TYPE_TOTAL);
+    }
+
+    /**
+     * Résume les paiements en attente ou refusés pour guider l'UI mobile.
+     *
+     * @param  Collection<int, self>  $payments
+     * @return array{
+     *     pending_amount: int,
+     *     has_any_payment: bool,
+     *     has_rejected_payment: bool,
+     *     latest_pending_payment: ?array{
+     *         id: int,
+     *         amount: int,
+     *         fee_amount: int,
+     *         total_amount: int,
+     *         payer_phone: ?string,
+     *         has_proof: bool,
+     *         created_at: ?string
+     *     }
+     * }
+     */
+    public static function summarizeWorkflowState(Collection $payments): array
+    {
+        $sorted = $payments->sortByDesc('id')->values();
+        $pendingPayments = $sorted->filter(fn (self $p): bool => $p->status === self::STATUS_PENDING);
+        $latestPending = $pendingPayments->first();
+        $latestOverall = $sorted->first();
+
+        return [
+            'pending_amount' => (int) $pendingPayments->sum('amount'),
+            'has_any_payment' => $sorted->isNotEmpty(),
+            'has_rejected_payment' => $latestPending === null
+                && $latestOverall !== null
+                && $latestOverall->status === self::STATUS_FAILED,
+            'latest_pending_payment' => $latestPending !== null ? [
+                'id' => $latestPending->id,
+                'amount' => (int) $latestPending->amount,
+                'fee_amount' => (int) $latestPending->fee_amount,
+                'total_amount' => (int) ($latestPending->total_amount > 0 ? $latestPending->total_amount : $latestPending->amount),
+                'payer_phone' => $latestPending->payer_phone,
+                'has_proof' => is_string($latestPending->proof_path) && trim($latestPending->proof_path) !== '',
+                'created_at' => $latestPending->created_at?->toIso8601String(),
+            ] : null,
+        ];
     }
 
     public function proofUrl(): ?string

@@ -24,17 +24,17 @@ class FormationEnrollmentTest extends TestCase
             ->postJson('/api/v1/inscriptions-formations', [
                 'formation_id' => $formation->id,
                 'user_id' => $anotherClient->id,
-                'status' => FormationEnrollment::STATUS_APPROVED,
+                'status' => FormationEnrollment::STATUS_REJECTED,
             ])
             ->assertCreated()
-            ->assertJsonPath('data.status', FormationEnrollment::STATUS_PENDING)
+            ->assertJsonPath('data.status', FormationEnrollment::STATUS_APPROVED)
             ->assertJsonPath('data.formation.title', 'Développement web')
             ->assertJsonMissingPath('data.user_id');
 
         $this->assertDatabaseHas('inscriptions_formation', [
             'user_id' => $client->id,
             'formation_id' => $formation->id,
-            'status' => FormationEnrollment::STATUS_PENDING,
+            'status' => FormationEnrollment::STATUS_APPROVED,
         ]);
         $this->assertDatabaseMissing('inscriptions_formation', [
             'user_id' => $anotherClient->id,

@@ -1920,6 +1920,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           formation: formation,
           api: FormationEnrollmentsApi(),
           isAuthenticated: true,
+          initialPhone: _currentUser.phone,
         ),
       ),
     );
@@ -1928,7 +1929,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Votre demande d’inscription a bien été envoyée.'),
+        content: Text('Inscription enregistrée. Retrouvez-la dans Mes formations.'),
       ),
     );
   }

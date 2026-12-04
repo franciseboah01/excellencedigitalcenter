@@ -69,6 +69,62 @@ class PaymentConfig {
   }
 }
 
+class PendingPaymentInfo {
+  const PendingPaymentInfo({
+    required this.id,
+    required this.amount,
+    required this.feeAmount,
+    required this.totalAmount,
+    this.payerPhone,
+    this.hasProof = false,
+    this.createdAt,
+  });
+
+  final int id;
+  final int amount;
+  final int feeAmount;
+  final int totalAmount;
+  final String? payerPhone;
+  final bool hasProof;
+  final DateTime? createdAt;
+
+  factory PendingPaymentInfo.fromJson(Map<String, dynamic> json) {
+    final rawDate = json['created_at'];
+    final rawPhone = json['payer_phone'];
+    return PendingPaymentInfo(
+      id: (json['id'] as num).toInt(),
+      amount: (json['amount'] as num?)?.toInt() ?? 0,
+      feeAmount: (json['fee_amount'] as num?)?.toInt() ?? 0,
+      totalAmount: (json['total_amount'] as num?)?.toInt() ?? 0,
+      payerPhone: rawPhone is String && rawPhone.trim().isNotEmpty
+          ? rawPhone.trim()
+          : null,
+      hasProof: json['has_proof'] == true,
+      createdAt: rawDate is String ? DateTime.tryParse(rawDate) : null,
+    );
+  }
+}
+
+enum PaymentActionKind {
+  pay,
+  sendProof,
+  verifying,
+  payBalance,
+  retry,
+}
+
+class PaymentActionState {
+  const PaymentActionState({
+    required this.kind,
+    required this.label,
+    required this.clickable,
+  });
+
+  final PaymentActionKind kind;
+  final String label;
+  final bool clickable;
+}
+
 class PaymentSummary {
   const PaymentSummary({
     this.totalPrice,
@@ -76,6 +132,10 @@ class PaymentSummary {
     this.paidAmount = 0,
     this.remainingAmount,
     this.isFullyPaid = false,
+    this.pendingAmount = 0,
+    this.hasAnyPayment = false,
+    this.hasRejectedPayment = false,
+    this.latestPendingPayment,
   });
 
   final int? totalPrice;
@@ -83,14 +143,76 @@ class PaymentSummary {
   final int paidAmount;
   final int? remainingAmount;
   final bool isFullyPaid;
+  final int pendingAmount;
+  final bool hasAnyPayment;
+  final bool hasRejectedPayment;
+  final PendingPaymentInfo? latestPendingPayment;
+
+  /// Détermine le libellé et l'état du bouton de paiement selon l'historique précédent.
+  PaymentActionState resolveActionState({String defaultLabel = 'Payer'}) {
+    final pending = latestPendingPayment;
+    if (pending != null) {
+      if (!pending.hasProof) {
+        return const PaymentActionState(
+          kind: PaymentActionKind.sendProof,
+          label: 'Envoyer la preuve',
+          clickable: true,
+        );
+      }
+
+      final rem = remainingAmount ?? 0;
+      if (pendingAmount >= rem && rem > 0) {
+        return const PaymentActionState(
+          kind: PaymentActionKind.verifying,
+          label: 'Paiement en vérification',
+          clickable: false,
+        );
+      }
+
+      return const PaymentActionState(
+        kind: PaymentActionKind.payBalance,
+        label: 'Payer le solde',
+        clickable: true,
+      );
+    }
+
+    if (hasRejectedPayment) {
+      return const PaymentActionState(
+        kind: PaymentActionKind.retry,
+        label: 'Réessayer le paiement',
+        clickable: true,
+      );
+    }
+
+    if (paidAmount > 0 && (remainingAmount ?? 0) > 0) {
+      return const PaymentActionState(
+        kind: PaymentActionKind.payBalance,
+        label: 'Payer le solde',
+        clickable: true,
+      );
+    }
+
+    return PaymentActionState(
+      kind: PaymentActionKind.pay,
+      label: defaultLabel,
+      clickable: true,
+    );
+  }
 
   factory PaymentSummary.fromJson(Map<String, dynamic> json) {
+    final rawPending = json['latest_pending_payment'];
     return PaymentSummary(
       totalPrice: (json['total_price'] as num?)?.toInt(),
       minPaymentAmount: (json['min_payment_amount'] as num?)?.toInt(),
       paidAmount: (json['paid_amount'] as num?)?.toInt() ?? 0,
       remainingAmount: (json['remaining_amount'] as num?)?.toInt(),
       isFullyPaid: json['is_fully_paid'] == true,
+      pendingAmount: (json['pending_amount'] as num?)?.toInt() ?? 0,
+      hasAnyPayment: json['has_any_payment'] == true,
+      hasRejectedPayment: json['has_rejected_payment'] == true,
+      latestPendingPayment: rawPending is Map<String, dynamic>
+          ? PendingPaymentInfo.fromJson(rawPending)
+          : null,
     );
   }
 }
@@ -106,7 +228,9 @@ class PaymentRecordItem {
     required this.totalAmount,
     required this.status,
     this.provider,
+    this.payerPhone,
     this.proofUrl,
+    this.hasProof = false,
     this.clientNote,
     this.adminNote,
     this.createdAt,
@@ -121,7 +245,9 @@ class PaymentRecordItem {
   final int totalAmount;
   final String status;
   final String? provider;
+  final String? payerPhone;
   final String? proofUrl;
+  final bool hasProof;
   final String? clientNote;
   final String? adminNote;
   final DateTime? createdAt;
@@ -129,6 +255,10 @@ class PaymentRecordItem {
   factory PaymentRecordItem.fromJson(Map<String, dynamic> json) {
     final rawDate = json['created_at'];
     final rawProof = json['proof_url'];
+    final rawPhone = json['payer_phone'];
+    final proof = rawProof is String && rawProof.trim().isNotEmpty
+        ? rawProof.trim()
+        : null;
     return PaymentRecordItem(
       id: (json['id'] as num).toInt(),
       targetType: json['target_type'] as String? ?? 'formation',
@@ -139,9 +269,11 @@ class PaymentRecordItem {
       totalAmount: (json['total_amount'] as num?)?.toInt() ?? 0,
       status: json['status'] as String? ?? 'en_attente',
       provider: json['provider'] as String?,
-      proofUrl: rawProof is String && rawProof.trim().isNotEmpty
-          ? rawProof.trim()
+      payerPhone: rawPhone is String && rawPhone.trim().isNotEmpty
+          ? rawPhone.trim()
           : null,
+      proofUrl: proof,
+      hasProof: json['has_proof'] == true || proof != null,
       clientNote: json['client_note'] as String?,
       adminNote: json['admin_note'] as String?,
       createdAt: rawDate is String ? DateTime.tryParse(rawDate) : null,

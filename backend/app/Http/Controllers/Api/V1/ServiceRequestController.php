@@ -20,7 +20,7 @@ class ServiceRequestController extends Controller
             ->serviceRequests()
             ->with([
                 'service:id,title,slug,price',
-                'payments' => fn ($query) => $query->successful(),
+                'payments',
             ])
             ->orderByDesc('created_at')
             ->orderByDesc('id')

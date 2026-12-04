@@ -20,16 +20,20 @@ class FormationEnrollmentController extends Controller
             ->with('formation.module:id,name,slug,is_active')
             ->with([
                 'payments' => fn ($query) => $query
-                    ->successful()
                     ->select([
                         'id',
                         'formation_enrollment_id',
                         'amount',
+                        'fee_amount',
+                        'total_amount',
                         'currency',
                         'provider',
                         'provider_transaction_id',
+                        'payer_phone',
+                        'proof_path',
                         'status',
                         'paid_at',
+                        'created_at',
                     ]),
             ])
             ->orderByDesc('created_at')
@@ -60,9 +64,11 @@ class FormationEnrollmentController extends Controller
             ]);
         }
 
+        // Toute formation active du catalogue en ligne est validée automatiquement :
+        // le client passe directement au paiement sans attendre l'admin.
         $enrollment = $request->user()->formationEnrollments()->firstOrCreate(
             ['formation_id' => $validated['formation_id']],
-            ['status' => FormationEnrollment::STATUS_PENDING],
+            ['status' => FormationEnrollment::STATUS_APPROVED],
         );
 
         if (! $enrollment->wasRecentlyCreated) {
@@ -71,7 +77,7 @@ class FormationEnrollmentController extends Controller
             ]);
         }
 
-        $enrollment->load('formation.module:id,name,slug,is_active');
+        $enrollment->load(['formation.module:id,name,slug,is_active', 'payments']);
 
         return FormationEnrollmentResource::make($enrollment)
             ->response($request)
