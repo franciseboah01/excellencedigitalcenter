@@ -2238,23 +2238,39 @@ class _FormationGridCard extends StatelessWidget {
           children: [
             if (hasImage)
               SizedBox(
-                height: 82,
-                child: Image.network(
-                  imageUrl,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                  errorBuilder: (_, _, _) => _fallbackVisual(Icons.school_rounded),
+                height: 76,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) =>
+                          _fallbackVisual(Icons.school_rounded),
+                    ),
+                    if (formation.hasPromo)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: _promoPill(formation.discountPercent!),
+                      ),
+                  ],
                 ),
               ),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.all(hasImage ? 10 : 14),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: hasImage ? 8 : 12,
+                ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (!hasImage) ...[
                       _fallbackVisual(Icons.school_rounded),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                     ],
                     Text(
                       formation.title,
@@ -2265,6 +2281,7 @@ class _FormationGridCard extends StatelessWidget {
                         color: EdcColors.textPrimary,
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
+                        height: 1.2,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -2304,33 +2321,41 @@ class _FormationGridCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (formation.hasPromo)
+                    if (!hasImage && formation.hasPromo)
                       Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: EdcColors.accentYellow,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '-${formation.discountPercent}% PROMO',
-                            style: const TextStyle(
-                              color: EdcColors.deepBlue,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
+                        padding: const EdgeInsets.only(top: 4),
+                        child: _promoPill(formation.discountPercent!),
                       ),
                   ],
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _promoPill(int discountPercent) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: EdcColors.accentYellow,
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Text(
+        '-$discountPercent% PROMO',
+        style: const TextStyle(
+          color: EdcColors.deepBlue,
+          fontWeight: FontWeight.w900,
+          fontSize: 10,
         ),
       ),
     );
@@ -2379,23 +2404,38 @@ class _ServiceGridCard extends StatelessWidget {
           children: [
             if (hasImage)
               SizedBox(
-                height: 82,
-                child: Image.network(
-                  imageUrl,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.center,
-                  errorBuilder: (_, _, _) => _fallbackVisual(icon),
+                height: 76,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      imageUrl,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => _fallbackVisual(icon),
+                    ),
+                    if (service.hasPromo)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: _promoPill(service.discountPercent!),
+                      ),
+                  ],
                 ),
               ),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.all(hasImage ? 10 : 14),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: hasImage ? 8 : 12,
+                ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (!hasImage) ...[
                       _fallbackVisual(icon),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                     ],
                     Text(
                       service.title,
@@ -2406,6 +2446,7 @@ class _ServiceGridCard extends StatelessWidget {
                         color: EdcColors.textPrimary,
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
+                        height: 1.2,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -2447,33 +2488,41 @@ class _ServiceGridCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (service.hasPromo)
+                    if (!hasImage && service.hasPromo)
                       Padding(
-                        padding: const EdgeInsets.only(top: 3),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: EdcColors.accentYellow,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '-${service.discountPercent}% PROMO',
-                            style: const TextStyle(
-                              color: EdcColors.deepBlue,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
+                        padding: const EdgeInsets.only(top: 4),
+                        child: _promoPill(service.discountPercent!),
                       ),
                   ],
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _promoPill(int discountPercent) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: EdcColors.accentYellow,
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Text(
+        '-$discountPercent% PROMO',
+        style: const TextStyle(
+          color: EdcColors.deepBlue,
+          fontWeight: FontWeight.w900,
+          fontSize: 10,
         ),
       ),
     );
@@ -2568,13 +2617,29 @@ class _DynamicBannerCarouselState extends State<_DynamicBannerCarousel> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _precacheBannerImages();
+  }
+
+  @override
   void didUpdateWidget(covariant _DynamicBannerCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _precacheBannerImages();
     if (oldWidget.banners.length != widget.banners.length) {
       if (_currentIndex >= widget.banners.length) {
         _currentIndex = 0;
       }
       _startAutoScroll();
+    }
+  }
+
+  void _precacheBannerImages() {
+    for (final banner in widget.banners) {
+      final url = banner.imageUrl;
+      if (url != null && url.isNotEmpty) {
+        precacheImage(NetworkImage(url), context);
+      }
     }
   }
 
@@ -2611,194 +2676,15 @@ class _DynamicBannerCarouselState extends State<_DynamicBannerCarousel> {
           height: 178,
           child: PageView.builder(
             controller: _controller,
+            allowImplicitScrolling: true,
             itemCount: widget.banners.length,
             onPageChanged: (index) => setState(() => _currentIndex = index),
             itemBuilder: (context, index) {
               final banner = widget.banners[index];
-              final hasImage =
-                  banner.imageUrl != null && banner.imageUrl!.isNotEmpty;
-
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(22),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: Key('home-banner-${banner.id}'),
-                    onTap: () => widget.onTap(banner),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (hasImage)
-                          Image.network(
-                            banner.imageUrl!,
-                            fit: BoxFit.cover,
-                            alignment: Alignment.center,
-                            errorBuilder: (_, _, _) => Container(
-                              decoration: const BoxDecoration(
-                                gradient: EdcColors.primaryGradient,
-                              ),
-                            ),
-                          )
-                        else
-                          Container(
-                            decoration: const BoxDecoration(
-                              gradient: EdcColors.primaryGradient,
-                            ),
-                          ),
-                        Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: hasImage
-                                  ? [
-                                      EdcColors.deepBlue.withValues(
-                                        alpha: 0.88,
-                                      ),
-                                      EdcColors.deepBlue.withValues(
-                                        alpha: 0.45,
-                                      ),
-                                    ]
-                                  : [
-                                      Colors.transparent,
-                                      Colors.transparent,
-                                    ],
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(18),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (banner.hasDiscount)
-                                    Container(
-                                      margin: const EdgeInsets.only(bottom: 6),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: EdcColors.accentYellow,
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: Text(
-                                        'PROMO -${banner.discountPercent}%',
-                                        style: const TextStyle(
-                                          color: EdcColors.deepBlue,
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    ),
-                                  Text(
-                                    banner.title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                  if (banner.subtitle != null &&
-                                      banner.subtitle!.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: Text(
-                                        banner.subtitle!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.9,
-                                          ),
-                                          fontSize: 12.5,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 7,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: EdcColors.accentYellow,
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          banner.ctaLabel,
-                                          style: const TextStyle(
-                                            color: EdcColors.deepBlue,
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 12.5,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        const Icon(
-                                          Icons.arrow_forward,
-                                          size: 15,
-                                          color: EdcColors.deepBlue,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (banner.hasDiscount &&
-                                      banner.originalPrice != null &&
-                                      banner.discountedPrice != null) ...[
-                                    const SizedBox(width: 10),
-                                    Flexible(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '${_formatPrice(banner.originalPrice!)} F',
-                                            style: TextStyle(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.72,
-                                              ),
-                                              decoration:
-                                                  TextDecoration.lineThrough,
-                                              decorationColor: Colors.white,
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                          Text(
-                                            '${_formatPrice(banner.discountedPrice!)} F',
-                                            style: const TextStyle(
-                                              color: EdcColors.accentYellow,
-                                              fontWeight: FontWeight.w900,
-                                              fontSize: 13.5,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              return _BannerSlide(
+                key: ValueKey('banner-slide-${banner.id}'),
+                banner: banner,
+                onTap: () => widget.onTap(banner),
               );
             },
           ),
@@ -2826,6 +2712,195 @@ class _DynamicBannerCarouselState extends State<_DynamicBannerCarousel> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _BannerSlide extends StatefulWidget {
+  const _BannerSlide({super.key, required this.banner, required this.onTap});
+
+  final HomeBannerItem banner;
+  final VoidCallback onTap;
+
+  @override
+  State<_BannerSlide> createState() => _BannerSlideState();
+}
+
+class _BannerSlideState extends State<_BannerSlide>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final banner = widget.banner;
+    final hasImage = banner.imageUrl != null && banner.imageUrl!.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key('home-banner-${banner.id}'),
+          onTap: widget.onTap,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Fond dégradé bleu EDC permanent pour éviter tout flash gris
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: EdcColors.primaryGradient,
+                ),
+              ),
+              if (hasImage)
+                Image.network(
+                  banner.imageUrl!,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              if (hasImage)
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        EdcColors.deepBlue.withValues(alpha: 0.88),
+                        EdcColors.deepBlue.withValues(alpha: 0.35),
+                      ],
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (banner.hasDiscount)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: EdcColors.accentYellow,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              'PROMO -${banner.discountPercent}%',
+                              style: const TextStyle(
+                                color: EdcColors.deepBlue,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          banner.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            height: 1.2,
+                          ),
+                        ),
+                        if (banner.subtitle != null &&
+                            banner.subtitle!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              banner.subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: EdcColors.accentYellow,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                banner.ctaLabel,
+                                style: const TextStyle(
+                                  color: EdcColors.deepBlue,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.arrow_forward,
+                                size: 15,
+                                color: EdcColors.deepBlue,
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (banner.hasDiscount &&
+                            banner.originalPrice != null &&
+                            banner.discountedPrice != null) ...[
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${_formatPrice(banner.originalPrice!)} F',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    decoration: TextDecoration.lineThrough,
+                                    decorationColor: Colors.white,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                Text(
+                                  '${_formatPrice(banner.discountedPrice!)} F',
+                                  style: const TextStyle(
+                                    color: EdcColors.accentYellow,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
