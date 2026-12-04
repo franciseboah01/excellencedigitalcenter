@@ -123,9 +123,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
+    expect(find.text('Oups ! Vérifiez votre connexion'), findsOneWidget);
     expect(find.text('Statistiques indisponibles.'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('dashboard-retry-button')));
     await tester.pumpAndSettle();
 

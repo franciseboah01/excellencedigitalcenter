@@ -19,6 +19,7 @@ import '../services/service_requests_api.dart';
 import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_cached_image.dart';
+import '../widgets/edc_loading_widget.dart';
 import 'certificates_screen.dart';
 import 'edit_profile_screen.dart';
 import 'formation_details_screen.dart';
@@ -452,9 +453,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 18),
               if (_isLoadingCatalog)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Center(child: CircularProgressIndicator()),
+                const EdcAnimatedLoader(
+                  message: 'Chargement de votre espace EDC...',
+                  compact: true,
                 )
               else if (_catalogError != null)
                 _buildCatalogError()
@@ -695,35 +696,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildCatalogError() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.cloud_off_outlined, color: EdcColors.danger),
-                const SizedBox(width: 10),
-                Expanded(child: Text(_catalogError!)),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextButton.icon(
-              key: const Key('dashboard-retry-button'),
-              onPressed: _loadCatalogSummary,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Réessayer'),
-            ),
-          ],
-        ),
-      ),
+    return EdcOfflineState(
+      onRetry: _loadCatalogSummary,
+      subtitle: _catalogError ?? 'Vérifiez votre connexion internet.',
+      retryButtonKey: const Key('dashboard-retry-button'),
     );
   }
 
   Widget _buildFormationsTab(BuildContext context) {
     if (_isLoadingCatalog) {
-      return const Center(child: CircularProgressIndicator());
+      return const EdcAnimatedLoader(
+        message: 'Chargement des formations...',
+      );
     }
     if (_catalogError != null) {
       return _buildCenteredError();
@@ -824,7 +808,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildServicesTab(BuildContext context) {
     if (_isLoadingCatalog) {
-      return const Center(child: CircularProgressIndicator());
+      return const EdcAnimatedLoader(
+        message: 'Chargement des services...',
+      );
     }
     if (_catalogError != null) {
       return _buildCenteredError();
@@ -1914,28 +1900,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildCenteredError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              size: 42,
-              color: EdcColors.textMuted,
-            ),
-            const SizedBox(height: 14),
-            Text(_catalogError!, textAlign: TextAlign.center),
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: _loadCatalogSummary,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Réessayer'),
-            ),
-          ],
-        ),
-      ),
+    return EdcOfflineState(
+      onRetry: _loadCatalogSummary,
+      subtitle: _catalogError ?? 'Vérifiez votre connexion internet.',
     );
   }
 

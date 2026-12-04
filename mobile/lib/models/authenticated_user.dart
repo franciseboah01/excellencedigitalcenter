@@ -34,4 +34,15 @@ class AuthenticatedUser {
           : null,
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'email_verified': emailVerified,
+      'created_at': createdAt?.toIso8601String(),
+    };
+  }
 }

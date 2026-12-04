@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/authenticated_user.dart';
@@ -21,6 +22,8 @@ class AuthApi {
   AuthApi({TokenStorage? tokenStorage, http.Client? client})
     : _tokenStorage = tokenStorage ?? TokenStorage(),
       _client = client ?? http.Client();
+
+  static const _cachedUserKey = 'edc_cached_user_profile';
 
   final TokenStorage _tokenStorage;
   final http.Client _client;
@@ -83,11 +86,23 @@ class AuthApi {
       }
 
       final response = await _request('GET', '/user', token: token);
-      return _parseUser(response);
+      final user = _parseUser(response);
+      await _cacheUser(user);
+      return user;
     } on ApiException catch (error) {
       if (error.statusCode == 401) {
         await _tokenStorage.clear();
+        await _clearCachedUser();
         return null;
+      }
+
+      // Hors connexion / délai expiré : conserver l'utilisateur dans l'app
+      // à partir du profil mis en cache au lieu de le renvoyer sur le login.
+      if (error.statusCode == null) {
+        final cached = await _readCachedUser();
+        if (cached != null) {
+          return cached;
+        }
       }
 
       rethrow;
@@ -134,6 +149,7 @@ class AuthApi {
       token: token,
     );
     await _tokenStorage.clear();
+    await _clearCachedUser();
   }
 
   Future<AuthenticatedUser> updateProfile({
@@ -239,6 +255,7 @@ class AuthApi {
       await _request('POST', '/auth/logout', token: token);
     } finally {
       await _tokenStorage.clear();
+      await _clearCachedUser();
     }
   }
 
@@ -249,7 +266,42 @@ class AuthApi {
     }
 
     await _tokenStorage.write(token);
-    return _parseUser(response);
+    final user = _parseUser(response);
+    await _cacheUser(user);
+    return user;
+  }
+
+  Future<void> _cacheUser(AuthenticatedUser user) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cachedUserKey, jsonEncode(user.toJson()));
+    } catch (_) {
+      // Ignore en cas de stockage local indisponible.
+    }
+  }
+
+  Future<AuthenticatedUser?> _readCachedUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cachedUserKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return AuthenticatedUser.fromJson(decoded);
+      }
+    } catch (_) {
+      // Ignore cache corrompu.
+    }
+    return null;
+  }
+
+  Future<void> _clearCachedUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cachedUserKey);
+    } catch (_) {
+      // Ignore.
+    }
   }
 
   AuthenticatedUser _parseUser(Map<String, dynamic> response) {

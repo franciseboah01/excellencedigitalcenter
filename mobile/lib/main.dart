@@ -12,6 +12,7 @@ import 'services/catalog_api.dart';
 import 'services/push_notifications_service.dart';
 import 'services/token_storage.dart';
 import 'theme/edc_theme.dart';
+import 'widgets/edc_loading_widget.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -262,16 +263,9 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        backgroundColor: EdcColors.primaryBlue,
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              EdcLogoBadge(size: 76, fontSize: 28, borderRadius: 22),
-              SizedBox(height: 18),
-              CircularProgressIndicator(color: Colors.white),
-            ],
-          ),
+        backgroundColor: EdcColors.background,
+        body: EdcAnimatedLoader(
+          message: 'Ouverture de votre espace EDC...',
         ),
       );
     }
