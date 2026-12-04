@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -18,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Paginator::defaultView('vendor.pagination.edc');
+        Paginator::defaultSimpleView('vendor.pagination.edc');
+
         if ($this->app->isProduction()) {
             if (! $this->app->runningInConsole() && config('app.debug') === true) {
                 throw new RuntimeException('APP_DEBUG=true est strictement interdit en production.');

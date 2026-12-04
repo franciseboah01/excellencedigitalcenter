@@ -146,6 +146,47 @@
         .badge.inactive { color: #ff9b9b; }
         .muted { color: #aaa9bd; }
         .pagination { margin-top: 18px; }
+        .edc-pagination {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 16px;
+            background: #1a1a2e;
+            border: 1px solid #34344d;
+            border-radius: 12px;
+        }
+        .edc-pagination-info { color: #aaa9bd; font-size: .88rem; }
+        .edc-pagination-list {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+        .edc-page-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 34px;
+            height: 34px;
+            padding: 0 11px;
+            border-radius: 8px;
+            border: 1px solid #34344d;
+            background: #10101d;
+            color: #e5e7eb;
+            font-size: .88rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color .15s ease, border-color .15s ease;
+        }
+        a.edc-page-link:hover { background: #262642; border-color: #6c63ff; color: #fff; }
+        .edc-page-item.active .edc-page-link { background: #6c63ff; border-color: #6c63ff; color: #fff; }
+        .edc-page-item.disabled .edc-page-link { opacity: .45; cursor: not-allowed; }
+        .pagination svg { width: 16px; height: 16px; }
         .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid #34344d; padding-bottom: 12px; }
         .tab-link { display: inline-block; padding: 9px 15px; border-radius: 8px; background: #1a1a2e; border: 1px solid #34344d; color: #c9c6e8; font-weight: 600; }
         .tab-link:hover { background: #262642; color: #fff; }

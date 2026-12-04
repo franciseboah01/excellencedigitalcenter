@@ -90,6 +90,28 @@
         footer.site-footer a:hover { color: var(--yellow); }
         .footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 28px; margin-bottom: 28px; }
         .footer-bottom { border-top: 1px solid #1e293b; padding-top: 18px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: .88rem; color: #94a3b8; }
+        .edc-pagination {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 12px; margin-top: 24px; padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+        .edc-pagination-info { color: var(--muted); font-size: .9rem; }
+        .edc-pagination-list {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+            list-style: none; margin: 0; padding: 0;
+        }
+        .edc-page-link {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 36px; height: 36px; padding: 0 12px; border-radius: 10px;
+            border: 1px solid var(--border); background: #fff; color: var(--text);
+            font-size: .9rem; font-weight: 600; text-decoration: none;
+            transition: background .15s, border-color .15s, color .15s;
+        }
+        a.edc-page-link:hover { background: #eff6ff; border-color: var(--blue); color: var(--blue); text-decoration: none; }
+        .edc-page-item.active .edc-page-link { background: var(--blue); border-color: var(--blue); color: #fff; }
+        .edc-page-item.disabled .edc-page-link { opacity: .45; cursor: not-allowed; pointer-events: none; }
+        .edc-page-item.dots .edc-page-link { border-color: transparent; background: transparent; color: var(--muted); }
+        nav svg { max-width: 20px; max-height: 20px; }
     </style>
 </head>
 <body>
