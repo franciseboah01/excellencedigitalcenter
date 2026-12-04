@@ -88,6 +88,7 @@ class AdminAccountController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:40'],
             'role' => ['required', Rule::in($allowedRoles)],
             'password' => ['required', 'confirmed', ...PasswordPolicy::admin()],
             'is_active' => ['required', 'boolean'],
@@ -109,6 +110,7 @@ class AdminAccountController extends Controller
         $account = new User;
         $account->name = trim($validated['name']);
         $account->email = $validated['email'];
+        $account->phone = filled($validated['phone'] ?? null) ? trim((string) $validated['phone']) : null;
         $account->password = $validated['password'];
         $account->role = $validated['role'];
         $account->admin_permissions = $permissions;
@@ -166,6 +168,7 @@ class AdminAccountController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($adminAccount->id)],
+            'phone' => ['nullable', 'string', 'max:40'],
             'role' => ['required', Rule::in($allowedRoles)],
             'password' => ['nullable', 'confirmed', ...PasswordPolicy::admin()],
             'is_active' => ['required', 'boolean'],
@@ -194,6 +197,9 @@ class AdminAccountController extends Controller
 
         $adminAccount->name = trim($validated['name']);
         $adminAccount->email = $validated['email'];
+        if (array_key_exists('phone', $validated)) {
+            $adminAccount->phone = filled($validated['phone']) ? trim((string) $validated['phone']) : null;
+        }
         $adminAccount->role = $validated['role'];
         $adminAccount->admin_permissions = $permissions;
         $adminAccount->is_active = (bool) $validated['is_active'];

@@ -77,6 +77,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:40'],
             'role' => ['required', Rule::in($allowedRoles)],
             'password' => ['required', 'confirmed', ...$passwordRules],
             'is_active' => ['required', 'boolean'],
@@ -97,6 +98,7 @@ class UserController extends Controller
         $user = new User;
         $user->name = $validated['name'];
         $user->email = $validated['email'];
+        $user->phone = filled($validated['phone'] ?? null) ? trim((string) $validated['phone']) : null;
         $user->password = $validated['password'];
         $user->role = $validated['role'];
         $user->is_active = (bool) $validated['is_active'];
@@ -147,6 +149,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:40'],
             'role' => ['required', Rule::in($allowedRoles)],
             'password' => ['nullable', 'confirmed', ...$passwordRules],
             'is_active' => ['required', 'boolean'],
@@ -177,6 +180,9 @@ class UserController extends Controller
 
         $user->name = $validated['name'];
         $user->email = $validated['email'];
+        if (array_key_exists('phone', $validated)) {
+            $user->phone = filled($validated['phone']) ? trim((string) $validated['phone']) : null;
+        }
         $user->role = $validated['role'];
         $user->is_active = (bool) $validated['is_active'];
 

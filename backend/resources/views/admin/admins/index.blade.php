@@ -64,6 +64,7 @@
             <thead>
                 <tr>
                     <th>Membre</th>
+                    <th>Contact</th>
                     <th>Rôle</th>
                     <th>Onglets autorisés / Modules</th>
                     <th>État</th>
@@ -76,6 +77,13 @@
                         <td>
                             <strong>{{ $account->name }}</strong><br>
                             <span class="muted">{{ $account->email }}</span>
+                        </td>
+                        <td>
+                            @if ($account->phone)
+                                <a href="tel:{{ preg_replace('/\s+/', '', $account->phone) }}">{{ $account->phone }}</a>
+                            @else
+                                <span class="muted">—</span>
+                            @endif
                         </td>
                         <td>
                             <span class="badge {{ $account->role === 'super_admin' ? 'active' : '' }}">

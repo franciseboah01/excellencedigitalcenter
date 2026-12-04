@@ -48,6 +48,7 @@
                 <tr>
                     <th>Nom</th>
                     <th>E-mail</th>
+                    <th>Contact</th>
                     <th>Rôle</th>
                     <th>État</th>
                     <th>Inscription</th>
@@ -67,6 +68,13 @@
                                     <span class="badge inactive" style="font-size: .75rem;">E-mail non vérifié</span>
                                 @endif
                             </div>
+                        </td>
+                        <td>
+                            @if ($user->phone)
+                                <a href="tel:{{ preg_replace('/\s+/', '', $user->phone) }}">{{ $user->phone }}</a>
+                            @else
+                                <span class="muted">—</span>
+                            @endif
                         </td>
                         <td>
                             <span class="badge {{ $user->role === 'super_admin' ? 'active' : '' }}">

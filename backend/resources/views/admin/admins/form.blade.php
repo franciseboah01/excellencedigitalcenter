@@ -34,6 +34,11 @@
                 <input id="email" name="email" type="email" value="{{ old('email', $account?->email) }}" required>
                 @error('email')<div class="error">{{ $message }}</div>@enderror
             </div>
+            <div>
+                <label for="phone">Contact / Téléphone (facultatif)</label>
+                <input id="phone" name="phone" type="tel" value="{{ old('phone', $account?->phone) }}" placeholder="Ex. +225 07 00 00 00 00" autocomplete="tel">
+                @error('phone')<div class="error">{{ $message }}</div>@enderror
+            </div>
         </div>
 
         <div class="field">

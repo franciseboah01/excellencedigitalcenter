@@ -39,6 +39,14 @@
         </div>
 
         <div class="field">
+            <label for="phone">Contact / Téléphone (facultatif)</label>
+            <input id="phone" name="phone" type="tel" value="{{ old('phone', $user?->phone) }}" placeholder="Ex. +225 07 00 00 00 00" autocomplete="tel">
+            @error('phone')
+                <div class="error">{{ $message }}</div>
+            @enderror
+        </div>
+
+        <div class="field">
             <label for="role">Rôle</label>
             @if ($isCurrentUser)
                 <input type="hidden" name="role" value="{{ $user->role }}">
