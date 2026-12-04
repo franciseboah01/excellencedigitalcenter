@@ -56,10 +56,12 @@ class AppSetting extends Model
 
     public const KEY_MOBILE_MIN_APP_VERSION = 'mobile_min_app_version';
 
+    public const KEY_MOBILE_LATEST_APP_VERSION = 'mobile_latest_app_version';
+
     public const KEY_MOBILE_UPDATE_URL = 'mobile_update_url';
 
     /**
-     * @return array{require_email_verification: bool, min_app_version: string, update_url: string}
+     * @return array{require_email_verification: bool, min_app_version: string, latest_app_version: string, update_url: string}
      */
     public static function authSettings(): array
     {
@@ -67,17 +69,21 @@ class AppSetting extends Model
             ->whereIn('key', [
                 self::KEY_AUTH_REQUIRE_EMAIL_VERIFICATION,
                 self::KEY_MOBILE_MIN_APP_VERSION,
+                self::KEY_MOBILE_LATEST_APP_VERSION,
                 self::KEY_MOBILE_UPDATE_URL,
             ])
             ->pluck('value', 'key');
 
         $raw = $rows->get(self::KEY_AUTH_REQUIRE_EMAIL_VERIFICATION);
+        $minVersion = self::normalizeValue($rows->get(self::KEY_MOBILE_MIN_APP_VERSION)) ?? '0.8.0';
+        $latestVersion = self::normalizeValue($rows->get(self::KEY_MOBILE_LATEST_APP_VERSION)) ?? $minVersion;
 
         return [
             'require_email_verification' => $raw === null
                 ? true
                 : filter_var($raw, FILTER_VALIDATE_BOOL),
-            'min_app_version' => self::normalizeValue($rows->get(self::KEY_MOBILE_MIN_APP_VERSION)) ?? '1.0.0',
+            'min_app_version' => $minVersion,
+            'latest_app_version' => $latestVersion,
             'update_url' => self::normalizeValue($rows->get(self::KEY_MOBILE_UPDATE_URL))
                 ?? rtrim((string) config('app.url', 'https://excellencedc.alwaysdata.net'), '/').'/telecharger',
         ];

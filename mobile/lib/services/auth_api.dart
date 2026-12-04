@@ -94,16 +94,22 @@ class AuthApi {
     }
   }
 
-  Future<({String minAppVersion, String updateUrl})?> fetchVersionPolicy() async {
+  Future<({String minAppVersion, String latestAppVersion, String updateUrl})?>
+  fetchVersionPolicy() async {
     try {
       final response = await _request('GET', '/config');
       final data = response['data'];
       if (data is! Map<String, dynamic>) return null;
       final minVersion = data['min_app_version'];
+      final latestVersion = data['latest_app_version'];
       final updateUrl = data['update_url'];
       if (minVersion is String && minVersion.isNotEmpty) {
         return (
           minAppVersion: minVersion,
+          latestAppVersion:
+              latestVersion is String && latestVersion.isNotEmpty
+              ? latestVersion
+              : minVersion,
           updateUrl: updateUrl is String && updateUrl.isNotEmpty
               ? updateUrl
               : 'https://excellencedc.alwaysdata.net/telecharger',

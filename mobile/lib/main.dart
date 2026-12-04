@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'config/app_version.dart';
 import 'models/authenticated_user.dart';
@@ -54,7 +55,9 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
   bool _isLoading = true;
   bool _isSubmitting = false;
   bool _obscurePassword = true;
-  ({String minAppVersion, String updateUrl})? _requiredUpdate;
+  ({String minAppVersion, String latestAppVersion, String updateUrl})?
+  _requiredUpdate;
+  bool _optionalUpdateDialogShown = false;
 
   @override
   void initState() {
@@ -95,6 +98,19 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
         _user = user;
         _isLoading = false;
       });
+
+      if (policy != null &&
+          !_optionalUpdateDialogShown &&
+          AppVersion.isOutdated(AppVersion.current, policy.latestAppVersion)) {
+        _optionalUpdateDialogShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _showOptionalUpdateDialog(
+            latestVersion: policy.latestAppVersion,
+            updateUrl: policy.updateUrl,
+          );
+        });
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -193,6 +209,38 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
       return '$label est obligatoire.';
     }
     return null;
+  }
+
+  Future<void> _showOptionalUpdateDialog({
+    required String latestVersion,
+    required String updateUrl,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Mise à jour v$latestVersion disponible'),
+        content: const Text(
+          'Une nouvelle version de l’application EDC est disponible. '
+          'Souhaitez-vous la télécharger maintenant ?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Plus tard'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+              final uri = Uri.tryParse(updateUrl);
+              if (uri != null) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+            child: const Text('Mettre à jour'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _openForgotPassword() async {

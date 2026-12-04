@@ -17,6 +17,7 @@ class ConfigController extends Controller
                 'contact' => AppSetting::contactSettings(),
                 'payment' => AppSetting::paymentSettings(),
                 'min_app_version' => $auth['min_app_version'],
+                'latest_app_version' => $auth['latest_app_version'],
                 'update_url' => $auth['update_url'],
             ],
         ]);
