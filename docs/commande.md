@@ -135,7 +135,20 @@ powershell -ExecutionPolicy Bypass -File .\scripts\release-mobile.ps1 `
   -Force
 ```
 
-### B. Générer le bundle Google Play Store (`.aab`)
+### B. Envoi manuel de `EDC-App.apk` + publication (si déjà compilé sur le PC)
+```powershell
+# 1. Envoyer l'APK vers Alwaysdata (chemin absolu requis sous Windows OpenSSH)
+scp c:\Projets\edc\mobile\build\app\outputs\flutter-apk\EDC-App.apk excellencedc@ssh-excellencedc.alwaysdata.net:/home/excellencedc/www/edc/backend/public/downloads/EDC-App.apk
+```
+Puis sur **Alwaysdata SSH** :
+```bash
+cd ~/www/edc/backend
+chmod 755 public/downloads
+chmod 644 public/downloads/EDC-App.apk
+php artisan app:publish-release 1.0.0 --notes="Nouvelle version EDC disponible."
+```
+
+### C. Générer le bundle Google Play Store (`.aab`)
 ```powershell
 cd c:\Projets\edc\mobile
 

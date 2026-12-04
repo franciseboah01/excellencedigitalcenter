@@ -62,13 +62,16 @@ if (-not (Test-Path $ApkPath)) {
 }
 
 Write-Host "==> 3/4 Envoi de EDC-App.apk sur Alwaysdata..." -ForegroundColor Cyan
-ssh $SshTarget "mkdir -p ~/www/edc/backend/public/downloads"
-scp $ApkPath "${SshTarget}:~/www/edc/backend/public/downloads/EDC-App.apk"
+ssh $SshTarget "mkdir -p ~/www/edc/backend/public/downloads && chmod 755 ~/www/edc/backend/public/downloads"
+if ($LASTEXITCODE -ne 0) { throw "Échec SSH (mkdir downloads)." }
+scp $ApkPath "${SshTarget}:/home/excellencedc/www/edc/backend/public/downloads/EDC-App.apk"
+if ($LASTEXITCODE -ne 0) { throw "Échec de l'envoi SCP de EDC-App.apk." }
 
 Write-Host "==> 4/4 Activation automatique de la notification de mise à jour v$Version sur le serveur..." -ForegroundColor Cyan
 $forceFlag = if ($Force) { "--force" } else { "" }
-$safeNotes = $Notes.Replace('"', '\"')
-ssh $SshTarget "cd ~/www/edc/backend && php artisan app:publish-release $Version $forceFlag --notes=`"$safeNotes`""
+$safeNotes = $Notes.Replace("'", "")
+ssh $SshTarget "cd ~/www/edc/backend && chmod 644 public/downloads/EDC-App.apk && php artisan app:publish-release $Version $forceFlag --notes='$safeNotes'"
+if ($LASTEXITCODE -ne 0) { throw "Échec de php artisan app:publish-release sur Alwaysdata." }
 
 Write-Host ""
 Write-Host "SUCCÈS : EDC-App.apk v$Version est en ligne et la notification de mise à jour est activée !" -ForegroundColor Green
