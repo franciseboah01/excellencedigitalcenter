@@ -137,6 +137,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::resource('formations', FormationController::class)
             ->except('show')
             ->names('formations');
+        Route::post('/cours/upload-image', [CourseResourceController::class, 'uploadEditorImage'])
+            ->name('courses.upload-image');
         Route::resource('cours', CourseResourceController::class)
             ->parameters(['cours' => 'course'])
             ->except('show')

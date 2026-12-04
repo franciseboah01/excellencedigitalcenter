@@ -7,6 +7,7 @@ import '../services/quiz_api.dart';
 import '../services/token_storage.dart';
 import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
+import 'course_reader_screen.dart';
 import 'quiz_screen.dart';
 import 'video_sessions_screen.dart';
 
@@ -34,6 +35,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
   final Set<int> _togglingIds = {};
 
   static const _sections = [
+    (code: 'cours', label: 'Cours', icon: Icons.menu_book_rounded),
     (code: 'lecon', label: 'Leçons', icon: Icons.play_circle_outline_rounded),
     (
       code: 'ressource',
@@ -60,8 +62,14 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     try {
       final course = await widget.api.fetchCourse(widget.formationId);
       if (!mounted) return;
+      final firstNonEmptyIdx = _sections.indexWhere(
+        (s) => course.resources.any((r) => r.section == s.code),
+      );
       setState(() {
         _course = course;
+        if (firstNonEmptyIdx >= 0) {
+          _selectedSectionIndex = firstNonEmptyIdx;
+        }
         _isLoading = false;
         _errorMessage = null;
       });
@@ -270,21 +278,20 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              for (var i = 0; i < _sections.length; i++) ...[
-                Expanded(
-                  child: ChoiceChip(
-                    label: Center(
-                      child: Text(
-                        _sections[i].label,
-                        style: TextStyle(
-                          color: _selectedSectionIndex == i
-                              ? Colors.white
-                              : EdcColors.deepBlue,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < _sections.length; i++) ...[
+                  ChoiceChip(
+                    label: Text(
+                      _sections[i].label,
+                      style: TextStyle(
+                        color: _selectedSectionIndex == i
+                            ? Colors.white
+                            : EdcColors.deepBlue,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
                       ),
                     ),
                     selected: _selectedSectionIndex == i,
@@ -294,10 +301,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     onSelected: (_) =>
                         setState(() => _selectedSectionIndex = i),
                   ),
-                ),
-                if (i < _sections.length - 1) const SizedBox(width: 8),
+                  if (i < _sections.length - 1) const SizedBox(width: 8),
+                ],
               ],
-            ],
+            ),
           ),
           const SizedBox(height: 16),
           if (items.isEmpty)
@@ -334,6 +341,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
   Widget _buildResourceCard(CourseResourceItem item) {
     final isBusy = _togglingIds.contains(item.id);
     final sectionIcon = switch (item.section) {
+      'cours' => Icons.menu_book_rounded,
       'ressource' => Icons.picture_as_pdf_rounded,
       'exercice' => Icons.assignment_rounded,
       _ => Icons.play_circle_fill_rounded,
@@ -417,6 +425,34 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
+                if (item.section == 'cours' &&
+                    item.contentHtml != null &&
+                    item.contentHtml!.isNotEmpty)
+                  FilledButton.icon(
+                    key: Key('read-course-${item.id}'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => CourseReaderScreen(
+                            resource: item,
+                            onToggleComplete: () async {
+                              await _toggleComplete(item);
+                              final updated = _course?.resources
+                                  .where((r) => r.id == item.id)
+                                  .firstOrNull;
+                              return updated?.completed ?? !item.completed;
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: EdcColors.primaryBlue,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.menu_book_rounded, size: 18),
+                    label: const Text('Lire le cours'),
+                  ),
                 if (item.fileUrl case final fileUrl?)
                   FilledButton.icon(
                     onPressed: () => _openUrl(fileUrl),

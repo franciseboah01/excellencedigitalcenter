@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\URL;
     'section',
     'title',
     'description',
+    'content_html',
     'duration',
     'resource_url',
     'file_path',
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\URL;
 ])]
 class CourseResource extends Model
 {
+    public const SECTION_COURSE = 'cours';
+
     public const SECTION_LESSON = 'lecon';
 
     public const SECTION_RESOURCE = 'ressource';
@@ -32,6 +35,7 @@ class CourseResource extends Model
      * @var array<string, string>
      */
     public const SECTION_LABELS = [
+        self::SECTION_COURSE => 'Cours',
         self::SECTION_LESSON => 'Leçon',
         self::SECTION_RESOURCE => 'Ressource',
         self::SECTION_EXERCISE => 'Exercice',
@@ -51,6 +55,21 @@ class CourseResource extends Model
     public function progressEntries(): HasMany
     {
         return $this->hasMany(CourseResourceProgress::class);
+    }
+
+    public function resolvedContentHtml(): ?string
+    {
+        if (! is_string($this->content_html) || trim($this->content_html) === '') {
+            return null;
+        }
+
+        $baseUrl = rtrim((string) config('app.url'), '/');
+
+        return preg_replace(
+            '/(<img\b[^>]*\bsrc=["\'])(\/storage\/[^"\']+)(["\'])/i',
+            '$1'.$baseUrl.'$2$3',
+            $this->content_html,
+        );
     }
 
     public function fileUrl(): ?string

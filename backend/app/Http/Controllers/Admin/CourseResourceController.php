@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\CourseResource;
 use App\Models\Formation;
+use App\Services\CourseHtmlSanitizer;
+use App\Services\ImageSanitizer;
 use App\Support\SqlSearch;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -65,7 +68,7 @@ class CourseResourceController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, CourseHtmlSanitizer $htmlSanitizer): RedirectResponse
     {
         $validated = $this->validateResource($request);
         $this->authorizeFormation($request, (int) $validated['formation_id']);
@@ -75,11 +78,16 @@ class CourseResourceController extends Controller
             $filePath = $request->file('file')->store('course-resources', 'local');
         }
 
+        $contentHtml = $validated['section'] === CourseResource::SECTION_COURSE
+            ? $htmlSanitizer->sanitize($validated['content_html'] ?? null)
+            : null;
+
         CourseResource::create([
             'formation_id' => $validated['formation_id'],
             'section' => $validated['section'],
             'title' => trim($validated['title']),
             'description' => filled($validated['description'] ?? null) ? trim((string) $validated['description']) : null,
+            'content_html' => $contentHtml,
             'duration' => filled($validated['duration'] ?? null) ? trim((string) $validated['duration']) : null,
             'resource_url' => filled($validated['resource_url'] ?? null) ? trim((string) $validated['resource_url']) : null,
             'file_path' => $filePath,
@@ -90,6 +98,23 @@ class CourseResourceController extends Controller
         return redirect()
             ->route($request->boolean('stay') ? 'admin.courses.create' : 'admin.courses.index', ['formation_id' => $validated['formation_id']])
             ->with('success', 'La ressource pédagogique a été ajoutée.');
+    }
+
+    public function uploadEditorImage(Request $request, ImageSanitizer $imageSanitizer): JsonResponse
+    {
+        $request->validate([
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:6144'],
+        ], [
+            'image.required' => 'Sélectionnez une image.',
+            'image.image' => 'Le fichier doit être une image (JPG, PNG ou WebP).',
+            'image.max' => 'L’image ne doit pas dépasser 6 Mo.',
+        ]);
+
+        $path = $imageSanitizer->storeSanitizedImage($request->file('image'), 'catalog-images/course-editor', 'public');
+
+        return response()->json([
+            'url' => '/storage/'.ltrim($path, '/'),
+        ], 201);
     }
 
     public function edit(Request $request, CourseResource $course): View
@@ -108,7 +133,7 @@ class CourseResourceController extends Controller
         ]);
     }
 
-    public function update(Request $request, CourseResource $course): RedirectResponse
+    public function update(Request $request, CourseResource $course, CourseHtmlSanitizer $htmlSanitizer): RedirectResponse
     {
         $this->authorizeFormation($request, (int) $course->formation_id);
         $validated = $this->validateResource($request);
@@ -127,11 +152,16 @@ class CourseResourceController extends Controller
             $filePath = $request->file('file')->store('course-resources', 'local');
         }
 
+        $contentHtml = $validated['section'] === CourseResource::SECTION_COURSE
+            ? $htmlSanitizer->sanitize($validated['content_html'] ?? null)
+            : null;
+
         $course->update([
             'formation_id' => $validated['formation_id'],
             'section' => $validated['section'],
             'title' => trim($validated['title']),
             'description' => filled($validated['description'] ?? null) ? trim((string) $validated['description']) : null,
+            'content_html' => $contentHtml,
             'duration' => filled($validated['duration'] ?? null) ? trim((string) $validated['duration']) : null,
             'resource_url' => filled($validated['resource_url'] ?? null) ? trim((string) $validated['resource_url']) : null,
             'file_path' => $filePath,
@@ -175,6 +205,7 @@ class CourseResourceController extends Controller
             'section' => ['required', Rule::in(array_keys(CourseResource::SECTION_LABELS))],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
+            'content_html' => ['nullable', 'string', 'max:500000'],
             'duration' => ['nullable', 'string', 'max:60'],
             'resource_url' => ['nullable', 'url:http,https', 'max:2048'],
             'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip', 'max:10240'],
@@ -182,7 +213,7 @@ class CourseResourceController extends Controller
             'is_active' => ['required', 'boolean'],
         ], [
             'formation_id.required' => 'Sélectionnez une formation.',
-            'section.required' => 'Sélectionnez une section (Leçon, Ressource ou Exercice).',
+            'section.required' => 'Sélectionnez une section (Cours, Leçon, Ressource ou Exercice).',
             'title.required' => 'Le titre est obligatoire.',
             'resource_url.url' => 'Saisissez un lien valide commençant par http:// ou https://.',
             'file.mimes' => 'Formats acceptés : PDF, Word, PowerPoint, Excel ou ZIP.',

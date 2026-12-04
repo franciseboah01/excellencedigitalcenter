@@ -54,6 +54,7 @@ class CourseContentController extends Controller
                     'section' => $item->section,
                     'title' => $item->title,
                     'description' => $item->description,
+                    'content_html' => $item->resolvedContentHtml(),
                     'duration' => $item->duration,
                     'resource_url' => $item->resource_url,
                     'file_url' => $item->fileUrl(),

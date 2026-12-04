@@ -5,6 +5,7 @@ class CourseResourceItem {
     required this.title,
     required this.completed,
     this.description,
+    this.contentHtml,
     this.duration,
     this.resourceUrl,
     this.fileUrl,
@@ -14,6 +15,7 @@ class CourseResourceItem {
   final String section;
   final String title;
   final String? description;
+  final String? contentHtml;
   final String? duration;
   final String? resourceUrl;
   final String? fileUrl;
@@ -25,6 +27,7 @@ class CourseResourceItem {
       section: section,
       title: title,
       description: description,
+      contentHtml: contentHtml,
       duration: duration,
       resourceUrl: resourceUrl,
       fileUrl: fileUrl,
@@ -44,6 +47,7 @@ class CourseResourceItem {
       section: json['section'] as String? ?? 'lecon',
       title: json['title'] as String? ?? '',
       description: clean(json['description']),
+      contentHtml: clean(json['content_html']),
       duration: clean(json['duration']),
       resourceUrl: clean(json['resource_url']),
       fileUrl: clean(json['file_url']),
