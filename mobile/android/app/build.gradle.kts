@@ -107,17 +107,12 @@ flutter {
     source = "../.."
 }
 
-// Crée automatiquement une copie nommée EDC-App.apk lors de chaque build release APK.
+// Crée automatiquement une copie nommée EDC-App.apk dans outputs/apk/release lors du build release.
 tasks.matching { it.name == "assembleRelease" }.configureEach {
     doLast {
         val releaseApk = layout.buildDirectory.file("outputs/apk/release/app-release.apk").get().asFile
         if (releaseApk.exists()) {
             releaseApk.copyTo(File(releaseApk.parentFile, "EDC-App.apk"), overwrite = true)
-        }
-        val flutterApkDir = rootProject.file("../build/app/outputs/flutter-apk")
-        val flutterApk = File(flutterApkDir, "app-release.apk")
-        if (flutterApk.exists()) {
-            flutterApk.copyTo(File(flutterApkDir, "EDC-App.apk"), overwrite = true)
         }
     }
 }

@@ -51,15 +51,13 @@ try {
     Pop-Location
 }
 
+$BuiltApk = Join-Path $MobileDir "build\app\outputs\flutter-apk\app-release.apk"
 $ApkPath = Join-Path $MobileDir "build\app\outputs\flutter-apk\EDC-App.apk"
-if (-not (Test-Path $ApkPath)) {
-    $FallbackApk = Join-Path $MobileDir "build\app\outputs\flutter-apk\app-release.apk"
-    if (Test-Path $FallbackApk) {
-        Copy-Item $FallbackApk $ApkPath -Force
-    } else {
-        throw "APK introuvable : $ApkPath"
-    }
+if (-not (Test-Path $BuiltApk)) {
+    throw "APK compilé introuvable : $BuiltApk"
 }
+# Toujours écraser EDC-App.apk avec le tout nouvel app-release.apk compilé par Flutter
+Copy-Item $BuiltApk $ApkPath -Force
 
 Write-Host "==> 3/4 Envoi de EDC-App.apk sur Alwaysdata..." -ForegroundColor Cyan
 ssh $SshTarget "mkdir -p ~/www/edc/backend/public/downloads && chmod 755 ~/www/edc/backend/public/downloads"
