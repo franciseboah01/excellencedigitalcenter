@@ -41,7 +41,7 @@ class CategoryController extends Controller
         Category::create($validated);
 
         return redirect()
-            ->route('admin.categories.index')
+            ->route($request->boolean('stay') ? 'admin.categories.create' : 'admin.categories.index')
             ->with('success', 'La catégorie a été créée.');
     }
 

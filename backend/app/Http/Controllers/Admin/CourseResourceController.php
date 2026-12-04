@@ -88,7 +88,7 @@ class CourseResourceController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.courses.index', ['formation_id' => $validated['formation_id']])
+            ->route($request->boolean('stay') ? 'admin.courses.create' : 'admin.courses.index', ['formation_id' => $validated['formation_id']])
             ->with('success', 'La ressource pédagogique a été ajoutée.');
     }
 

@@ -93,6 +93,12 @@ class QuizController extends Controller
             'is_active' => (bool) $validated['is_active'],
         ]);
 
+        if ($request->boolean('stay')) {
+            return redirect()
+                ->route('admin.quizzes.create', ['formation_id' => $validated['formation_id']])
+                ->with('success', 'Le quiz a été créé.');
+        }
+
         return redirect()
             ->route('admin.quizzes.edit', $quiz)
             ->with('success', 'Le quiz a été créé. Ajoutez maintenant ses questions ci-dessous.');

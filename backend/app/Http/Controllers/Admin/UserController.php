@@ -113,7 +113,7 @@ class UserController extends Controller
         );
 
         return redirect()
-            ->route('admin.users.index')
+            ->route($request->boolean('stay') ? 'admin.users.create' : 'admin.users.index')
             ->with('success', $user->role === User::ROLE_CLIENT
                 ? 'Le compte utilisateur a été créé.'
                 : 'Le compte administrateur a été créé.');

@@ -73,7 +73,7 @@ class HomeBannerController extends Controller
         );
 
         return redirect()
-            ->route('admin.banners.index')
+            ->route($request->boolean('stay') ? 'admin.banners.create' : 'admin.banners.index')
             ->with('success', 'La bannière a été créée.');
     }
 

@@ -90,7 +90,7 @@ class ServiceController extends Controller
         }
 
         return redirect()
-            ->route('admin.services.index')
+            ->route($request->boolean('stay') ? 'admin.services.create' : 'admin.services.index')
             ->with('success', 'Le service a été créé.');
     }
 

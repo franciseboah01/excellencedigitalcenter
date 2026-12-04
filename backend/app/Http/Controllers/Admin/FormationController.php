@@ -90,7 +90,7 @@ class FormationController extends Controller
         }
 
         return redirect()
-            ->route('admin.formations.index')
+            ->route($request->boolean('stay') ? 'admin.formations.create' : 'admin.formations.index')
             ->with('success', 'La formation a été créée.');
     }
 

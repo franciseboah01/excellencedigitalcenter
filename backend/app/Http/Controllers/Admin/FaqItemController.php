@@ -63,7 +63,7 @@ class FaqItemController extends Controller
         AuditLog::record($request, 'faq.created', AuditLog::CATEGORY_OPERATION, "Ajout d’une question FAQ : « {$item->question} ».", $item);
 
         return redirect()
-            ->route('admin.faq.index')
+            ->route($request->boolean('stay') ? 'admin.faq.create' : 'admin.faq.index')
             ->with('success', 'La question FAQ a été ajoutée.');
     }
 

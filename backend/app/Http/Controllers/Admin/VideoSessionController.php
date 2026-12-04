@@ -114,7 +114,10 @@ class VideoSessionController extends Controller
         );
 
         return redirect()
-            ->route('admin.video-sessions.index')
+            ->route(
+                $request->boolean('stay') ? 'admin.video-sessions.create' : 'admin.video-sessions.index',
+                $request->boolean('stay') ? ['formation_id' => $validated['formation_id']] : [],
+            )
             ->with('success', 'La séance de visioconférence a été créée.');
     }
 

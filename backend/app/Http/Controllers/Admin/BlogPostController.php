@@ -58,7 +58,7 @@ class BlogPostController extends Controller
         AuditLog::record($request, 'blog.created', AuditLog::CATEGORY_OPERATION, "Création de l’article « {$post->title} ».", $post);
 
         return redirect()
-            ->route('admin.blog.index')
+            ->route($request->boolean('stay') ? 'admin.blog.create' : 'admin.blog.index')
             ->with('success', 'L’article a été enregistré.');
     }
 

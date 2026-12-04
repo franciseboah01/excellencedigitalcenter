@@ -41,7 +41,7 @@ class ModuleController extends Controller
         Module::create($request->validate($this->rules()));
 
         return redirect()
-            ->route('admin.modules.index')
+            ->route($request->boolean('stay') ? 'admin.modules.create' : 'admin.modules.index')
             ->with('success', 'Le module a été créé.');
     }
 

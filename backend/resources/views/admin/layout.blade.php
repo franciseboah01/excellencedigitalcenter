@@ -135,6 +135,8 @@
         button:hover, .button:hover { background: #7d75ff; color: #fff; }
         button.secondary, .button.secondary { background: #36364d; }
         button.secondary:hover, .button.secondary:hover { background: #464662; }
+        button.accent, .button.accent { background: #1e6f5c; }
+        button.accent:hover, .button.accent:hover { background: #26876f; }
         button.danger { background: #a8324a; }
         button.danger:hover { background: #bf3b56; }
         .inline { display: inline; }

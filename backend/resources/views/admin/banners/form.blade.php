@@ -152,6 +152,9 @@
 
         <div class="actions">
             <button type="submit">Enregistrer</button>
+            @if (! $editing)
+                <button type="submit" name="stay" value="1" class="accent">Enregistrer et ajouter un autre</button>
+            @endif
             <a class="button secondary" href="{{ route('admin.banners.index') }}">Annuler</a>
         </div>
     </form>

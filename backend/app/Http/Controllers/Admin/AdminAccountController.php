@@ -132,6 +132,12 @@ class AdminAccountController extends Controller
             ['permissions' => $permissions, 'module_ids' => $validated['module_ids'] ?? []],
         );
 
+        if ($request->boolean('stay')) {
+            return redirect()
+                ->route('admin.admins.create', $account->role === User::ROLE_INSTRUCTOR ? ['role' => User::ROLE_INSTRUCTOR] : [])
+                ->with('success', "Le compte {$account->roleLabel()} a été créé.");
+        }
+
         return redirect()
             ->route('admin.admins.index', ['view' => $account->role === User::ROLE_INSTRUCTOR ? 'formateurs' : 'admins'])
             ->with('success', "Le compte {$account->roleLabel()} a été créé.");
