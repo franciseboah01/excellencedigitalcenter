@@ -11,20 +11,29 @@ use Illuminate\Support\Facades\Log;
 
 class NotificationDispatcher
 {
+    /**
+     * Durée de vie par défaut (en heures) des notifications automatiques
+     * (non envoyées manuellement par un administrateur).
+     */
+    public const AUTO_EXPIRATION_HOURS = 72;
+
     public function notifyAll(
         string $title,
         string $body,
         string $category = 'general',
         ?string $actionUrl = null,
         ?\DateTimeInterface $expiresAt = null,
+        bool $manualAdmin = false,
     ): ClientNotification {
+        $effectiveExpiresAt = $expiresAt ?? ($manualAdmin ? null : now()->addHours(self::AUTO_EXPIRATION_HOURS));
+
         $notification = ClientNotification::create([
             'user_id' => null,
             'title' => $title,
             'body' => $body,
             'action_url' => $actionUrl,
             'category' => $category,
-            'expires_at' => $expiresAt,
+            'expires_at' => $effectiveExpiresAt,
         ]);
 
         $tokens = DeviceToken::query()->pluck('token')->all();
@@ -40,14 +49,17 @@ class NotificationDispatcher
         string $category = 'general',
         ?string $actionUrl = null,
         ?\DateTimeInterface $expiresAt = null,
+        bool $manualAdmin = false,
     ): ClientNotification {
+        $effectiveExpiresAt = $expiresAt ?? ($manualAdmin ? null : now()->addHours(self::AUTO_EXPIRATION_HOURS));
+
         $notification = ClientNotification::create([
             'user_id' => $user->id,
             'title' => $title,
             'body' => $body,
             'action_url' => $actionUrl,
             'category' => $category,
-            'expires_at' => $expiresAt,
+            'expires_at' => $effectiveExpiresAt,
         ]);
 
         $tokens = DeviceToken::query()

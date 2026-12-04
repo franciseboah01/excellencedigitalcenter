@@ -48,7 +48,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   static const _seenAnnouncementKey = 'edc_seen_announcement_id';
-  static const _seenNotificationKey = 'edc_seen_notification_id';
+  static const _readNotificationsKeyPrefix = 'edc_read_notification_ids_';
   static const _seenMessageKey = 'edc_seen_message_id';
 
   late AuthenticatedUser _currentUser;
@@ -69,7 +69,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _newsFilterIndex = 0;
 
   int _lastSeenAnnouncementId = 0;
-  int _lastSeenNotificationId = 0;
+  Set<int> _readNotificationIds = <int>{};
   int _lastSeenMessageId = 0;
 
   final _messageController = TextEditingController();
@@ -114,15 +114,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await _loadCatalogSummary();
   }
 
+  String get _readNotificationsKey =>
+      '$_readNotificationsKeyPrefix${_currentUser.id}';
+
   Future<void> _loadSeenMarkers() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final storedIds = prefs.getStringList(_readNotificationsKey) ?? const [];
+      final parsedIds = storedIds
+          .map(int.tryParse)
+          .whereType<int>()
+          .toSet();
       if (!mounted) return;
       setState(() {
         _lastSeenAnnouncementId = prefs.getInt(_seenAnnouncementKey) ?? 0;
-        _lastSeenNotificationId = prefs.getInt(_seenNotificationKey) ?? 0;
+        _readNotificationIds = parsedIds;
         _lastSeenMessageId = prefs.getInt(_seenMessageKey) ?? 0;
       });
+    } catch (_) {
+      // Ignore en cas de stockage indisponible.
+    }
+  }
+
+  Future<void> _markNotificationAsRead(int notificationId) async {
+    if (_readNotificationIds.contains(notificationId)) {
+      return;
+    }
+    final updated = <int>{..._readNotificationIds, notificationId};
+    if (mounted) {
+      setState(() => _readNotificationIds = updated);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _readNotificationsKey,
+        updated.map((id) => id.toString()).toList(),
+      );
     } catch (_) {
       // Ignore en cas de stockage indisponible.
     }
@@ -138,14 +165,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         if (maxId > _lastSeenAnnouncementId) {
           await prefs.setInt(_seenAnnouncementKey, maxId);
           if (mounted) setState(() => _lastSeenAnnouncementId = maxId);
-        }
-      } else if (subTab == 1 && _notifications.isNotEmpty) {
-        final maxId = _notifications
-            .map((e) => e.id)
-            .reduce((a, b) => a > b ? a : b);
-        if (maxId > _lastSeenNotificationId) {
-          await prefs.setInt(_seenNotificationKey, maxId);
-          if (mounted) setState(() => _lastSeenNotificationId = maxId);
         }
       } else if (subTab == 2) {
         final adminMessages = _messages.where((m) => m.isFromAdmin).toList();
@@ -169,7 +188,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _announcements.where((a) => a.id > _lastSeenAnnouncementId).length;
 
   int get _unreadNotificationsCount =>
-      _notifications.where((n) => n.id > _lastSeenNotificationId).length;
+      _notifications.where((n) => !_readNotificationIds.contains(n.id)).length;
 
   int get _unreadMessagesCount => _messages
       .where((m) => m.isFromAdmin && m.id > _lastSeenMessageId)
@@ -1164,7 +1183,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Builder(
             builder: (context) {
               final url = _extractUrl(notif.actionUrl, notif.body);
+              final isUnread = !_readNotificationIds.contains(notif.id);
               return Card(
+                key: Key('notification-card-${notif.id}'),
+                color: isUnread ? const Color(0xFFEFF6FF) : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: isUnread
+                        ? EdcColors.primaryBlue.withValues(alpha: 0.35)
+                        : EdcColors.border,
+                  ),
+                ),
                 child: InkWell(
                   onTap: () => _handleNotificationTap(notif, url),
                   borderRadius: BorderRadius.circular(16),
@@ -1179,7 +1209,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           decoration: BoxDecoration(
                             color: _notificationColor(
                               notif.category,
-                            ).withValues(alpha: 0.14),
+                            ).withValues(alpha: isUnread ? 0.18 : 0.10),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Icon(
@@ -1194,12 +1224,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             children: [
                               Row(
                                 children: [
+                                  if (isUnread) ...[
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      margin: const EdgeInsets.only(right: 6),
+                                      decoration: const BoxDecoration(
+                                        color: EdcColors.primaryBlue,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ],
                                   Expanded(
                                     child: Text(
                                       notif.title,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: EdcColors.textPrimary,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: isUnread
+                                            ? FontWeight.w800
+                                            : FontWeight.w500,
                                         fontSize: 14.5,
                                       ),
                                     ),
@@ -1207,8 +1250,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   if (notif.createdAt case final date?)
                                     Text(
                                       _formatDate(date),
-                                      style: const TextStyle(
-                                        color: EdcColors.textMuted,
+                                      style: TextStyle(
+                                        color: isUnread
+                                            ? EdcColors.primaryBlue
+                                            : EdcColors.textMuted,
+                                        fontWeight: isUnread
+                                            ? FontWeight.w700
+                                            : FontWeight.w400,
                                         fontSize: 11.5,
                                       ),
                                     ),
@@ -1217,8 +1265,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 notif.body,
-                                style: const TextStyle(
-                                  color: EdcColors.textMuted,
+                                style: TextStyle(
+                                  color: isUnread
+                                      ? EdcColors.textPrimary
+                                      : EdcColors.textMuted,
+                                  fontWeight: isUnread
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
                                   height: 1.4,
                                 ),
                               ),
@@ -1489,6 +1542,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _handleNotificationTap(ClientNotificationItem notif, String? url) {
+    unawaited(_markNotificationAsRead(notif.id));
+
     if (url != null) {
       _openExternalLink(url);
       return;

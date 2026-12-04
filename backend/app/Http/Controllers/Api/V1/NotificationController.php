@@ -13,13 +13,15 @@ class NotificationController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $userId = $request->user()->id;
+        $user = $request->user();
+        $userId = $user->id;
 
         $items = ClientNotification::query()
             ->where(function ($query) use ($userId): void {
                 $query->whereNull('user_id')
                     ->orWhere('user_id', $userId);
             })
+            ->when($user->created_at !== null, fn ($query) => $query->where('created_at', '>=', $user->created_at))
             ->where(function ($query): void {
                 $query->whereNull('expires_at')
                     ->orWhere('expires_at', '>', now());

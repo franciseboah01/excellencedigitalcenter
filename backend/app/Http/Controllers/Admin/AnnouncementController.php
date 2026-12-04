@@ -209,7 +209,7 @@ class AnnouncementController extends Controller
         $targetType = $validated['target_type'];
 
         if ($targetType === 'all') {
-            $dispatcher->notifyAll($title, $body, 'general', $actionUrl, $expiresAt);
+            $dispatcher->notifyAll($title, $body, 'general', $actionUrl, $expiresAt, manualAdmin: true);
 
             return redirect()
                 ->route('admin.announcements.index', ['tab' => 'notifications'])
@@ -260,7 +260,7 @@ class AnnouncementController extends Controller
         };
 
         foreach ($recipients as $recipient) {
-            $dispatcher->notifyUser($recipient, $title, $body, $category, $actionUrl, $expiresAt);
+            $dispatcher->notifyUser($recipient, $title, $body, $category, $actionUrl, $expiresAt, manualAdmin: true);
         }
 
         $count = $recipients->count();
