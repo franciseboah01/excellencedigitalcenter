@@ -556,6 +556,47 @@
                 pendingForm = null;
             });
         })();
+
+        // Tri alphabétique français automatique de toutes les listes déroulantes de l'administration
+        (function () {
+            const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+
+            function sortOptions(container) {
+                const options = Array.from(container.children).filter((el) => el.tagName === 'OPTION');
+                if (options.length <= 1) {
+                    return;
+                }
+
+                const placeholders = [];
+                const sortable = [];
+
+                options.forEach((opt) => {
+                    if (opt.value === '') {
+                        placeholders.push(opt);
+                    } else {
+                        sortable.push(opt);
+                    }
+                });
+
+                sortable.sort((a, b) => collator.compare(a.textContent.trim(), b.textContent.trim()));
+                [...placeholders, ...sortable].forEach((opt) => container.appendChild(opt));
+            }
+
+            document.querySelectorAll('select:not([data-no-sort])').forEach((select) => {
+                const selectedValue = select.value;
+                const optgroups = Array.from(select.children).filter((el) => el.tagName === 'OPTGROUP');
+
+                if (optgroups.length > 0) {
+                    optgroups.forEach(sortOptions);
+                } else {
+                    sortOptions(select);
+                }
+
+                if (selectedValue !== undefined && select.value !== selectedValue) {
+                    select.value = selectedValue;
+                }
+            });
+        })();
     </script>
 </body>
 </html>

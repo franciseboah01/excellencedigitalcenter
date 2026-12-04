@@ -167,7 +167,7 @@ class FormationController extends Controller
                     'label' => 'Module',
                     'type' => 'select',
                     'required' => true,
-                    'options' => Module::query()->orderBy('sort_order')->orderBy('name')->pluck('name', 'id')->all(),
+                    'options' => Module::query()->orderBy('name')->pluck('name', 'id')->all(),
                 ],
                 ['name' => 'title', 'label' => 'Nom de la formation', 'required' => true],
                 ['name' => 'slug', 'label' => 'Slug', 'required' => true],
