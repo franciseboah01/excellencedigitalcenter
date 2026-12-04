@@ -2,44 +2,29 @@
 
 ## État actuel
 
-- **Version actuelle : v0.10.0 — Cours, Quiz, Certificats, Messagerie et Refonte EDC**
-- **Déjà livré et testé** : authentification, catalogues, demandes de services, inscriptions, administration web complète (sidebar gauche, CRUD utilisateurs, Configuration Contact/Quiz/Certificat, Actualités/Notifications ciblées, Messagerie WhatsApp, Cours & Ressources, Quiz & Certificats) et application mobile Flutter EDC complète (46 tests Laravel + 15 tests Flutter au vert).
-- **Important** : la liste ci-dessous recense **toutes les fonctionnalités restantes du cahier des charges V6** afin de ne rien oublier. Attendre la demande explicite de l'utilisateur avant de démarrer chaque bloc.
+- **Version actuelle : v1.1.0 — Plateforme EDC Complète & Durcie (Sécurité Phases 0/1/2 + Bannières/Promos + MAJ auto `EDC-App.apk`)**
+- **Déjà livré et testé** : Backend Laravel 13.17 (**82 tests, 689 assertions**, Pint OK, `security:check` 8/8 OK sur Alwaysdata), Application mobile Flutter (**22 tests**, `flutter analyze` 0 issue), Logiciel Windows `EDC-Admin-Setup.exe`, CI GitHub Actions + Dependabot, et documentation complète (`docs/commande.md`, `docs/SECURITY_REPORT.md`, `docs/BUILD_ANDROID.md`, `docs/RESTORE.md`).
+- **Important** : attendre la demande explicite de l'utilisateur avant d'engager une nouvelle évolution.
 
 ---
 
-## Liste des fonctionnalités restantes (Cahier des charges V6)
+## Étapes restantes (Mise en ligne publique & Opérations)
 
-### 1. Paiements & Monétisation *(Sections 6.4, 6.5 & 6.6 — Priorité n°1)*
-- [x] **Paiement par lien (Wave `?amount=...`) + frais arrondis au multiple de 5 FCFA** : onglet **Paiement** dans Admin → Configuration, paiement partiel ou total (Formations & Services), montant minimum par formation, envoi de capture d'écran, validation/refus admin dans `/admin/paiements` avec notifications automatiques, accès Cours/Quiz dès le 1er paiement validé et certificat après paiement total, historique des paiements dans l'app.
-- [ ] **Paiement en ligne automatisé par webhook API** *(optionnel plus tard si passage d'un lien Wave à une API directe CinetPay/Wave/FedaPay)*.
-- [ ] **Montant sur devis modifiable par l'admin** dans `/admin/demandes` (colonne `quoted_price` déjà prête en base).
-- [ ] **Duplicata payant de certificat** (si téléchargement unique activé dans la configuration Certificat).
+### 1. Publication & mise en ligne mobile
+- [ ] **Exécuter le 1er build release `EDC-App.apk`** avec `.\scripts\release-mobile.ps1 -Version "1.0.0" -BuildNumber 9 ...` pour activer le téléchargement direct sur `/telecharger` et les notifications de mise à jour automatiques.
+- [ ] **Publication Google Play Store** : générer `app-release.aab` (`flutter build appbundle --release --obfuscate ...`), activer **Google Play App Signing** et renseigner la page publique `/suppression-compte`.
+- [ ] **Build & publication iOS** *(optionnel, nécessite macOS + Xcode)* pour **App Store**.
 
-### 2. Visioconférence — Sessions dédiées *(Section 6.7)*
-- [ ] **Table & gestion admin des sessions visio** (formation, titre, date/heure, lien Google Meet / Zoom / Jitsi, seuil d'accès configurable).
-- [ ] **Endpoint `GET /api/v1/visioconferences`** protégé par les règles d'accès.
-- [ ] **Affichage des prochaines séances visio** dans l'app mobile avec ouverture directe du lien.
+### 2. Exploitation & sécurité continue (actions propriétaire)
+- [ ] **Crons Alwaysdata** : vérifier/ajouter `schedule:run` (chaque minute) et `scripts/backup.sh` (quotidien 02h30 après création de `~/.edc-backup-passphrase` en `chmod 600`), plus copie hebdomadaire hors hébergement.
+- [ ] **Surveillance & GitHub** : créer le moniteur gratuit **UptimeRobot** sur `https://excellencedc.alwaysdata.net/up` et activer la protection de la branche `main` sur GitHub.
+- [ ] **Nom de domaine personnalisé** : brancher le domaine officiel en HTTPS sur Alwaysdata.
 
-### 3. Push Notifications Firebase — Écran verrouillé *(Section 6.9 — reporté à plus tard)*
-- [ ] **Backend Alwaysdata** : déposer la clé JSON du compte de service Firebase Admin hors Git et définir `FIREBASE_CREDENTIALS_PATH` dans `.env` (le code FCM HTTP v1 est déjà prêt dans `NotificationDispatcher`).
-- [ ] **Mobile Flutter** : configurer `google-services.json` (Android), ajouter `firebase_core` + `firebase_messaging`, demander la permission push et envoyer le token FCM vers `POST /api/v1/device-tokens`.
-
-### 4. Compléments Sécurité & Demandes *(Sections 6.1 & 11)*
-- [ ] **Mot de passe oublié** (envoi de lien/code de réinitialisation par e-mail depuis l'écran de connexion).
-- [ ] **Vérification d'adresse e-mail** à l'inscription.
-- [ ] **Pièces jointes** (images/PDF) lors de la soumission d'une demande de service (mobile + consultation dans l'admin).
-
-### 5. Site web vitrine, Blog & FAQ *(Sections 6.10 & 6.12)*
-- [ ] **Pages publiques du site vitrine** : présentation complète des Services, des Formations, À propos, Contact et page de téléchargement de l'application mobile.
-- [ ] **Blog & FAQ** (administration + affichage public).
-- [ ] **Pages légales** : Mentions légales, CGU et Politique de confidentialité.
-
-### 6. Rôle Super Admin & Mise en ligne Stores *(Section 5 & Phase 4)*
-- [ ] **Distinction Super Admin / Admin** + journal d'activité (audit des actions sensibles).
-- [ ] **Signature Android de production** (keystore conservé hors Git) pour publication sur Google Play Store.
-- [ ] **Build & publication iOS** (nécessite macOS) pour App Store.
+### 3. Évolutions optionnelles ultérieures
+- [ ] **Réactivation du 2FA TOTP sur `/admin`** : passer simplement `ADMIN_2FA_ENABLED=true` dans `.env` quand vous souhaiterez l'activer.
+- [ ] **Duplicata payant de certificat** (si téléchargement unique activé dans Configuration → Certificat).
+- [ ] **Paiement automatisé par webhook API** (si passage futur d'un lien Wave à une API directe CinetPay / Wave / FedaPay).
 
 ---
 
-Mettre à jour ce fichier et [`precedent.md`](./precedent.md) après chaque fonctionnalité livrée.
+Mettre à jour ce fichier et [`precedent.md`](./precedent.md) après chaque fonctionnalité ou correctif livré.

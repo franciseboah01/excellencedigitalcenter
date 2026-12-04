@@ -1,144 +1,119 @@
-# Déploiement EDC sur Alwaysdata
+# Déploiement EDC sur Alwaysdata (`https://excellencedc.alwaysdata.net`)
 
-## État
+> Pour les commandes quotidiennes prêtes à copier-coller (Git, Alwaysdata, publication mobile 1-clic, sauvegardes), consultez aussi **[docs/commande.md](./docs/commande.md)**.
 
-Ce guide prépare le déploiement de la v0.8.0 sur `excellencedc.alwaysdata.net` et la création d'un APK Android destiné aux essais internes. Le déploiement n'est pas encore effectué; les routes `/up` et `/api/v1/formations` renvoient actuellement 404. Ne jamais copier de mot de passe, de clé privée ou de fichier `.env` dans Git ou dans une conversation.
+---
 
-Le choix est de saisir les formations et services manuellement via l'administration; ne pas lancer le seeder de démonstration sur ce site.
+## 1. Architecture en production
 
-Le backend exige PHP `^8.3`; choisir PHP 8.5 sur Alwaysdata, également utilisé localement. Le site Laravel doit pointer vers le dossier `backend/public`, jamais vers la racine du dépôt.
+- **Site & API** : `https://excellencedc.alwaysdata.net` (racine web : `~/www/edc/backend/public`)
+- **Runtime** : PHP 8.5 (`^8.3` requis), MySQL/MariaDB Alwaysdata (`mysql-excellencedc.alwaysdata.net`)
+- **Contraintes Alwaysdata Free prises en compte** :
+  - Les workers web ne peuvent pas ouvrir de connexions sortantes → les e-mails (Mailjet SMTP) et push Firebase FCM passent par **`QUEUE_CONNECTION=database`** traitée par cron CLI.
+  - Les fichiers confidentiels (preuves de paiement, pièces jointes, supports de cours) sont stockés hors webroot sur le disque privé `local` (`storage/app/private`) et servis via routes autorisées/signées.
+  - Ne jamais exécuter `CatalogDemoSeeder` en production.
 
-## 1. Préparer l'hébergement
+---
 
-Dans le panneau Alwaysdata :
-
-1. Dans **Environment > PHP**, choisir PHP 8.5.
-2. Dans **Databases > MySQL**, créer une nouvelle base MariaDB/MySQL et un utilisateur avec les droits nécessaires. Garder les noms et le mot de passe dans le panneau ou dans le `.env` du serveur; ne pas les envoyer dans le chat.
-3. Dans **Remote access > SSH/SFTP**, vérifier qu'un utilisateur SSH est actif et préférer une clé SSH.
-4. Après le clonage du dépôt (étape 2), ajouter le site PHP `excellencedc.alwaysdata.net`, configurer son répertoire racine vers `~/www/edc/backend/public`, puis activer le certificat HTTPS et **Force HTTPS**.
-
-Pour Alwaysdata, l'hôte de base suit la forme `mysql-[nom_du_compte].alwaysdata.net`, port `3306`. Les valeurs exactes de la base et de son utilisateur sont visibles dans le panneau **Databases > MySQL**.
-
-Documentation officielle : [PHP](https://help.alwaysdata.com/en/docs/web-hosting/languages/php/), [création d'un site](https://help.alwaysdata.com/en/docs/web-hosting/sites/add-a-site/), [MariaDB/MySQL](https://help.alwaysdata.com/en/docs/web-hosting/databases/mariadb/), [SSH](https://help.alwaysdata.com/en/docs/web-hosting/remote-access/ssh/) et [HTTPS](https://help.alwaysdata.com/en/docs/web-hosting/sites/ssl-tls/redirect-http-to-https/).
-
-## 2. Déployer le code
-
-Depuis la session SSH Alwaysdata, cloner le dépôt dans un répertoire non public :
-
-```sh
-mkdir -p ~/www
-cd ~/www
-git clone https://github.com/franciseboah01/excellencedigitalcenter.git edc
-cd ~/www/edc/backend
-```
-
-Le compte GitHub doit permettre au serveur de lire le dépôt. Ne pas mettre de jeton GitHub directement dans l'URL de clonage. Si l'accès est privé, utiliser une clé de déploiement SSH configurée dans GitHub.
-
-Maintenant que le dossier `public` existe, créer le site dans **Web > Sites** et vérifier que son répertoire racine est bien `~/www/edc/backend/public`.
-
-Vérifier les outils et choisir une version de Node compatible avec Vite 8 (Node.js 22.12 ou plus récent) :
-
-```sh
-php -v
-composer --version
-node --version
-npm --version
-```
-
-Installer les dépendances PHP et construire les ressources de l'administration Laravel :
-
-```sh
-composer install --no-dev --optimize-autoloader --no-interaction
-npm install --no-audit --no-fund
-npm run build
-```
-
-`public/build` est ignoré par Git : il doit être généré sur le serveur à chaque déploiement.
-
-## 3. Configurer Laravel en production
-
-Créer `.env` uniquement sur le serveur, sans modifier ou publier `backend/.env.example` :
-
-```sh
-cd ~/www/edc/backend
-test -f .env || cp .env.example .env
-nano .env
-```
-
-Configurer au minimum ces valeurs en remplaçant les champs entre chevrons par les informations du panneau Alwaysdata :
+## 2. Variables `.env` obligatoires en production (`~/www/edc/backend/.env`)
 
 ```dotenv
 APP_NAME="Excellence Digital Center"
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://excellencedc.alwaysdata.net
-LOG_LEVEL=warning
+
+LOG_CHANNEL=stack
+LOG_STACK=daily
+LOG_LEVEL=info
 
 DB_CONNECTION=mysql
 DB_HOST=mysql-excellencedc.alwaysdata.net
 DB_PORT=3306
-DB_DATABASE=<nom exact de la base>
-DB_USERNAME=<nom exact de l'utilisateur>
-DB_PASSWORD=<mot de passe de la base>
+DB_DATABASE=<nom_base>
+DB_USERNAME=<utilisateur_db>
+DB_PASSWORD=<mot_de_passe_db>
 
 SESSION_DRIVER=database
+SESSION_LIFETIME=120
+SESSION_ENCRYPT=true
+SESSION_SECURE_COOKIE=true
+SESSION_SAME_SITE=lax
+
 CACHE_STORE=database
-QUEUE_CONNECTION=sync
+QUEUE_CONNECTION=database
+SANCTUM_EXPIRATION=10080
+CORS_ALLOWED_ORIGINS=
+CSP_REPORT_ONLY=false
+ADMIN_2FA_ENABLED=false
+
+# Mailjet SMTP & Firebase Admin (fichier en chmod 600 hors webroot)
+MAIL_MAILER=smtp
+MAIL_HOST=in-v3.mailjet.com
+MAIL_PORT=587
+FIREBASE_CREDENTIALS=/home/excellencedc/www/edc/backend/storage/app/firebase-admin.json
 ```
 
-Ne pas conserver les valeurs de développement de `.env.example` telles que `APP_DEBUG=true` ou `DB_HOST=127.0.0.1`. Générer `APP_KEY` une seule fois pour cette installation et ne pas la régénérer lors des mises à jour :
-
-```sh
-php artisan key:generate
-chmod 600 .env
-chmod -R u+rwX storage bootstrap/cache
-php artisan migrate --force
-php artisan storage:link
-php artisan optimize
+Permissions recommandées sur le serveur :
+```bash
+chmod 600 ~/www/edc/backend/.env
+chmod 600 ~/www/edc/backend/storage/app/firebase-admin.json
 ```
 
-Les éléments du `CatalogDemoSeeder` sont des exemples explicitement signalés comme tels, avec des tarifs indicatifs. **Ne pas exécuter ce seeder** : les contenus seront ajoutés manuellement à l'administration après création d'un compte admin.
+---
 
-## 4. Vérifier le backend
+## 3. Procédure de mise à jour du serveur (SSH)
 
-Après activation du site et du certificat HTTPS, tester :
-
-```sh
-curl -i https://excellencedc.alwaysdata.net/up
-curl -i https://excellencedc.alwaysdata.net/api/v1/services
-curl -i https://excellencedc.alwaysdata.net/api/v1/formations
-```
-
-La route `/up` doit répondre `200`. Si Laravel renvoie une erreur, consulter les journaux du site et `storage/logs/laravel.log`; ne pas activer `APP_DEBUG` sur le site public.
-
-Pour le tout premier accès à l'administration uniquement, créer un compte client via l'application, puis promouvoir explicitement ce compte depuis SSH :
-
-```sh
+```bash
+cd ~/www/edc
+git pull origin main
 cd ~/www/edc/backend
-php artisan edc:grant-admin <adresse-courriel-du-compte>
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan config:clear
+php artisan route:clear
+php artisan view:clear
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+
+# Contrôles de sécurité et santé post-déploiement
+php artisan security:check
+php artisan audit:verify-chain
+php artisan monitor:health
 ```
 
-Après cette première connexion, créer les comptes administrateur supplémentaires depuis **Administration > Utilisateurs > Créer un administrateur**. Chaque administrateur a son propre e-mail et mot de passe; le mot de passe doit contenir au moins 12 caractères.
+---
 
-## 5. Construire et installer l'application Android
+## 4. Tâches planifiées (Crons Alwaysdata)
 
-Une fois l'API HTTPS vérifiée, depuis PowerShell sur le PC :
+À configurer dans **Tâches planifiées (Scheduled tasks)** sur Alwaysdata :
+
+1. **Traitement de la file d'attente (e-mails & push FCM) — chaque minute** :
+   ```bash
+   php ~/www/edc/backend/artisan queue:work --stop-when-empty --tries=3 >> /dev/null 2>&1
+   ```
+2. **Laravel Scheduler (`monitor:health`, `sanctum:prune-expired`, `data:purge`, `files:cleanup-orphans`) — chaque minute** :
+   ```bash
+   php ~/www/edc/backend/artisan schedule:run >> /dev/null 2>&1
+   ```
+3. **Sauvegarde quotidienne chiffrée de la base — tous les jours à 02h30** *(après création de `~/.edc-backup-passphrase` en `chmod 600`, voir [docs/RESTORE.md](./docs/RESTORE.md))* :
+   ```bash
+   /bin/bash ~/www/edc/scripts/backup.sh >> ~/backups/edc/backup.log 2>&1
+   ```
+
+---
+
+## 5. Publication de l'application Android (`EDC-App.apk`)
+
+Une fois votre keystore créé sur votre PC (`mobile/android/key.properties`, voir [docs/BUILD_ANDROID.md](./docs/BUILD_ANDROID.md)), utilisez le script 1-clic depuis PowerShell :
 
 ```powershell
-Set-Location 'C:\Projets\edc\mobile'
-flutter clean
-flutter pub get
-flutter test
-flutter analyze
-flutter build apk --release --dart-define=API_BASE_URL=https://excellencedc.alwaysdata.net/api/v1
+cd c:\Projets\edc
+powershell -ExecutionPolicy Bypass -File .\scripts\release-mobile.ps1 `
+  -Version "1.0.0" `
+  -BuildNumber 9 `
+  -Notes "Nouvelle version EDC disponible."
 ```
 
-L'APK est créé dans `build\app\outputs\flutter-apk\app-release.apk`. Le projet utilise actuellement la signature Android de débogage pour le build `release` : cet APK convient à l'installation directe pour des essais, **pas à une publication Play Store**.
-
-Pour installer sur un téléphone Android connecté avec le débogage USB autorisé :
-
-```powershell
-adb install -r build\app\outputs\flutter-apk\app-release.apk
-```
-
-Avant une distribution publique, configurer une signature Android de production et conserver le keystore et ses mots de passe hors du dépôt.
+Ce script compile `EDC-App.apk` (signé et obfusqué), l'envoie dans `~/www/edc/backend/public/downloads/EDC-App.apk` (activant immédiatement le téléchargement sur `https://excellencedc.alwaysdata.net/telecharger`) et lance `php artisan app:publish-release` pour notifier automatiquement les utilisateurs dans l'application.

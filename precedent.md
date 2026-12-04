@@ -1,61 +1,43 @@
 # Étapes et fonctionnalités déjà réalisées — EDC
 
-## Niveau de version actuel : v0.10.0 — Cours, Quiz, Certificats, Messagerie et Refonte EDC
+## Niveau de version actuel : v1.1.0 — Plateforme EDC Durcie & Bannières Dynamiques
 
-Les versions v0.1.0 à v0.8.0 ont posé le socle, l'authentification, les catalogues, l'accueil client, les demandes, les inscriptions, l'administration Laravel et les fondations de paiement/accès. Depuis v0.8.0, les améliorations de production et les modules pédagogiques (**v0.10.0**) ont été livrés : page d'accueil web, refonte complète de l'app mobile EDC, configuration dynamique, actualités/notifications ciblées, messagerie style WhatsApp, cours & ressources protégés, quiz chronométrés et certificats vérifiables.
+Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan de durcissement sécurité (Phases 0, 1 et 2) sont livrés, testés et déployés sur Alwaysdata (`https://excellencedc.alwaysdata.net`).
 
-### Réalisé (v0.1.0 à v0.8.0)
+---
 
-- Socle Laravel 13.17 (PHP 8.5) + Sanctum (`backend/`) et Flutter Android/iOS (`mobile/`).
-- Authentification API (`register`, `login`, `user`, `logout`) avec jetons Sanctum, normalisation e-mail et persistance `shared_preferences`.
-- Catalogues publics `GET /api/v1/services` et `GET /api/v1/formations` avec filtrage, masquage des inactifs et seeder de démo distinct.
-- Demandes de services (`GET/POST /api/v1/demandes`) et inscriptions aux formations (`GET/POST /api/v1/inscriptions-formations`).
-- Administration web `/admin` (rôles `client`/`admin`, commande `edc:grant-admin`, CRUD catégories/services/modules/formations, traitement des demandes et inscriptions).
-- Registre `paiements` (XOF) et évaluation serveur stricte des conditions d'accès (`accessAssessment()`).
-- Déploiement de test sur Alwaysdata (`https://excellencedc.alwaysdata.net`) et génération d'APK Android de test.
+### Réalisé (v0.1.0 à v1.0.0)
+- Socle Laravel 13.17 (PHP 8.5) + Sanctum (`backend/`), application mobile Flutter (`mobile/`), site vitrine public + Blog + FAQ + pages légales, logiciel Windows installable `EDC-Admin-Setup.exe` (`desktop-admin/`).
+- Paiements par lien Wave + frais arrondis au multiple de 5 FCFA, paiement partiel/total, captures de preuve, accès Cours/Quiz/Visioconférences dès le 1er paiement validé, certificats vérifiables par QR code.
+- Mailjet SMTP via file d'attente `database`, Push Notifications Firebase FCM (`SendFcmPushJob`), rôles Super Admin / Administrateur / Formateur (assigné par module) / Client, permissions par onglet, Exports CSV et Journal d'audit.
 
-### Réalisé (v0.9.x / v0.10.0 — Production, Expérience Mobile, Cours, Quiz & Certificats)
+---
 
-- **Portail web & Administration Laravel :**
-  - Page d'accueil publique EDC (`/`) remplaçant la page Laravel par défaut, avec bouton **« Se connecter en tant qu'administrateur »** vers `/admin/login`.
-  - Refonte de l'administration avec **barre latérale gauche fixe** (responsive sur mobile) et **boîtes de dialogue de confirmation stylisées** (`<dialog>`) sur toutes les actions critiques.
-  - **CRUD complet des utilisateurs** (`/admin/users`) : bouton « Ajouter », création/modification (client ou admin), suspension/réactivation (révocation des jetons API) et suppression protégée (blocage compte courant et comptes avec demandes/inscriptions).
-  - **Transitions de statut strictes** sur les demandes de services et les inscriptions (impossible de revenir de `en_cours` vers `en_attente`, statuts finaux verrouillés).
-  - **Listes déroulantes uniformisées** commençant toutes par `---------------`.
-  - **Page Configuration (`/admin/configuration`)** avec 3 onglets centralisés dans `app_settings` :
-    - **Contact** (WhatsApp, téléphone, e-mail, localisation) exposé publiquement via `GET /api/v1/config`.
-    - **Quiz** (durée par défaut, score minimal, nombre max de tentatives, délai d'attente après échec — appliqués côté serveur).
-    - **Certificat** (préfixe de code, organisme, slogan, mention officielle, titre, signataire, fonction, ville, délivrance auto, affichage du score).
-  - **Page Actualités & Notifications (`/admin/actualites`)** avec 3 onglets :
-    - **Actualités** (publication avec lien cliquable facultatif + option notification globale).
-    - **Notifications ciblées** (tous les clients, un client précis, clients inscrits à une formation spécifique avec filtre statut, clients ayant demandé un service spécifique, etc.).
-    - **Messages** (messagerie client ↔ admin style WhatsApp Web avec liste des discussions à gauche, bouton `+ Nouveau` et fil de discussion à droite).
-  - **Notifications automatiques** (`NotificationDispatcher`, prêt pour FCM HTTP v1 via `FIREBASE_CREDENTIALS_PATH`) déclenchées à chaque ajout de formation/service actif, changement de statut demande/inscription, message admin ou réussite de quiz.
-  - **Cours & Ressources pédagogiques (`/admin/cours`)** : CRUD leçons, supports téléchargeables (PDF/Office/ZIP jusqu'à 10 Mo), vidéos/liens, exercices ; API protégée `GET /api/v1/formations/{formation}/cours` et `POST /api/v1/cours/{courseResource}/complete` avec suivi réel de progression.
-  - **Quiz & Certificats (`/admin/quiz`)** : CRUD quiz QCM + questions A/B/C/D, API protégée `GET /api/v1/formations/{formation}/quiz`, notation serveur `POST /api/v1/quiz/{quiz}/submit`, délivrance automatique de certificats (`GET /api/v1/certificats`), vérification publique JSON `GET /api/v1/certificats/verify/{code}` et page officielle imprimable en PDF avec QR code `GET /certificats/{code}`.
+### Réalisé (v1.1.0 — Sécurité Phases 0/1/2, UX Admin, Images Catalogue, Bannières/Promos & MAJ Auto)
 
-- **Application mobile Flutter (`EDC`) :**
-  - Icône bleue **EDC** remplaçant le logo Flutter sur Android et iOS ; application renommée **`EDC`**.
-  - Thème clair bleu/blanc/jaune fidèle aux maquettes EDC ; retrait du bouton public sur la page de connexion ; messages réseau uniformisés en **« Vérifiez votre connexion internet. »**.
-  - Navigation 5 onglets : **Accueil**, **Nos Formations**, **Nos Services**, **Actualités**, **Profil**.
-  - Pages **Nos Formations** et **Nos Services** uniformisées (bouton « Voir mes formations / Voir mes demandes » en haut, barre de recherche, filtres horizontaux à défilement automatique sans coche, grille 2 colonnes).
-  - **Profil / Contact dynamique** (zéro donnée en dur) : coordonnées chargées depuis `/api/v1/config`, boutons **WhatsApp** et **Appeler**, écran **Modifier mon profil** (téléphone + mot de passe uniquement, nom/e-mail non modifiables).
-  - **Actualités / Notifications / Messages** : badge non-lu sur la cloche d'Accueil et l'onglet Actualités, actualisation automatique toutes les 30 s, retrait du décompte après lecture, chat direct avec l'admin et cartes cliquables (liens externes webinaire, ouverture messagerie/sections).
-  - **Cours & Ressources** (onglets *Leçons*, *Ressources*, *Exercices* + barre de progression réelle), **Quiz chronométré** (`MM:SS` + écran résultat) et **Mes certificats** (ouverture/téléchargement PDF).
+- **Durcissement sécurité complet (Phases 0, 1 et 2 — voir [`docs/SECURITY_REPORT.md`](./docs/SECURITY_REPORT.md)) :**
+  - **Fichiers confidentiels sur disque privé `local`** (`payment-proofs`, `service-request-attachments`, `course-resources`), téléchargements autorisés/signés 30 min (`PrivateFileController`, `attachment`, `nosniff`, `no-store`), commande `files:migrate-to-private` (SHA-256), ré-encodage GD sans EXIF (`ImageSanitizer`), hooks `deleting` et `files:cleanup-orphans`.
+  - **Signature Android Release & durcissement** : `key.properties` obligatoire (refus clé debug), R8/ProGuard, `allowBackup="false"`, `usesCleartextTraffic="false"`, `ApiConfig` HTTPS strict en release, `flutter_secure_storage` avec migration transparente.
+  - **En-têtes HTTP, CSP & CORS** : `SecurityHeaders` (`X-Frame-Options: DENY`, `HSTS`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, CSP avec nonce par requête), `config/cors.php`, `ForceHttps` + `trustProxies`.
+  - **Authentification & sessions** : verrouillage progressif `email+IP` (`LoginLockoutService`), politique mots de passe (12+ complexes admin, 8+ + liste locale 1 091 mots de passe courants clients), `SANCTUM_EXPIRATION=7j`, `/auth/refresh`, `/auth/logout-all`, max 5 jetons/utilisateur, OTP 15 min, invalidation des sessions web, 2FA TOTP prêt en réserve (`ADMIN_2FA_ENABLED=false` par défaut).
+  - **Autorisation, injections & API** : refus par défaut sur `admin_permissions`, 6 Policies, `SqlSearch::escapeLike()`, protection CSV injection + plafond 5 000 lignes, `Idempotency-Key` (24 h + UUID mobile), quotas journaliers (10/jour).
+  - **Conformité, audit & ops** : suppression/anonymisation de compte (`DELETE /api/v1/profile`, écran mobile, page publique `/suppression-compte`), `GET /api/v1/profile/export`, consentement horodaté (`accepted_terms`), rétention `data:purge`, chaîne SHA-256 sur `audit_logs` (`audit:verify-chain`), `security:check` (8/8 OK sur Alwaysdata), `monitor:health`, `security:revoke-all-tokens`, `scripts/backup.sh`, CI GitHub Actions + Dependabot.
+- **Améliorations Admin & UX :**
+  - **Onglet Nettoyage** dans `Configuration` (`/admin/configuration?tab=maintenance`) pour supprimer définitivement des comptes clients de test (même avec paiements/inscriptions en cours) avec cases à cocher et trace complète dans `audit_logs`.
+  - **Favicon EDC fond bleu** (`favicon.svg`), menu latéral en accordéon (referme les autres groupes), bouton **Afficher / Masquer** sur les champs mot de passe (Utilisateurs, Formateurs, Administrateurs), rôles verrouillés par défaut à la création (Client / Formateur) et suppression du filtre rôle dans Utilisateurs.
+- **Images Services & Formations :**
+  - Remplacement des champs texte icône/chemin par un **upload d'image sanitisée** avec prévisualisation 16:9 instantanée + vignettes en admin, et cartes/bannières cadrées (`BoxFit.cover`) dans Flutter.
+- **Bannières dynamiques d'Accueil & Promotions temporaires :**
+  - CRUD admin **Bannières & Promos** (`/admin/bannieres`, choix Formation/Service/Lien par liste déroulante, upload image, `%` de réduction, période de validité).
+  - Application serveur & mobile de la réduction **uniquement aux clients n'ayant pas encore effectué de paiement avant la promo** (et gel du prix remisé dès le 1er paiement).
+  - Carrousel défilant automatiquement et cliquable en haut de l'Accueil Flutter + badges `PROMO -XX%` et prix barrés.
+- **Distribution `EDC-App.apk` & mises à jour automatiques :**
+  - Sortie nommée `EDC-App.apk`, commande `php artisan app:publish-release`, popup automatique de mise à jour facultative + écran bloquant pour mise à jour obligatoire, script 1-clic [`scripts/release-mobile.ps1`](./scripts/release-mobile.ps1) et guide [`docs/commande.md`](./docs/commande.md).
+
+---
 
 ### Vérifications effectuées
+- **Laravel** : **82 tests, 689 assertions** réussis ; PHP Pint **PASS** ; `php artisan security:check` **8/8 OK** sur Alwaysdata.
+- **Flutter** : **22 tests** réussis ; `flutter analyze` **0 issue**.
 
-- Migrations locales appliquées jusqu'à `2026_12_02_120000_create_quizzes_and_certificates_tables`.
-- Suite Laravel complète : **46 tests, 348 assertions réussis** ; PHP Pint **OK**.
-- Suite Flutter complète : **15 tests widget réussis** ; `flutter analyze` **aucun souci**.
-
-### Pas encore réalisé (voir `suivant.md`)
-
-- Intégration d'un prestataire de paiement réel + enregistrement manuel des paiements sur place + paiement fractionné + paiement des services + duplicata payant.
-- Sessions de visioconférence dédiées.
-- Push notifications Firebase sur écran verrouillé (configuration client Flutter + clé serveur Alwaysdata).
-- Pièces jointes aux demandes de services, mot de passe oublié et vérification d'e-mail.
-- Site web vitrine public, Blog & FAQ, pages légales (CGU / Confidentialité).
-- Rôle Super Admin / journal d'audit et signature de production Play Store / App Store.
-
-La feuille de route détaillée des fonctionnalités restantes est maintenue dans [`suivant.md`](./suivant.md). Ne pas démarrer une étape sans la demande explicite de l'utilisateur.
+Les prochaines étapes (publication Google Play, domaine personnalisé, actions manuelles finales) sont suivies dans [`suivant.md`](./suivant.md).
