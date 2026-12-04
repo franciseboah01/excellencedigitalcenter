@@ -434,7 +434,20 @@
                 </div>
 
                 <div class="field">
-                    <label for="min-app-version">Version minimale requise de l’application mobile (ex. 1.0.0)</label>
+                    <label for="latest-app-version">Dernière version publiée de l’application mobile (mise à jour facultative)</label>
+                    <input
+                        id="latest-app-version"
+                        name="latest_app_version"
+                        value="{{ old('latest_app_version', $auth['latest_app_version'] ?? '1.0.0') }}"
+                        placeholder="1.0.0"
+                    >
+                    @error('latest_app_version')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="field">
+                    <label for="min-app-version">Version minimale requise (mise à jour obligatoire / bloquante)</label>
                     <input
                         id="min-app-version"
                         name="min_app_version"

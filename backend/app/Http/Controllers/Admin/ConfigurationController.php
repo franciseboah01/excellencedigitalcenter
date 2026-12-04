@@ -122,18 +122,23 @@ class ConfigurationController extends Controller
     {
         $validated = $request->validate([
             'require_email_verification' => ['required', 'boolean'],
+            'latest_app_version' => ['nullable', 'string', 'max:20', 'regex:/^\d+\.\d+\.\d+$/'],
             'min_app_version' => ['nullable', 'string', 'max:20', 'regex:/^\d+\.\d+\.\d+$/'],
             'update_url' => ['nullable', 'url:https', 'max:255'],
         ], [
+            'latest_app_version.regex' => 'Utilisez le format sémantique X.Y.Z (ex. 1.0.0).',
             'min_app_version.regex' => 'Utilisez le format sémantique X.Y.Z (ex. 1.0.0).',
             'update_url.url' => 'L’URL de mise à jour doit commencer par https://.',
         ]);
 
         AppSetting::putMany([
             AppSetting::KEY_AUTH_REQUIRE_EMAIL_VERIFICATION => ((bool) $validated['require_email_verification']) ? '1' : '0',
+            AppSetting::KEY_MOBILE_LATEST_APP_VERSION => filled($validated['latest_app_version'] ?? null)
+                ? trim((string) $validated['latest_app_version'])
+                : AppSetting::authSettings()['latest_app_version'],
             AppSetting::KEY_MOBILE_MIN_APP_VERSION => filled($validated['min_app_version'] ?? null)
                 ? trim((string) $validated['min_app_version'])
-                : '1.0.0',
+                : '0.8.0',
             AppSetting::KEY_MOBILE_UPDATE_URL => filled($validated['update_url'] ?? null)
                 ? trim((string) $validated['update_url'])
                 : rtrim((string) config('app.url', 'https://excellencedc.alwaysdata.net'), '/').'/telecharger',
