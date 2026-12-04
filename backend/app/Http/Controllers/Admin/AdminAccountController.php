@@ -25,21 +25,22 @@ class AdminAccountController extends Controller
         $status = $request->string('status')->trim()->toString();
 
         $isFormateursView = $view === 'formateurs';
-        $isAdminsOnlyView = $view === 'admins';
+        $view = $isFormateursView ? 'formateurs' : 'admins';
 
         $admins = User::query()
             ->when($isFormateursView, fn ($q) => $q->where('role', User::ROLE_INSTRUCTOR))
-            ->when($isAdminsOnlyView, fn ($q) => $q->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN]))
-            ->when(! $isFormateursView && ! $isAdminsOnlyView, fn ($q) => $q->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_INSTRUCTOR]))
+            ->when(! $isFormateursView, fn ($q) => $q->whereIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN]))
             ->with('assignedModules:id,name')
             ->when($search !== '', function ($query) use ($search): void {
-                $query->where(function ($sub) use ($search): void {
-                    $sub->where('name', 'like', SqlSearch::containsPattern($search))
-                        ->orWhere('email', 'like', SqlSearch::containsPattern($search));
+                $pattern = SqlSearch::containsPattern($search);
+                $query->where(function ($sub) use ($pattern): void {
+                    $sub->where('name', 'like', $pattern)
+                        ->orWhere('email', 'like', $pattern)
+                        ->orWhere('phone', 'like', $pattern);
                 });
             })
             ->when(
-                in_array($role, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN, User::ROLE_INSTRUCTOR], true),
+                ! $isFormateursView && in_array($role, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN], true),
                 fn ($q) => $q->where('role', $role),
             )
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
@@ -132,7 +133,7 @@ class AdminAccountController extends Controller
         );
 
         return redirect()
-            ->route('admin.admins.index')
+            ->route('admin.admins.index', ['view' => $account->role === User::ROLE_INSTRUCTOR ? 'formateurs' : 'admins'])
             ->with('success', "Le compte {$account->roleLabel()} a été créé.");
     }
 
@@ -247,7 +248,7 @@ class AdminAccountController extends Controller
         );
 
         return redirect()
-            ->route('admin.admins.index')
+            ->route('admin.admins.index', ['view' => $adminAccount->role === User::ROLE_INSTRUCTOR ? 'formateurs' : 'admins'])
             ->with('success', 'Le compte a été mis à jour.');
     }
 
@@ -261,6 +262,7 @@ class AdminAccountController extends Controller
             return back()->withErrors(['account' => 'Vous ne pouvez pas supprimer votre propre compte.']);
         }
 
+        $redirectView = $adminAccount->role === User::ROLE_INSTRUCTOR ? 'formateurs' : 'admins';
         $summary = "{$adminAccount->roleLabel()} {$adminAccount->name} ({$adminAccount->email})";
         $adminAccount->assignedModules()->detach();
         $adminAccount->assignedFormations()->detach();
@@ -270,7 +272,7 @@ class AdminAccountController extends Controller
         AuditLog::record($request, 'admin_account.deleted', AuditLog::CATEGORY_USER, "Suppression du compte {$summary}.");
 
         return redirect()
-            ->route('admin.admins.index')
+            ->route('admin.admins.index', ['view' => $redirectView])
             ->with('success', 'Le compte administrateur / formateur a été supprimé.');
     }
 

@@ -893,7 +893,7 @@ class AdminAccessTest extends TestCase
                 'is_active' => '1',
                 'permissions' => ['payments', 'exports'],
             ])
-            ->assertRedirect(route('admin.admins.index'));
+            ->assertRedirect(route('admin.admins.index', ['view' => 'admins']));
 
         $financeAdmin = User::where('email', 'finance@edc.ci')->firstOrFail();
 
@@ -922,7 +922,7 @@ class AdminAccessTest extends TestCase
                 'permissions' => ['dashboard', 'courses', 'quizzes', 'video_sessions'],
                 'module_ids' => [$moduleA->id],
             ])
-            ->assertRedirect(route('admin.admins.index'));
+            ->assertRedirect(route('admin.admins.index', ['view' => 'formateurs']));
 
         $formateur = User::where('email', 'formateur@edc.ci')->firstOrFail();
 

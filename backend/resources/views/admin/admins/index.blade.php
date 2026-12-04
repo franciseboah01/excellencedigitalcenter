@@ -1,14 +1,13 @@
 @extends('admin.layout')
 
 @php($isFormateurs = ($viewMode ?? '') === 'formateurs')
-@php($isAdminsOnly = ($viewMode ?? '') === 'admins')
 
 @section('title', ($isFormateurs ? 'Formateurs' : 'Administrateurs').' · Administration EDC')
 
 @section('content')
     <div class="toolbar">
         <div>
-            <h1>{{ $isFormateurs ? 'Formateurs' : ($isAdminsOnly ? 'Administrateurs' : 'Administrateurs & Formateurs') }}</h1>
+            <h1>{{ $isFormateurs ? 'Formateurs' : 'Administrateurs' }}</h1>
             <p class="muted">
                 @if ($isFormateurs)
                     Gérez les formateurs EDC, leurs onglets autorisés et leurs modules de formation assignés.
@@ -36,9 +35,6 @@
                         <option value="">---------------</option>
                         <option value="super_admin" @selected($role === 'super_admin')>Super Admin</option>
                         <option value="admin" @selected($role === 'admin')>Administrateur</option>
-                        @if (! $isAdminsOnly)
-                            <option value="formateur" @selected($role === 'formateur')>Formateur</option>
-                        @endif
                     </select>
                 </div>
             @endif
