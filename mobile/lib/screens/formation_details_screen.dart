@@ -4,6 +4,7 @@ import '../models/catalog_item.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_cached_image.dart';
 
 class FormationDetailsScreen extends StatefulWidget {
   const FormationDetailsScreen({
@@ -71,11 +72,13 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
                 borderRadius: BorderRadius.circular(20),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: Image.network(
-                    formation.imageUrl!,
+                  child: EdcCachedImage(
+                    url: formation.imageUrl!,
                     fit: BoxFit.cover,
                     alignment: Alignment.center,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    cacheWidth: 960,
+                    placeholder: Container(color: const Color(0xFFEFF4FF)),
+                    errorBuilder: (_) => const SizedBox.shrink(),
                   ),
                 ),
               ),

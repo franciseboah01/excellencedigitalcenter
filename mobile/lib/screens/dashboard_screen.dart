@@ -18,6 +18,7 @@ import '../services/quiz_api.dart';
 import '../services/service_requests_api.dart';
 import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_cached_image.dart';
 import 'certificates_screen.dart';
 import 'edit_profile_screen.dart';
 import 'formation_details_screen.dart';
@@ -2242,12 +2243,13 @@ class _FormationGridCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.network(
-                      imageUrl,
+                    EdcCachedImage(
+                      url: imageUrl,
                       fit: BoxFit.cover,
                       alignment: Alignment.center,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) =>
+                      cacheWidth: 480,
+                      placeholder: Container(color: const Color(0xFFEFF4FF)),
+                      errorBuilder: (_) =>
                           _fallbackVisual(Icons.school_rounded),
                     ),
                     if (formation.hasPromo)
@@ -2408,12 +2410,13 @@ class _ServiceGridCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.network(
-                      imageUrl,
+                    EdcCachedImage(
+                      url: imageUrl,
                       fit: BoxFit.cover,
                       alignment: Alignment.center,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => _fallbackVisual(icon),
+                      cacheWidth: 480,
+                      placeholder: Container(color: const Color(0xFFEFF4FF)),
+                      errorBuilder: (_) => _fallbackVisual(icon),
                     ),
                     if (service.hasPromo)
                       Positioned(
@@ -2638,7 +2641,7 @@ class _DynamicBannerCarouselState extends State<_DynamicBannerCarousel> {
     for (final banner in widget.banners) {
       final url = banner.imageUrl;
       if (url != null && url.isNotEmpty) {
-        precacheImage(NetworkImage(url), context);
+        EdcImageCache.prewarm(url);
       }
     }
   }
@@ -2756,12 +2759,12 @@ class _BannerSlideState extends State<_BannerSlide>
                 ),
               ),
               if (hasImage)
-                Image.network(
-                  banner.imageUrl!,
+                EdcCachedImage(
+                  url: banner.imageUrl!,
                   fit: BoxFit.cover,
                   alignment: Alignment.center,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  cacheWidth: 960,
+                  errorBuilder: (_) => const SizedBox.shrink(),
                 ),
               if (hasImage)
                 Container(
