@@ -43,7 +43,8 @@
         .brand { display: flex; align-items: center; gap: 12px; }
         .brand-mark {
             width: 44px; height: 44px; border-radius: 12px;
-            background: var(--yellow); color: var(--deep);
+            background: linear-gradient(135deg, #0066ff, var(--deep)); color: #ffffff;
+            border: 1.5px solid rgba(255, 255, 255, .4);
             display: grid; place-items: center; font-weight: 900; font-size: .95rem;
         }
         .brand h1 { margin: 0; font-size: 1.05rem; letter-spacing: .03em; }

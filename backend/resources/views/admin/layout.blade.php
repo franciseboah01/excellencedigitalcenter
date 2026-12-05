@@ -39,7 +39,7 @@
             width: 32px;
             height: 32px;
             border-radius: 8px;
-            background: #6c63ff;
+            background: linear-gradient(135deg, #0052cc, #003380);
             display: grid;
             place-items: center;
             font-size: .82rem;
