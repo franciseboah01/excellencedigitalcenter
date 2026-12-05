@@ -155,6 +155,26 @@ class FormationPayment extends Model
         ];
     }
 
+    public function receiptNumber(): string
+    {
+        $year = ($this->paid_at ?? $this->created_at ?? now())->format('Y');
+
+        return sprintf('REC-%s-%05d', $year, $this->id);
+    }
+
+    public function receiptUrl(): ?string
+    {
+        if ($this->status !== self::STATUS_PAID) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute(
+            'files.payments.receipt',
+            now()->addMinutes(60),
+            ['payment' => $this->id],
+        );
+    }
+
     public function proofUrl(): ?string
     {
         if (! is_string($this->proof_path) || trim($this->proof_path) === '') {

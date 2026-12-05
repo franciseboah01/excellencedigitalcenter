@@ -775,6 +775,7 @@ class AdminAccessTest extends TestCase
             'status' => FormationPayment::STATUS_PENDING,
             'provider' => 'wave_link',
             'provider_transaction_id' => 'EDC-BULK-001',
+            'proof_path' => 'payment-proofs/bulk-001.webp',
         ]);
 
         $this->actingAs($admin)

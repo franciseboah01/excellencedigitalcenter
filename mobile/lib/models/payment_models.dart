@@ -241,6 +241,8 @@ class PaymentRecordItem {
     this.provider,
     this.payerPhone,
     this.proofUrl,
+    this.receiptUrl,
+    this.receiptNumber,
     this.hasProof = false,
     this.clientNote,
     this.adminNote,
@@ -258,6 +260,8 @@ class PaymentRecordItem {
   final String? provider;
   final String? payerPhone;
   final String? proofUrl;
+  final String? receiptUrl;
+  final String? receiptNumber;
   final bool hasProof;
   final String? clientNote;
   final String? adminNote;
@@ -266,9 +270,18 @@ class PaymentRecordItem {
   factory PaymentRecordItem.fromJson(Map<String, dynamic> json) {
     final rawDate = json['created_at'];
     final rawProof = json['proof_url'];
+    final rawReceipt = json['receipt_url'];
+    final rawReceiptNum = json['receipt_number'];
     final rawPhone = json['payer_phone'];
     final proof = rawProof is String && rawProof.trim().isNotEmpty
         ? rawProof.trim()
+        : null;
+    final receipt = rawReceipt is String && rawReceipt.trim().isNotEmpty
+        ? rawReceipt.trim()
+        : null;
+    final receiptNum =
+        rawReceiptNum is String && rawReceiptNum.trim().isNotEmpty
+        ? rawReceiptNum.trim()
         : null;
     return PaymentRecordItem(
       id: (json['id'] as num).toInt(),
@@ -284,6 +297,8 @@ class PaymentRecordItem {
           ? rawPhone.trim()
           : null,
       proofUrl: proof,
+      receiptUrl: receipt,
+      receiptNumber: receiptNum,
       hasProof: json['has_proof'] == true || proof != null,
       clientNote: json['client_note'] as String?,
       adminNote: json['admin_note'] as String?,

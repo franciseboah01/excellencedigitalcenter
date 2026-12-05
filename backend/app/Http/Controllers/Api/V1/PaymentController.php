@@ -48,6 +48,8 @@ class PaymentController extends Controller
                 'payer_phone' => $item->payer_phone,
                 'status' => $item->status,
                 'proof_url' => $item->proofUrl(),
+                'receipt_url' => $item->receiptUrl(),
+                'receipt_number' => $item->status === FormationPayment::STATUS_PAID ? $item->receiptNumber() : null,
                 'has_proof' => is_string($item->proof_path) && trim($item->proof_path) !== '',
                 'client_note' => $item->client_note,
                 'admin_note' => $item->admin_note,

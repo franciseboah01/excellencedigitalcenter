@@ -49,6 +49,8 @@ Route::get('/certificats/{code}', [CertificatePublicController::class, 'show'])
 Route::prefix('fichiers')->name('files.')->middleware(['signed', 'throttle:60,1'])->group(function (): void {
     Route::get('/paiements/{payment}', [PrivateFileController::class, 'downloadSignedPaymentProof'])
         ->name('payments.proof');
+    Route::get('/paiements/{payment}/recu', [PrivateFileController::class, 'signedPaymentReceipt'])
+        ->name('payments.receipt');
     Route::get('/demandes/{serviceRequest}', [PrivateFileController::class, 'downloadSignedServiceAttachment'])
         ->name('service-requests.attachment');
     Route::get('/cours/{course}', [PrivateFileController::class, 'downloadSignedCourseFile'])
@@ -165,6 +167,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('payments.status');
         Route::get('/paiements/{payment}/preuve', [PrivateFileController::class, 'adminPaymentProof'])
             ->name('payments.proof');
+        Route::get('/paiements/{payment}/recu', [PrivateFileController::class, 'adminPaymentReceipt'])
+            ->name('payments.receipt');
         Route::get('/configuration', [ConfigurationController::class, 'index'])
             ->name('configuration.index');
         Route::put('/configuration/contact', [ConfigurationController::class, 'updateContact'])

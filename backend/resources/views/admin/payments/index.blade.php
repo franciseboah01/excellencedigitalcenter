@@ -138,9 +138,22 @@
                             </td>
                             <td>
                                 @if ($payment->proof_path)
-                                    <a href="{{ route('admin.payments.proof', $payment) }}" target="_blank" rel="noopener noreferrer" class="button secondary" style="padding: 6px 10px; font-size: .85rem;">
-                                        Télécharger la capture
-                                    </a>
+                                    <button
+                                        type="button"
+                                        class="secondary"
+                                        style="padding: 6px 10px; font-size: .85rem;"
+                                        data-review-payment
+                                        data-proof-url="{{ route('admin.payments.proof', $payment) }}"
+                                        data-status-url="{{ route('admin.payments.status', $payment) }}"
+                                        data-can-decide="{{ $payment->status === 'en_attente' ? '1' : '0' }}"
+                                        data-client="{{ $client?->name ?? 'Client' }}"
+                                        data-phone="{{ $payment->payer_phone ?? '' }}"
+                                        data-target="{{ $targetTitle }}"
+                                        data-amount="{{ number_format($payment->amount, 0, ',', ' ') }} FCFA"
+                                        data-total="{{ number_format($payment->total_amount > 0 ? $payment->total_amount : $payment->amount, 0, ',', ' ') }} FCFA"
+                                    >
+                                        {{ $payment->status === 'en_attente' ? 'Vérifier la capture' : 'Voir la capture' }}
+                                    </button>
                                 @else
                                     <span class="muted">{{ $payment->status === 'en_attente' ? 'En attente de capture' : 'Aucune' }}</span>
                                 @endif
@@ -158,37 +171,51 @@
                             <td>
                                 @if ($payment->status === 'en_attente')
                                     <div class="actions">
-                                        <form
-                                            method="post"
-                                            action="{{ route('admin.payments.status', $payment) }}"
-                                            class="inline"
-                                            data-confirm="Confirmer la validation de ce paiement de {{ number_format($payment->amount, 0, ',', ' ') }} FCFA pour {{ $client?->name ?? 'ce client' }} ?"
-                                            data-confirm-title="Valider le paiement ?"
-                                            data-confirm-button="Valider"
-                                            data-confirm-variant="primary"
-                                        >
-                                            @csrf
-                                            @method('PATCH')
-                                            <input type="hidden" name="decision" value="approve">
-                                            <button type="submit">Valider</button>
-                                        </form>
-                                        <form
-                                            method="post"
-                                            action="{{ route('admin.payments.status', $payment) }}"
-                                            class="inline"
-                                            data-confirm="Voulez-vous vraiment refuser ce paiement de {{ number_format($payment->amount, 0, ',', ' ') }} FCFA ? Le client en sera notifié."
-                                            data-confirm-title="Refuser le paiement ?"
-                                            data-confirm-button="Refuser"
-                                            data-confirm-variant="danger"
-                                        >
-                                            @csrf
-                                            @method('PATCH')
-                                            <input type="hidden" name="decision" value="reject">
-                                            <button class="danger" type="submit">Refuser</button>
-                                        </form>
+                                        @if ($payment->proof_path)
+                                            <button
+                                                type="button"
+                                                data-review-payment
+                                                data-proof-url="{{ route('admin.payments.proof', $payment) }}"
+                                                data-status-url="{{ route('admin.payments.status', $payment) }}"
+                                                data-can-decide="1"
+                                                data-client="{{ $client?->name ?? 'Client' }}"
+                                                data-phone="{{ $payment->payer_phone ?? '' }}"
+                                                data-target="{{ $targetTitle }}"
+                                                data-amount="{{ number_format($payment->amount, 0, ',', ' ') }} FCFA"
+                                                data-total="{{ number_format($payment->total_amount > 0 ? $payment->total_amount : $payment->amount, 0, ',', ' ') }} FCFA"
+                                            >
+                                                Vérifier &amp; décider
+                                            </button>
+                                        @else
+                                            <span class="muted" style="font-size: .82rem;">Capture requise</span>
+                                            <form
+                                                method="post"
+                                                action="{{ route('admin.payments.status', $payment) }}"
+                                                class="inline"
+                                                data-confirm="Refuser cette tentative de paiement sans capture de {{ number_format($payment->amount, 0, ',', ' ') }} FCFA ?"
+                                                data-confirm-title="Refuser le paiement ?"
+                                                data-confirm-button="Refuser"
+                                                data-confirm-variant="danger"
+                                            >
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="decision" value="reject">
+                                                <button class="danger" type="submit" style="padding: 6px 10px; font-size: .83rem;">Refuser</button>
+                                            </form>
+                                        @endif
                                     </div>
+                                @elseif ($payment->status === 'paye')
+                                    <a
+                                        href="{{ route('admin.payments.receipt', $payment) }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="button accent"
+                                        style="padding: 6px 11px; font-size: .84rem;"
+                                    >
+                                        Reçu {{ $payment->receiptNumber() }}
+                                    </a>
                                 @else
-                                    <span class="muted">Traité</span>
+                                    <span class="muted">Refusé</span>
                                 @endif
                             </td>
                         </tr>
@@ -198,4 +225,93 @@
         </div>
         <div class="pagination">{{ $payments->links() }}</div>
     @endif
+
+    <dialog id="payment-review-dialog" class="confirm-dialog" style="width: min(640px, calc(100% - 24px));">
+        <div class="confirm-body" style="max-height: 85vh; overflow-y: auto;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
+                <h2 style="margin: 0; font-size: 1.1rem;">Vérification du paiement</h2>
+                <button type="button" class="secondary" id="review-close-btn" style="padding: 5px 10px;">✕</button>
+            </div>
+
+            <div class="card" style="background: #10101d; padding: 12px 14px; margin-bottom: 14px; font-size: .9rem;">
+                <div><strong>Client :</strong> <span id="review-client"></span> <span id="review-phone" class="badge" style="margin-left: 6px; display: none; background: #1e3a5f; color: #bae6fd;"></span></div>
+                <div style="margin-top: 4px;"><strong>Objet :</strong> <span id="review-target"></span></div>
+                <div style="margin-top: 4px;"><strong>Crédité :</strong> <span id="review-amount"></span> · <strong>Total versé :</strong> <span id="review-total"></span></div>
+            </div>
+
+            <div style="background: #0b0b16; border: 1px solid #34344d; border-radius: 12px; padding: 10px; text-align: center; margin-bottom: 14px;">
+                <img id="review-proof-img" src="" alt="Capture de preuve de paiement" style="max-width: 100%; max-height: 420px; border-radius: 8px; object-fit: contain;">
+                <div style="margin-top: 8px;">
+                    <a id="review-proof-link" href="#" target="_blank" rel="noopener noreferrer" style="font-size: .85rem;">Ouvrir la capture en plein écran ↗</a>
+                </div>
+            </div>
+
+            <form id="review-decision-form" method="post" action="">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="decision" id="review-decision-input" value="approve">
+                <div class="field" style="margin-bottom: 14px;">
+                    <label for="review-admin-note" style="font-size: .88rem;">Note administration (facultatif, visible si refus)</label>
+                    <input id="review-admin-note" name="admin_note" type="text" maxlength="500" placeholder="Ex. Capture illisible ou montant incorrect...">
+                </div>
+                <div class="actions" style="justify-content: flex-end;">
+                    <button type="button" class="danger" id="review-reject-btn">✕ Refuser le paiement</button>
+                    <button type="button" class="accent" id="review-approve-btn">✓ Valider le paiement</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    <script nonce="{{ $cspNonce ?? '' }}">
+        (function () {
+            const dialog = document.getElementById('payment-review-dialog');
+            if (!dialog) return;
+
+            const clientEl = document.getElementById('review-client');
+            const phoneEl = document.getElementById('review-phone');
+            const targetEl = document.getElementById('review-target');
+            const amountEl = document.getElementById('review-amount');
+            const totalEl = document.getElementById('review-total');
+            const imgEl = document.getElementById('review-proof-img');
+            const linkEl = document.getElementById('review-proof-link');
+            const formEl = document.getElementById('review-decision-form');
+            const decisionEl = document.getElementById('review-decision-input');
+            const noteEl = document.getElementById('review-admin-note');
+
+            document.addEventListener('click', function (event) {
+                const btn = event.target instanceof Element ? event.target.closest('[data-review-payment]') : null;
+                if (!btn) return;
+
+                clientEl.textContent = btn.dataset.client || '';
+                if (btn.dataset.phone) {
+                    phoneEl.textContent = 'N° ' + btn.dataset.phone;
+                    phoneEl.style.display = 'inline-block';
+                } else {
+                    phoneEl.style.display = 'none';
+                }
+                targetEl.textContent = btn.dataset.target || '';
+                amountEl.textContent = btn.dataset.amount || '';
+                totalEl.textContent = btn.dataset.total || '';
+                imgEl.src = btn.dataset.proofUrl || '';
+                linkEl.href = btn.dataset.proofUrl || '#';
+                formEl.action = btn.dataset.statusUrl || '';
+                noteEl.value = '';
+                formEl.style.display = btn.dataset.canDecide === '1' ? 'block' : 'none';
+
+                dialog.showModal();
+            });
+
+            document.getElementById('review-close-btn')?.addEventListener('click', () => dialog.close());
+            dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+
+            document.getElementById('review-approve-btn')?.addEventListener('click', () => {
+                decisionEl.value = 'approve';
+                formEl.submit();
+            });
+            document.getElementById('review-reject-btn')?.addEventListener('click', () => {
+                decisionEl.value = 'reject';
+                formEl.submit();
+            });
+        })();
+    </script>
 @endsection

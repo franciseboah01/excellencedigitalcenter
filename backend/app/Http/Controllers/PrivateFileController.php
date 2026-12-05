@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppSetting;
 use App\Models\CourseResource;
 use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
@@ -11,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PrivateFileController extends Controller
@@ -27,6 +29,11 @@ class PrivateFileController extends Controller
             $payment->proof_path,
             'preuve-paiement-'.$payment->id,
         );
+    }
+
+    public function signedPaymentReceipt(FormationPayment $payment): View
+    {
+        return $this->renderReceiptView($payment);
     }
 
     public function downloadSignedServiceAttachment(ServiceRequest $serviceRequest): StreamedResponse
@@ -55,6 +62,49 @@ class PrivateFileController extends Controller
             $payment->proof_path,
             'preuve-paiement-'.$payment->id,
         );
+    }
+
+    public function adminPaymentReceipt(FormationPayment $payment): View
+    {
+        return $this->renderReceiptView($payment);
+    }
+
+    private function renderReceiptView(FormationPayment $payment): View
+    {
+        if ($payment->status !== FormationPayment::STATUS_PAID) {
+            abort(404, 'Le reçu n’est disponible que pour un paiement validé.');
+        }
+
+        $payment->loadMissing([
+            'user',
+            'formationEnrollment.user',
+            'formationEnrollment.formation',
+            'formationEnrollment.payments',
+            'serviceRequest.user',
+            'serviceRequest.service',
+            'serviceRequest.payments',
+        ]);
+
+        $client = $payment->user
+            ?? $payment->formationEnrollment?->user
+            ?? $payment->serviceRequest?->user;
+        $isFormation = $payment->formation_enrollment_id !== null;
+        $targetTitle = $isFormation
+            ? ($payment->formationEnrollment?->formation?->title ?? 'Formation EDC')
+            : ($payment->serviceRequest?->service?->title ?? 'Service EDC');
+        $summary = $isFormation
+            ? $payment->formationEnrollment?->paymentSummary()
+            : $payment->serviceRequest?->paymentSummary();
+
+        return view('receipts.payment', [
+            'payment' => $payment,
+            'receiptNumber' => $payment->receiptNumber(),
+            'client' => $client,
+            'isFormation' => $isFormation,
+            'targetTitle' => $targetTitle,
+            'summary' => $summary,
+            'contact' => AppSetting::contactSettings(),
+        ]);
     }
 
     public function adminServiceAttachment(ServiceRequest $serviceRequest): StreamedResponse

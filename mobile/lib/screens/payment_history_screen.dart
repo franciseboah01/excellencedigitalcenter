@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/payment_models.dart';
 import '../services/payment_api.dart';
@@ -174,19 +175,47 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                               ),
                             ),
                           ],
-                          if (item.proofUrl case final proofUrl?) ...[
-                            const SizedBox(height: 10),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: OutlinedButton.icon(
-                                onPressed: () =>
-                                    _showProofDialog(context, proofUrl),
-                                icon: const Icon(
-                                  Icons.image_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('Voir ma capture'),
-                              ),
+                          if (item.receiptUrl != null ||
+                              item.proofUrl != null) ...[
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                if (item.receiptUrl case final receiptUrl?)
+                                  FilledButton.icon(
+                                    key: Key('download-receipt-${item.id}'),
+                                    onPressed: () =>
+                                        _openReceipt(context, receiptUrl),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: EdcColors.primaryBlue,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.receipt_long_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text(
+                                      'Télécharger le reçu',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                if (item.proofUrl case final proofUrl?)
+                                  OutlinedButton.icon(
+                                    onPressed: () =>
+                                        _showProofDialog(context, proofUrl),
+                                    icon: const Icon(
+                                      Icons.image_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Capture'),
+                                  ),
+                              ],
                             ),
                           ],
                         ],
@@ -197,6 +226,19 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               ),
             ),
     );
+  }
+
+  Future<void> _openReceipt(BuildContext context, String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible d’ouvrir le reçu de paiement.'),
+        ),
+      );
+    }
   }
 
   void _showProofDialog(BuildContext context, String url) {

@@ -65,6 +65,8 @@ class PaymentController extends Controller
 
         $pendingPayments = FormationPayment::query()
             ->where('status', FormationPayment::STATUS_PENDING)
+            ->whereNotNull('proof_path')
+            ->where('proof_path', '!=', '')
             ->when($kind === 'formation', fn ($q) => $q->whereNotNull('formation_enrollment_id'))
             ->when($kind === 'service', fn ($q) => $q->whereNotNull('service_request_id'))
             ->when($formationId !== null, fn ($q) => $q->whereHas('formationEnrollment', fn ($sq) => $sq->where('formation_id', $formationId)))
@@ -129,6 +131,12 @@ class PaymentController extends Controller
             'decision' => ['required', Rule::in(['approve', 'reject'])],
             'admin_note' => ['nullable', 'string', 'max:500'],
         ]);
+
+        if ($validated['decision'] === 'approve' && (! is_string($payment->proof_path) || trim($payment->proof_path) === '')) {
+            return back()->withErrors([
+                'payment' => 'Impossible de valider ce paiement : le client n’a pas encore envoyé sa capture d’écran de preuve.',
+            ]);
+        }
 
         $payment->loadMissing([
             'user',
