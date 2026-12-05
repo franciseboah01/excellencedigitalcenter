@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../screens/offline_game_screen.dart';
 import '../theme/edc_theme.dart';
 
 /// Animation fluide en vague des lettres E · D · C aux couleurs d'Excellence Digital Center.
@@ -251,7 +252,7 @@ class EdcOfflineState extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     backgroundColor: EdcColors.primaryBlue,
                     foregroundColor: Colors.white,
-                    minimumSize: const Size(180, 46),
+                    minimumSize: const Size(210, 46),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -259,6 +260,34 @@ class EdcOfflineState extends StatelessWidget {
                   icon: const Icon(Icons.refresh_rounded, size: 19),
                   label: const Text(
                     'Réessayer',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  key: const Key('offline-play-game-button'),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            OfflineGameScreen(onRetryConnection: onRetry),
+                      ),
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: EdcColors.deepBlue,
+                    side: const BorderSide(
+                      color: EdcColors.primaryBlue,
+                      width: 1.4,
+                    ),
+                    minimumSize: const Size(210, 44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Text('💻', style: TextStyle(fontSize: 17)),
+                  label: const Text(
+                    'Jouer en attendant',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
