@@ -1,5 +1,5 @@
 class AppVersion {
-  static const String current = '1.0.4';
+  static const String current = '1.0.5';
 
   /// Retourne `true` si [currentVersion] est strictement inférieure à [minimumVersion].
   static bool isOutdated(String currentVersion, String minimumVersion) {
