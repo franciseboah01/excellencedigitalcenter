@@ -50,8 +50,8 @@ void main() {
                   'description': 'Cours complet.',
                   'content_html': '<h1>Bases</h1><p>Bienvenue.</p>',
                   'duration': '10 min',
-                  'video_provider': null,
-                  'video_id': null,
+                  'video_provider': 'youtube',
+                  'video_id': 'abcDEF123_-',
                   'resource_url': null,
                   'file_url': null,
                   'completed': false,
@@ -116,6 +116,7 @@ void main() {
     expect(chips, ['Cours', 'Fichiers', 'Vidéos', 'Exercices']);
     expect(find.text('Chapitre 1 : Bases de Word'), findsOneWidget);
     expect(find.text('Lire le cours'), findsOneWidget);
+    expect(find.text('Lire la vidéo'), findsOneWidget);
 
     // Basculer vers Fichiers
     await tester.tap(find.text('Fichiers'));
@@ -123,13 +124,16 @@ void main() {
     expect(find.text('Support PDF Word'), findsOneWidget);
     expect(find.text('Télécharger le support'), findsOneWidget);
 
-    // Basculer vers Vidéos et ouvrir le lecteur YouTube
+    // Basculer vers Vidéos : le cours avec vidéo y apparaît aussi !
     await tester.tap(find.text('Vidéos'));
     await tester.pumpAndSettle();
+    expect(find.text('Chapitre 1 : Bases de Word'), findsOneWidget);
     expect(find.text('Leçon 1 : Découvrir Word'), findsOneWidget);
     expect(find.byKey(const Key('play-youtube-10')), findsOneWidget);
     expect(find.byKey(const Key('mock-yt-dQw4w9WgXcQ')), findsNothing);
 
+    await tester.ensureVisible(find.byKey(const Key('play-youtube-10')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('play-youtube-10')));
     await tester.pumpAndSettle();
 
@@ -142,6 +146,8 @@ void main() {
     await tester.tap(find.byKey(const Key('toggle-complete-10')));
     await tester.pumpAndSettle();
 
+    await tester.drag(find.byType(ListView), const Offset(0, 500));
+    await tester.pumpAndSettle();
     expect(find.text('1/3 (33%)'), findsOneWidget);
   });
 }
