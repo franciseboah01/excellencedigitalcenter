@@ -102,7 +102,7 @@ class AdminAccountController extends Controller
             'email.required' => 'L’adresse e-mail est obligatoire.',
             'email.unique' => 'Cette adresse e-mail est déjà utilisée.',
             'role.in' => 'Le rôle sélectionné est invalide ou réservé au Super Admin.',
-            'password.min' => 'Le mot de passe d’un compte d’équipe doit contenir au moins 12 caractères.',
+            'password.min' => 'Le mot de passe doit contenir au moins 8 caractères (avec majuscule et minuscule).',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
         ]);
 
@@ -184,7 +184,7 @@ class AdminAccountController extends Controller
             'module_ids' => ['nullable', 'array'],
             'module_ids.*' => ['integer', 'exists:modules,id'],
         ], [
-            'password.min' => 'Le mot de passe d’un compte d’équipe doit contenir au moins 12 caractères.',
+            'password.min' => 'Le mot de passe doit contenir au moins 8 caractères (avec majuscule et minuscule).',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
         ]);
 

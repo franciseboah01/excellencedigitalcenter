@@ -16,8 +16,8 @@ class AuthenticationTest extends TestCase
         $response = $this->postJson('/api/v1/auth/register', [
             'name' => 'Awa Traoré',
             'email' => 'AWA@example.com',
-            'password' => 'password-123',
-            'password_confirmation' => 'password-123',
+            'password' => 'Password-123',
+            'password_confirmation' => 'Password-123',
             'accepted_terms' => true,
             'role' => 'admin',
             'is_active' => false,
@@ -38,7 +38,7 @@ class AuthenticationTest extends TestCase
             'is_active' => true,
         ]);
         $this->assertDatabaseHas('personal_access_tokens', ['tokenable_id' => 1]);
-        $this->assertTrue(Hash::check('password-123', User::query()->firstOrFail()->password));
+        $this->assertTrue(Hash::check('Password-123', User::query()->firstOrFail()->password));
     }
 
     public function test_registration_validates_input_and_rejects_duplicate_emails(): void

@@ -9,7 +9,7 @@ class PasswordPolicy
 {
     /**
      * Règles pour les comptes administrateurs et formateurs :
-     * minimum 12 caractères, majuscule, minuscule, chiffre et symbole.
+     * minimum 8 caractères avec au moins une majuscule et une minuscule.
      *
      * @return list<mixed>
      */
@@ -17,14 +17,14 @@ class PasswordPolicy
     {
         return [
             'string',
-            Password::min(12)->mixedCase()->numbers()->symbols(),
+            Password::min(8)->mixedCase(),
             new NotCommonPassword,
         ];
     }
 
     /**
      * Règles pour les comptes clients :
-     * minimum 8 caractères + vérification locale contre la liste de mots de passe courants.
+     * minimum 8 caractères avec au moins une majuscule et une minuscule.
      *
      * @return list<mixed>
      */
@@ -32,7 +32,7 @@ class PasswordPolicy
     {
         return [
             'string',
-            Password::min(8),
+            Password::min(8)->mixedCase(),
             new NotCommonPassword,
         ];
     }

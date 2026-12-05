@@ -381,8 +381,8 @@ class AdminAccessTest extends TestCase
             'name' => 'Client Test',
             'email' => 'CLIENT.TEST@EXAMPLE.COM',
             'role' => 'client',
-            'password' => 'clientpass123',
-            'password_confirmation' => 'clientpass123',
+            'password' => 'ClientPass123',
+            'password_confirmation' => 'ClientPass123',
             'is_active' => '1',
         ])->assertRedirect(route('admin.users.index'))
             ->assertSessionHas('success', 'Le compte utilisateur a été créé.');
@@ -629,15 +629,15 @@ class AdminAccessTest extends TestCase
                 'email' => 'hack@example.com',
                 'phone' => '+225 07 00 11 22 33',
                 'current_password' => 'old-password-123',
-                'password' => 'new-password-456',
-                'password_confirmation' => 'new-password-456',
+                'password' => 'NewPassword456',
+                'password_confirmation' => 'NewPassword456',
             ])
             ->assertOk()
             ->assertJsonPath('data.name', 'Awa Traoré')
             ->assertJsonPath('data.email', 'awa.client@example.com')
             ->assertJsonPath('data.phone', '+225 07 00 11 22 33');
 
-        $this->assertTrue(Hash::check('new-password-456', $client->fresh()->password));
+        $this->assertTrue(Hash::check('NewPassword456', $client->fresh()->password));
 
         $this->withToken($token)
             ->postJson('/api/v1/messages', [

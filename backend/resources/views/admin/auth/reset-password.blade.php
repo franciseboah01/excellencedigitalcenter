@@ -18,7 +18,7 @@
 <body>
     <div class="card">
         <h1>Nouveau mot de passe</h1>
-        <p class="muted">Minimum 12 caractères avec majuscule, minuscule, chiffre et symbole.</p>
+        <p class="muted">Minimum 8 caractères avec au moins une majuscule et une minuscule.</p>
 
         @if ($errors->any())
             <div class="error">{{ $errors->first() }}</div>

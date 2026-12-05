@@ -123,7 +123,7 @@
 
         <div class="grid" style="margin-bottom: 16px;">
             <div>
-                <label for="password">{{ $editing ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe (12 car. min., maj., min., chiffre, symbole)' }}</label>
+                <label for="password">{{ $editing ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe (8 car. min., majuscule et minuscule)' }}</label>
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <input id="password" name="password" type="password" autocomplete="new-password" style="flex: 1;" @required(! $editing)>
                     <button type="button" class="secondary" data-toggle-password="password" aria-pressed="false" style="white-space: nowrap;">👁 Afficher</button>

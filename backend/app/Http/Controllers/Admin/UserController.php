@@ -90,7 +90,7 @@ class UserController extends Controller
             'role.in' => 'Le rôle sélectionné est invalide ou réservé au Super Admin.',
             'password.required' => 'Le mot de passe est obligatoire.',
             'password.min' => $minPasswordLength === 12
-                ? 'Le mot de passe administrateur doit contenir au moins 12 caractères.'
+                ? 'Le mot de passe doit contenir au moins 8 caractères (avec majuscule et minuscule).'
                 : 'Le mot de passe doit contenir au moins 8 caractères.',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
         ]);
@@ -161,7 +161,7 @@ class UserController extends Controller
             'email.unique' => 'Cette adresse e-mail est déjà utilisée.',
             'role.in' => 'Le rôle sélectionné est invalide ou réservé au Super Admin.',
             'password.min' => $minPasswordLength === 12
-                ? 'Le mot de passe administrateur doit contenir au moins 12 caractères.'
+                ? 'Le mot de passe doit contenir au moins 8 caractères (avec majuscule et minuscule).'
                 : 'Le mot de passe doit contenir au moins 8 caractères.',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
         ]);
@@ -245,7 +245,7 @@ class UserController extends Controller
             'email.required' => 'L’adresse e-mail est obligatoire.',
             'email.email' => 'Saisissez une adresse e-mail valide.',
             'email.unique' => 'Cette adresse e-mail est déjà utilisée.',
-            'password.min' => 'Le mot de passe administrateur doit contenir au moins 12 caractères.',
+            'password.min' => 'Le mot de passe doit contenir au moins 8 caractères (avec majuscule et minuscule).',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
         ]);
 

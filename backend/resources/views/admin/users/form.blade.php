@@ -74,7 +74,7 @@
                 <button type="button" class="secondary" data-toggle-password="password" aria-pressed="false" style="white-space: nowrap;">👁 Afficher</button>
             </div>
             <p class="muted" style="margin: 6px 0 0; font-size: .88rem;">
-                {{ $editing ? 'Laissez vide pour conserver le mot de passe actuel. ' : '' }}12 caractères min. (majuscule, minuscule, chiffre, symbole) pour un admin, 8 caractères min. pour un client.
+                {{ $editing ? 'Laissez vide pour conserver le mot de passe actuel. ' : '' }}8 caractères minimum avec au moins une majuscule et une minuscule.
             </p>
             @error('password')
                 <div class="error">{{ $message }}</div>
