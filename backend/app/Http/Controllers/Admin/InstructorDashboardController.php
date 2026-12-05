@@ -78,7 +78,7 @@ class InstructorDashboardController extends Controller
         // Inscrits sur les formations assignées (paginés + filtrables)
         $enrollments = FormationEnrollment::query()
             ->whereIn('formation_id', $targetFormationIds)
-            ->with(['user:id,name,email,phone', 'formation:id,title', 'payments'])
+            ->with(['user:id,name,email,phone', 'formation.module:id,name,is_active', 'payments'])
             ->when($search !== '', function ($query) use ($search): void {
                 $pattern = SqlSearch::containsPattern($search);
                 $query->whereHas('user', function ($q) use ($pattern): void {
@@ -122,7 +122,7 @@ class InstructorDashboardController extends Controller
                 ->whereIn('user_id', $pageUserIds)
                 ->whereHas('quiz', fn ($q) => $q->whereIn('formation_id', $pageFormationIds))
                 ->with('quiz:id,formation_id')
-                ->get(['id', 'user_id', 'quiz_id', 'score_percent', 'passed']);
+                ->get(['id', 'user_id', 'quiz_id', 'score', 'passed']);
 
             foreach ($attempts as $attempt) {
                 $fId = (int) ($attempt->quiz?->formation_id ?? 0);
@@ -132,8 +132,8 @@ class InstructorDashboardController extends Controller
                 $key = $attempt->user_id.'-'.$fId;
                 $current = $quizStatsLookup[$key] ?? ['attempts' => 0, 'best_score' => 0, 'passed' => false];
                 $current['attempts']++;
-                if ($attempt->score_percent > $current['best_score']) {
-                    $current['best_score'] = (int) $attempt->score_percent;
+                if ($attempt->score > $current['best_score']) {
+                    $current['best_score'] = (int) $attempt->score;
                 }
                 if ($attempt->passed) {
                     $current['passed'] = true;

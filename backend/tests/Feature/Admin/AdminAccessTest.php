@@ -969,9 +969,16 @@ class AdminAccessTest extends TestCase
             'password' => 'SuperSecretFormateur123!',
         ])->assertRedirect(route('admin.instructor-dashboard'));
 
+        $learner = User::factory()->create(['role' => User::ROLE_CLIENT]);
+        $learner->formationEnrollments()->create([
+            'formation_id' => $formateur->assignedFormationIds()[0],
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+
         $this->get(route('admin.instructor-dashboard'))
             ->assertOk()
-            ->assertSee('Tableau de bord Formateur');
+            ->assertSee('Tableau de bord Formateur')
+            ->assertSee($learner->name);
     }
 
     private function createAdmin(): User
