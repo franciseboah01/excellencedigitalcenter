@@ -268,8 +268,8 @@
             @enderror
         </div>
 
-        <div class="field" id="course-editor-wrapper" style="{{ $selectedSection === 'cours' ? '' : 'display: none;' }}">
-            <label>Contenu du cours (éditeur façon Word — lisible directement dans l’application mobile)</label>
+        <div class="field" id="course-editor-wrapper" style="{{ in_array($selectedSection, ['cours', 'exercice'], true) ? '' : 'display: none;' }}">
+            <label id="course-editor-label">Contenu du cours (éditeur façon Word — lisible directement dans l’application mobile)</label>
             <textarea id="content_html" name="content_html" hidden>{{ old('content_html', $resource?->content_html) }}</textarea>
 
             <div class="edc-word-shell" id="edc-word-shell">
@@ -382,32 +382,32 @@
             @enderror
         </div>
 
-        <div class="field">
-            <label for="description">Description / Résumé court (facultatif)</label>
+        <div class="field" id="field-description">
+            <label for="description" id="label-description">Description / Résumé court (facultatif)</label>
             <textarea id="description" name="description">{{ old('description', $resource?->description) }}</textarea>
             @error('description')
                 <div class="error">{{ $message }}</div>
             @enderror
         </div>
 
-        <div class="field">
-            <label for="duration">Durée estimée (facultatif)</label>
+        <div class="field" id="field-duration">
+            <label for="duration" id="label-duration">Durée estimée (facultatif)</label>
             <input id="duration" name="duration" value="{{ old('duration', $resource?->duration) }}" placeholder="Ex. 15 min">
             @error('duration')
                 <div class="error">{{ $message }}</div>
             @enderror
         </div>
 
-        <div class="field">
-            <label for="resource_url">Lien vidéo ou externe (facultatif)</label>
+        <div class="field" id="field-resource-url">
+            <label for="resource_url" id="label-resource-url">Lien vidéo ou externe (facultatif)</label>
             <input id="resource_url" name="resource_url" type="url" value="{{ old('resource_url', $resource?->resource_url) }}" placeholder="https://...">
             @error('resource_url')
                 <div class="error">{{ $message }}</div>
             @enderror
         </div>
 
-        <div class="field">
-            <label for="file">Support téléchargeable (PDF, Word, PowerPoint, Excel, ZIP — max 10 Mo)</label>
+        <div class="field" id="field-file">
+            <label for="file" id="label-file">Support téléchargeable (PDF, Word, PowerPoint, Excel, ZIP — max 10 Mo)</label>
             @if ($editing && $resource->file_path)
                 <p style="margin: 0 0 8px;">
                     Fichier actuel : <a href="{{ route('admin.courses.file', $resource) }}" target="_blank" rel="noopener noreferrer">Télécharger le fichier actuel</a>
@@ -466,7 +466,64 @@
             let savedRange = null;
 
             function syncSectionVisibility() {
-                wrapper.style.display = sectionSelect.value === 'cours' ? '' : 'none';
+                const sec = sectionSelect.value;
+                const editorLabel = document.getElementById('course-editor-label');
+                const descField = document.getElementById('field-description');
+                const descLabel = document.getElementById('label-description');
+                const durationField = document.getElementById('field-duration');
+                const durationLabel = document.getElementById('label-duration');
+                const urlField = document.getElementById('field-resource-url');
+                const urlLabel = document.getElementById('label-resource-url');
+                const fileField = document.getElementById('field-file');
+                const fileLabel = document.getElementById('label-file');
+
+                const showEditor = sec === 'cours' || sec === 'exercice';
+                wrapper.style.display = showEditor ? '' : 'none';
+                if (editorLabel) {
+                    editorLabel.textContent = sec === 'exercice'
+                        ? 'Énoncé / Consignes de l’exercice (éditeur façon Word — code, tableaux, captures)'
+                        : 'Contenu du cours (éditeur façon Word — lisible directement dans l’application mobile)';
+                }
+
+                // Adapter les champs affichés selon le type sélectionné
+                if (sec === 'cours') {
+                    descField.style.display = '';
+                    descLabel.textContent = 'Résumé court du cours (facultatif)';
+                    durationField.style.display = '';
+                    durationLabel.textContent = 'Temps de lecture estimé (facultatif)';
+                    urlField.style.display = 'none';
+                    fileField.style.display = 'none';
+                } else if (sec === 'lecon') {
+                    descField.style.display = '';
+                    descLabel.textContent = 'Description de la vidéo (facultatif)';
+                    durationField.style.display = '';
+                    durationLabel.textContent = 'Durée de la vidéo (facultatif)';
+                    urlField.style.display = '';
+                    urlLabel.textContent = 'Lien de la vidéo (YouTube, Vimeo, Google Drive…)';
+                    fileField.style.display = 'none';
+                } else if (sec === 'ressource') {
+                    descField.style.display = '';
+                    descLabel.textContent = 'Description de la fiche / du support (facultatif)';
+                    durationField.style.display = 'none';
+                    urlField.style.display = '';
+                    urlLabel.textContent = 'Lien externe vers le support (facultatif)';
+                    fileField.style.display = '';
+                    fileLabel.textContent = 'Fiche / Support à télécharger (PDF, Word, PowerPoint, Excel, ZIP — max 10 Mo)';
+                } else if (sec === 'exercice') {
+                    descField.style.display = '';
+                    descLabel.textContent = 'Résumé court de l’exercice (facultatif)';
+                    durationField.style.display = '';
+                    durationLabel.textContent = 'Durée estimée de l’exercice (facultatif)';
+                    urlField.style.display = '';
+                    urlLabel.textContent = 'Lien complémentaire pour l’exercice (facultatif)';
+                    fileField.style.display = '';
+                    fileLabel.textContent = 'Fichier d’exercice à télécharger (PDF, ZIP… — facultatif)';
+                } else {
+                    descField.style.display = '';
+                    durationField.style.display = '';
+                    urlField.style.display = '';
+                    fileField.style.display = '';
+                }
             }
             sectionSelect.addEventListener('change', syncSectionVisibility);
             syncSectionVisibility();

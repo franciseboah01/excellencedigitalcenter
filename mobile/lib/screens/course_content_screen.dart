@@ -36,10 +36,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
   static const _sections = [
     (code: 'cours', label: 'Cours', icon: Icons.menu_book_rounded),
-    (code: 'lecon', label: 'Leçons', icon: Icons.play_circle_outline_rounded),
+    (code: 'lecon', label: 'Vidéos', icon: Icons.play_circle_outline_rounded),
     (
       code: 'ressource',
-      label: 'Ressources',
+      label: 'Fiches',
       icon: Icons.description_outlined,
     ),
     (code: 'exercice', label: 'Exercices', icon: Icons.assignment_outlined),
@@ -425,7 +425,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (item.section == 'cours' &&
+                if ((item.section == 'cours' || item.section == 'exercice') &&
                     item.contentHtml != null &&
                     item.contentHtml!.isNotEmpty)
                   FilledButton.icon(
@@ -450,8 +450,17 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                       backgroundColor: EdcColors.primaryBlue,
                       foregroundColor: Colors.white,
                     ),
-                    icon: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: const Text('Lire le cours'),
+                    icon: Icon(
+                      item.section == 'exercice'
+                          ? Icons.assignment_rounded
+                          : Icons.menu_book_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      item.section == 'exercice'
+                          ? 'Ouvrir l’exercice'
+                          : 'Lire le cours',
+                    ),
                   ),
                 if (item.fileUrl case final fileUrl?)
                   FilledButton.icon(

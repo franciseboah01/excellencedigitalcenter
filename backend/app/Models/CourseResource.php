@@ -36,9 +36,9 @@ class CourseResource extends Model
      */
     public const SECTION_LABELS = [
         self::SECTION_COURSE => 'Cours',
-        self::SECTION_LESSON => 'Leçon',
-        self::SECTION_RESOURCE => 'Ressource',
-        self::SECTION_EXERCISE => 'Exercice',
+        self::SECTION_LESSON => 'Vidéo',
+        self::SECTION_RESOURCE => 'Fiche / Support',
+        self::SECTION_EXERCISE => 'Exercice / TP',
     ];
 
     /**

@@ -78,7 +78,7 @@ class CourseResourceController extends Controller
             $filePath = $request->file('file')->store('course-resources', 'local');
         }
 
-        $contentHtml = $validated['section'] === CourseResource::SECTION_COURSE
+        $contentHtml = in_array($validated['section'], [CourseResource::SECTION_COURSE, CourseResource::SECTION_EXERCISE], true)
             ? $htmlSanitizer->sanitize($validated['content_html'] ?? null)
             : null;
 
@@ -152,7 +152,7 @@ class CourseResourceController extends Controller
             $filePath = $request->file('file')->store('course-resources', 'local');
         }
 
-        $contentHtml = $validated['section'] === CourseResource::SECTION_COURSE
+        $contentHtml = in_array($validated['section'], [CourseResource::SECTION_COURSE, CourseResource::SECTION_EXERCISE], true)
             ? $htmlSanitizer->sanitize($validated['content_html'] ?? null)
             : null;
 
@@ -213,7 +213,7 @@ class CourseResourceController extends Controller
             'is_active' => ['required', 'boolean'],
         ], [
             'formation_id.required' => 'Sélectionnez une formation.',
-            'section.required' => 'Sélectionnez une section (Cours, Leçon, Ressource ou Exercice).',
+            'section.required' => 'Sélectionnez une section (Cours, Vidéo, Fiche / Support ou Exercice / TP).',
             'title.required' => 'Le titre est obligatoire.',
             'resource_url.url' => 'Saisissez un lien valide commençant par http:// ou https://.',
             'file.mimes' => 'Formats acceptés : PDF, Word, PowerPoint, Excel ou ZIP.',

@@ -91,7 +91,7 @@ void main() {
 
     expect(find.text('1/2 (50%)'), findsOneWidget);
 
-    await tester.tap(find.text('Ressources'));
+    await tester.tap(find.text('Fiches'));
     await tester.pumpAndSettle();
 
     expect(find.text('Support PDF Word'), findsOneWidget);
