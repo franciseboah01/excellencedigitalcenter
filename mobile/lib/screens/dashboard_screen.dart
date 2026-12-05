@@ -432,32 +432,97 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  String _formatFirstName(String fullName) {
+    final raw = fullName.trim().split(RegExp(r'\s+')).first;
+    if (raw.isEmpty) return '';
+    if (raw == raw.toUpperCase() && raw.length > 1) {
+      return raw[0].toUpperCase() + raw.substring(1).toLowerCase();
+    }
+    return raw;
+  }
+
   Widget _buildHomeTab(BuildContext context) {
-    final firstName = _currentUser.name.trim().split(' ').first;
+    final firstName = _formatFirstName(_currentUser.name);
+    final activeCourse = _enrollments
+        .where((e) => e.accessGranted)
+        .firstOrNull;
 
     return RefreshIndicator(
-      onRefresh: _loadCatalogSummary,
+      onRefresh: () async {
+        await Future.wait([_loadCatalogSummary(), _loadEnrollmentsSafely()]);
+      },
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Bonjour, $firstName',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(
+                                      color: EdcColors.textPrimary,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Text('👋', style: TextStyle(fontSize: 20)),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Prêt à avancer aujourd’hui ?',
+                          style: TextStyle(
+                            color: EdcColors.textMuted,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: EdcColors.primaryBlue.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      'Espace EDC',
+                      style: TextStyle(
+                        color: EdcColors.primaryBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
               _buildHeroBanner(),
-              const SizedBox(height: 20),
-              Text(
-                'Bonjour, $firstName',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: EdcColors.textPrimary,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Bienvenue sur votre espace EDC',
-                style: TextStyle(color: EdcColors.textMuted, fontSize: 14.5),
-              ),
-              const SizedBox(height: 18),
+              if (activeCourse != null) ...[
+                const SizedBox(height: 14),
+                _buildContinueFormationCard(activeCourse),
+              ],
+              const SizedBox(height: 16),
               if (_isLoadingCatalog)
                 const EdcAnimatedLoader(
                   message: 'Chargement de votre espace EDC...',
@@ -467,7 +532,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _buildCatalogError()
               else
                 _buildHomeShortcutGrid(),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
               Text(
                 'Mon espace apprenant',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -475,49 +540,157 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 12),
-              _QuickActionTile(
-                key: const Key('dashboard-my-formations-button'),
-                icon: Icons.school_rounded,
-                iconBg: EdcColors.primaryBlue.withValues(alpha: 0.12),
-                iconColor: EdcColors.primaryBlue,
-                title: 'Mes formations',
-                subtitle: 'Suivez vos demandes d’inscription et leur statut',
-                onTap: _openMyFormations,
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _CompactSpaceCard(
+                      key: const Key('dashboard-my-formations-button'),
+                      icon: Icons.school_rounded,
+                      iconBg: EdcColors.primaryBlue.withValues(alpha: 0.12),
+                      iconColor: EdcColors.primaryBlue,
+                      title: 'Mes formations',
+                      onTap: _openMyFormations,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _CompactSpaceCard(
+                      key: const Key('dashboard-service-requests-button'),
+                      icon: Icons.receipt_long_rounded,
+                      iconBg: EdcColors.accentYellow.withValues(alpha: 0.28),
+                      iconColor: EdcColors.deepBlue,
+                      title: 'Mes demandes',
+                      onTap: _openServiceRequests,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
-              _QuickActionTile(
-                key: const Key('dashboard-service-requests-button'),
-                icon: Icons.receipt_long_rounded,
-                iconBg: EdcColors.accentYellow.withValues(alpha: 0.25),
-                iconColor: EdcColors.deepBlue,
-                title: 'Mes demandes de services',
-                subtitle: 'Consultez le suivi de vos demandes numériques',
-                onTap: _openServiceRequests,
-              ),
-              const SizedBox(height: 10),
-              _QuickActionTile(
-                key: const Key('dashboard-certificates-button'),
-                icon: Icons.workspace_premium_rounded,
-                iconBg: EdcColors.success.withValues(alpha: 0.14),
-                iconColor: EdcColors.success,
-                title: 'Mes certificats',
-                subtitle: 'Consultez et téléchargez vos certificats obtenus',
-                onTap: _openCertificates,
-              ),
-              const SizedBox(height: 10),
-              _QuickActionTile(
-                key: const Key('dashboard-video-sessions-button'),
-                icon: Icons.videocam_rounded,
-                iconBg: EdcColors.primaryBlue.withValues(alpha: 0.12),
-                iconColor: EdcColors.primaryBlue,
-                title: 'Visioconférences',
-                subtitle: 'Rejoignez vos séances en direct (Meet, Zoom, Jitsi)',
-                onTap: _openVideoSessions,
+              Row(
+                children: [
+                  Expanded(
+                    child: _CompactSpaceCard(
+                      key: const Key('dashboard-certificates-button'),
+                      icon: Icons.workspace_premium_rounded,
+                      iconBg: EdcColors.success.withValues(alpha: 0.14),
+                      iconColor: EdcColors.success,
+                      title: 'Certificats',
+                      onTap: _openCertificates,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _CompactSpaceCard(
+                      key: const Key('dashboard-video-sessions-button'),
+                      icon: Icons.videocam_rounded,
+                      iconBg: EdcColors.primaryBlue.withValues(alpha: 0.12),
+                      iconColor: EdcColors.primaryBlue,
+                      title: 'Visioconférences',
+                      onTap: _openVideoSessions,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildContinueFormationCard(FormationEnrollment enrollment) {
+    return Container(
+      key: const Key('dashboard-continue-formation-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: EdcColors.primaryBlue.withValues(alpha: 0.25),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: EdcColors.deepBlue.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.play_circle_filled_rounded,
+                size: 16,
+                color: EdcColors.primaryBlue,
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'CONTINUER MA FORMATION',
+                style: TextStyle(
+                  color: EdcColors.primaryBlue,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            enrollment.formation.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: EdcColors.textPrimary,
+              fontWeight: FontWeight.w800,
+              fontSize: 15.5,
+            ),
+          ),
+          if (enrollment.formation.module.name.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              enrollment.formation.module.name,
+              style: const TextStyle(
+                color: EdcColors.textMuted,
+                fontSize: 12.5,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CourseContentScreen(
+                      formationId: enrollment.formation.id,
+                      formationTitle: enrollment.formation.title,
+                      api: CourseContentApi(),
+                    ),
+                  ),
+                );
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: EdcColors.accentYellow,
+                foregroundColor: EdcColors.deepBlue,
+                minimumSize: const Size.fromHeight(42),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.menu_book_rounded, size: 18),
+              label: const Text(
+                'Reprendre mon cours →',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -654,7 +827,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 backgroundColor: EdcColors.primaryBlue,
                 foregroundColor: Colors.white,
                 icon: Icons.school_rounded,
-                title: 'Nos formations',
+                title: 'Formations',
+                subtitle: 'Catalogue & modules',
                 count: '${_formations.length}',
                 onTap: () => _selectTab(1),
               ),
@@ -666,7 +840,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 backgroundColor: EdcColors.accentYellow,
                 foregroundColor: EdcColors.deepBlue,
                 icon: Icons.work_rounded,
-                title: 'Nos services',
+                title: 'Services',
+                subtitle: 'Devis & prestations',
                 count: '${_services.length}',
                 onTap: () => _selectTab(2),
               ),
@@ -682,6 +857,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 foregroundColor: Colors.white,
                 icon: Icons.newspaper_rounded,
                 title: 'Actualités',
+                subtitle: 'Annonces & alertes',
                 onTap: () => _openNewsAndNotifications(initialSubTab: 0),
               ),
             ),
@@ -691,7 +867,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 backgroundColor: EdcColors.deepBlue,
                 foregroundColor: Colors.white,
                 icon: Icons.phone_in_talk_rounded,
-                title: 'Contact',
+                title: 'Contacter EDC',
+                subtitle: 'WhatsApp & Chat',
                 onTap: () => _selectTab(4),
               ),
             ),
@@ -2477,6 +2654,7 @@ class _ColorTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.onTap,
+    this.subtitle,
     this.count,
   });
 
@@ -2484,57 +2662,90 @@ class _ColorTile extends StatelessWidget {
   final Color foregroundColor;
   final IconData icon;
   final String title;
+  final String? subtitle;
   final String? count;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
+    return SizedBox(
+      height: 108,
+      child: Material(
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Icon(icon, color: foregroundColor, size: 30),
-                  if (count != null)
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
-                        color: foregroundColor.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(20),
+                        color: foregroundColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(
-                        count!,
-                        style: TextStyle(
-                          color: foregroundColor,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
+                      child: Icon(icon, color: foregroundColor, size: 22),
+                    ),
+                    if (count != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: foregroundColor.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          count!,
+                          style: TextStyle(
+                            color: foregroundColor,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                          ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                style: TextStyle(
-                  color: foregroundColor,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
+                  ],
                 ),
-              ),
-            ],
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: foregroundColor,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: foregroundColor.withValues(alpha: 0.82),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2542,14 +2753,13 @@ class _ColorTile extends StatelessWidget {
   }
 }
 
-class _QuickActionTile extends StatelessWidget {
-  const _QuickActionTile({
+class _CompactSpaceCard extends StatelessWidget {
+  const _CompactSpaceCard({
     super.key,
     required this.icon,
     required this.iconBg,
     required this.iconColor,
     required this.title,
-    required this.subtitle,
     required this.onTap,
   });
 
@@ -2557,53 +2767,41 @@ class _QuickActionTile extends StatelessWidget {
   final Color iconBg;
   final Color iconColor;
   final String title;
-  final String subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Card(
+      margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   color: iconBg,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                child: Icon(icon, color: iconColor),
+                child: Icon(icon, color: iconColor, size: 20),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: EdcColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: EdcColors.textMuted,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: EdcColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
               ),
-              const Icon(Icons.chevron_right, color: EdcColors.textMuted),
             ],
           ),
         ),
