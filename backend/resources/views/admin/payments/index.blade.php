@@ -5,7 +5,12 @@
 @section('content')
     <div class="toolbar">
         <div>
-            <h1>Paiements</h1>
+            <h1>
+                Paiements
+                @if (($adminBadges['payments'] ?? 0) > 0)
+                    <span class="page-badge">{{ $adminBadges['payments'] }} en attente</span>
+                @endif
+            </h1>
             <p class="muted">Vérifiez les captures de paiement envoyées par les clients, validez ou refusez les versements et suivez les soldes.</p>
         </div>
         <a class="button secondary" href="{{ route('admin.configuration.index', ['tab' => 'paiement']) }}">

@@ -35,6 +35,14 @@ class AnnouncementController extends Controller
             ? User::query()->whereKey($selectedClientId)->where('role', 'client')->first()
             : null;
 
+        if ($activeTab === 'messages' && $selectedClient !== null) {
+            ClientMessage::query()
+                ->where('user_id', $selectedClient->id)
+                ->where('is_from_admin', false)
+                ->whereNull('read_at')
+                ->update(['read_at' => now()]);
+        }
+
         $threadMessages = $selectedClient !== null
             ? ClientMessage::query()
                 ->where('user_id', $selectedClient->id)

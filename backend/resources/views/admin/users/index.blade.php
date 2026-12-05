@@ -5,7 +5,12 @@
 @section('content')
     <div class="toolbar">
         <div>
-            <h1>Utilisateurs (Clients)</h1>
+            <h1>
+                Utilisateurs (Clients)
+                @if (($adminBadges['new_users'] ?? 0) > 0)
+                    <span class="page-badge info">+{{ $adminBadges['new_users'] }} nouveau{{ ($adminBadges['new_users'] ?? 0) > 1 ? 'x' : '' }} (24h)</span>
+                @endif
+            </h1>
             <p class="muted">Gestion des comptes clients EDC. Les administrateurs et formateurs se gèrent dans l’onglet Administrateurs.</p>
         </div>
         <a class="button" href="{{ route('admin.users.create') }}">Ajouter</a>

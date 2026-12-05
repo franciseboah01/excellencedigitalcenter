@@ -50,7 +50,10 @@
         }
         .sidebar-nav { display: flex; flex-direction: column; gap: 6px; }
         .sidebar-link {
-            display: block;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
             padding: 9px 12px;
             border-radius: 8px;
             color: #c9c6e8;
@@ -60,6 +63,35 @@
         }
         .sidebar-link:hover { background: #262642; color: #fff; }
         .sidebar-link.current { background: #6c63ff; color: #fff; font-weight: 600; }
+        .nav-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 999px;
+            background: #ef4444;
+            color: #fff;
+            font-size: .73rem;
+            font-weight: 800;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+        .nav-badge.info { background: #2563eb; }
+        .page-badge {
+            display: inline-flex;
+            align-items: center;
+            vertical-align: middle;
+            margin-left: 8px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #ef4444;
+            color: #fff;
+            font-size: .78rem;
+            font-weight: 700;
+        }
+        .page-badge.info { background: #2563eb; }
         .sidebar-group {
             border-radius: 10px;
             background: rgba(255, 255, 255, .025);
@@ -281,13 +313,24 @@
                     <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'current' : '' }}" href="{{ route('admin.dashboard') }}">Tableau de bord</a>
                 @endif
 
+                @php($badges = $adminBadges ?? [])
                 @php($canAccounts = $navUser?->canAccessAdminSection('users') || $navUser?->canAccessAdminSection('admins'))
                 @if ($canAccounts)
                     <details class="sidebar-group" @if (request()->routeIs('admin.users.*', 'admin.admins.*')) open @endif>
-                        <summary>Comptes</summary>
+                        <summary>
+                            <span>Comptes</span>
+                            @if (($badges['group_accounts'] ?? 0) > 0)
+                                <span class="nav-badge info" title="Nouveaux clients (24h)">{{ $badges['group_accounts'] }}</span>
+                            @endif
+                        </summary>
                         <div class="sidebar-group-items">
                             @if ($navUser?->canAccessAdminSection('users'))
-                                <a class="sidebar-link {{ request()->routeIs('admin.users.*') ? 'current' : '' }}" href="{{ route('admin.users.index') }}">Utilisateurs</a>
+                                <a class="sidebar-link {{ request()->routeIs('admin.users.*') ? 'current' : '' }}" href="{{ route('admin.users.index') }}">
+                                    <span>Utilisateurs</span>
+                                    @if (($badges['new_users'] ?? 0) > 0)
+                                        <span class="nav-badge info" title="Nouveaux clients (24h)">{{ $badges['new_users'] }}</span>
+                                    @endif
+                                </a>
                             @endif
                             @if ($navUser?->canAccessAdminSection('admins'))
                                 <a class="sidebar-link {{ request()->routeIs('admin.admins.*') && (request('view') === 'formateurs' || request('role') === 'formateur') ? 'current' : '' }}" href="{{ route('admin.admins.index', ['view' => 'formateurs']) }}">Formateurs</a>
@@ -330,16 +373,36 @@
                 @php($canOps = $navUser?->canAccessAdminSection('service_requests') || $navUser?->canAccessAdminSection('formation_enrollments') || $navUser?->canAccessAdminSection('payments') || $navUser?->canAccessAdminSection('exports'))
                 @if ($canOps)
                     <details class="sidebar-group" @if (request()->routeIs('admin.service-requests.*', 'admin.formation-enrollments.*', 'admin.payments.*', 'admin.exports.*')) open @endif>
-                        <summary>Opérations &amp; Finances</summary>
+                        <summary>
+                            <span>Opérations &amp; Finances</span>
+                            @if (($badges['group_operations'] ?? 0) > 0)
+                                <span class="nav-badge" title="Actions clients en attente">{{ $badges['group_operations'] }}</span>
+                            @endif
+                        </summary>
                         <div class="sidebar-group-items">
                             @if ($navUser?->canAccessAdminSection('service_requests'))
-                                <a class="sidebar-link {{ request()->routeIs('admin.service-requests.*') ? 'current' : '' }}" href="{{ route('admin.service-requests.index') }}">Demandes</a>
+                                <a class="sidebar-link {{ request()->routeIs('admin.service-requests.*') ? 'current' : '' }}" href="{{ route('admin.service-requests.index') }}">
+                                    <span>Demandes</span>
+                                    @if (($badges['service_requests'] ?? 0) > 0)
+                                        <span class="nav-badge">{{ $badges['service_requests'] }}</span>
+                                    @endif
+                                </a>
                             @endif
                             @if ($navUser?->canAccessAdminSection('formation_enrollments'))
-                                <a class="sidebar-link {{ request()->routeIs('admin.formation-enrollments.*') ? 'current' : '' }}" href="{{ route('admin.formation-enrollments.index') }}">Inscriptions</a>
+                                <a class="sidebar-link {{ request()->routeIs('admin.formation-enrollments.*') ? 'current' : '' }}" href="{{ route('admin.formation-enrollments.index') }}">
+                                    <span>Inscriptions</span>
+                                    @if (($badges['formation_enrollments'] ?? 0) > 0)
+                                        <span class="nav-badge">{{ $badges['formation_enrollments'] }}</span>
+                                    @endif
+                                </a>
                             @endif
                             @if ($navUser?->canAccessAdminSection('payments'))
-                                <a class="sidebar-link {{ request()->routeIs('admin.payments.*') ? 'current' : '' }}" href="{{ route('admin.payments.index') }}">Paiements</a>
+                                <a class="sidebar-link {{ request()->routeIs('admin.payments.*') ? 'current' : '' }}" href="{{ route('admin.payments.index') }}">
+                                    <span>Paiements</span>
+                                    @if (($badges['payments'] ?? 0) > 0)
+                                        <span class="nav-badge">{{ $badges['payments'] }}</span>
+                                    @endif
+                                </a>
                             @endif
                             @if ($navUser?->canAccessAdminSection('exports'))
                                 <a class="sidebar-link {{ request()->routeIs('admin.exports.*') ? 'current' : '' }}" href="{{ route('admin.exports.index') }}">Exports</a>
@@ -351,13 +414,23 @@
                 @php($canComms = $navUser?->canAccessAdminSection('banners') || $navUser?->canAccessAdminSection('announcements') || $navUser?->canAccessAdminSection('blog') || $navUser?->canAccessAdminSection('faq'))
                 @if ($canComms)
                     <details class="sidebar-group" @if (request()->routeIs('admin.banners.*', 'admin.announcements.*', 'admin.blog.*', 'admin.faq.*')) open @endif>
-                        <summary>Communication &amp; Site</summary>
+                        <summary>
+                            <span>Communication &amp; Site</span>
+                            @if (($badges['group_comms'] ?? 0) > 0)
+                                <span class="nav-badge" title="Messages clients non lus">{{ $badges['group_comms'] }}</span>
+                            @endif
+                        </summary>
                         <div class="sidebar-group-items">
                             @if ($navUser?->canAccessAdminSection('banners'))
                                 <a class="sidebar-link {{ request()->routeIs('admin.banners.*') ? 'current' : '' }}" href="{{ route('admin.banners.index') }}">Bannières &amp; Promos</a>
                             @endif
                             @if ($navUser?->canAccessAdminSection('announcements'))
-                                <a class="sidebar-link {{ request()->routeIs('admin.announcements.*') ? 'current' : '' }}" href="{{ route('admin.announcements.index') }}">Actualités &amp; Notifs</a>
+                                <a class="sidebar-link {{ request()->routeIs('admin.announcements.*') ? 'current' : '' }}" href="{{ route('admin.announcements.index') }}">
+                                    <span>Actualités &amp; Notifs</span>
+                                    @if (($badges['messages'] ?? 0) > 0)
+                                        <span class="nav-badge" title="Messages clients non lus">{{ $badges['messages'] }}</span>
+                                    @endif
+                                </a>
                             @endif
                             @if ($navUser?->canAccessAdminSection('blog'))
                                 <a class="sidebar-link {{ request()->routeIs('admin.blog.*') ? 'current' : '' }}" href="{{ route('admin.blog.index') }}">Blog</a>

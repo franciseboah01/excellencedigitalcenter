@@ -3,7 +3,13 @@
 @section('title', $title.' · Administration EDC')
 
 @section('content')
-    <h1>{{ $title }}</h1>
+    @php($pendingOpsCount = request()->routeIs('admin.service-requests.*') ? ($adminBadges['service_requests'] ?? 0) : ($adminBadges['formation_enrollments'] ?? 0))
+    <h1>
+        {{ $title }}
+        @if ($pendingOpsCount > 0)
+            <span class="page-badge">{{ $pendingOpsCount }} en attente</span>
+        @endif
+    </h1>
 
     <form method="get" class="card" style="margin-bottom: 16px;">
         <div class="grid" style="align-items: end;">

@@ -28,6 +28,9 @@
             href="{{ route('admin.announcements.index', ['tab' => 'messages']) }}"
         >
             Messages
+            @if (($adminBadges['messages'] ?? 0) > 0)
+                <span class="nav-badge" style="margin-left: 6px;">{{ $adminBadges['messages'] }}</span>
+            @endif
         </a>
     </nav>
 
