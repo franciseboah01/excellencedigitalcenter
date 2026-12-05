@@ -333,8 +333,9 @@
                                 </a>
                             @endif
                             @if ($navUser?->canAccessAdminSection('admins'))
-                                <a class="sidebar-link {{ request()->routeIs('admin.admins.*') && (request('view') === 'formateurs' || request('role') === 'formateur') ? 'current' : '' }}" href="{{ route('admin.admins.index', ['view' => 'formateurs']) }}">Formateurs</a>
-                                <a class="sidebar-link {{ request()->routeIs('admin.admins.*') && request('view') !== 'formateurs' && request('role') !== 'formateur' ? 'current' : '' }}" href="{{ route('admin.admins.index', ['view' => 'admins']) }}">Administrateurs</a>
+                                @php($isInstructorRoute = request()->routeIs('admin.admins.*') && (request('view') === 'formateurs' || request('role') === 'formateur' || request()->route('adminAccount')?->role === 'formateur'))
+                                <a class="sidebar-link {{ $isInstructorRoute ? 'current' : '' }}" href="{{ route('admin.admins.index', ['view' => 'formateurs']) }}">Formateurs</a>
+                                <a class="sidebar-link {{ request()->routeIs('admin.admins.*') && ! $isInstructorRoute ? 'current' : '' }}" href="{{ route('admin.admins.index', ['view' => 'admins']) }}">Administrateurs</a>
                             @endif
                         </div>
                     </details>

@@ -5,16 +5,18 @@
 @php($selectedRole = old('role', $account?->role ?? ($defaultRole ?? 'admin')))
 @php($checkedPermissions = old('permissions', $account?->admin_permissions ?? ($selectedRole === 'formateur' ? $instructorDefaults : array_keys($sections))))
 @php($checkedModules = array_map('intval', (array) old('module_ids', $assignedModuleIds)))
+@php($isFormateur = $selectedRole === 'formateur')
+@php($backView = $isFormateur ? 'formateurs' : 'admins')
 
-@section('title', ($editing ? 'Modifier un compte équipe' : 'Ajouter un administrateur / formateur').' · Administration EDC')
+@section('title', ($editing ? ($isFormateur ? 'Modifier un formateur' : 'Modifier un administrateur') : ($isFormateur ? 'Ajouter un formateur' : 'Ajouter un administrateur')).' · Administration EDC')
 
 @section('content')
     <div class="toolbar">
         <div>
-            <h1>{{ $editing ? 'Modifier un compte équipe' : 'Ajouter un administrateur ou formateur' }}</h1>
-            <p class="muted">Cochez les onglets autorisés et, pour un formateur, assignez ses formations.</p>
+            <h1>{{ $editing ? ($isFormateur ? 'Modifier un formateur' : 'Modifier un administrateur') : ($isFormateur ? 'Ajouter un formateur' : 'Ajouter un administrateur') }}</h1>
+            <p class="muted">{{ $isFormateur ? 'Cochez les onglets autorisés et assignez les modules de formation du formateur.' : 'Cochez les onglets autorisés pour ce compte administrateur.' }}</p>
         </div>
-        <a class="button secondary" href="{{ route('admin.admins.index') }}">Retour</a>
+        <a class="button secondary" href="{{ route('admin.admins.index', ['view' => $backView]) }}">Retour</a>
     </div>
 
     <form class="card" method="post" action="{{ $editing ? route('admin.admins.update', $account) : route('admin.admins.store') }}">
@@ -155,7 +157,7 @@
             @if (! $editing)
                 <button type="submit" name="stay" value="1" class="accent">Enregistrer et ajouter un autre</button>
             @endif
-            <a class="button secondary" href="{{ route('admin.admins.index') }}">Annuler</a>
+            <a class="button secondary" href="{{ route('admin.admins.index', ['view' => $backView]) }}">Annuler</a>
         </div>
     </form>
 

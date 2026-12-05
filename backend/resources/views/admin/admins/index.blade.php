@@ -120,7 +120,7 @@
                         <td>
                             <div class="actions">
                                 @if ($account->role !== 'super_admin' || auth()->user()?->isSuperAdmin())
-                                    <a class="button secondary" href="{{ route('admin.admins.edit', $account) }}">Modifier</a>
+                                    <a class="button secondary" href="{{ route('admin.admins.edit', $account->role === 'formateur' ? ['adminAccount' => $account, 'view' => 'formateurs'] : $account) }}">Modifier</a>
                                 @endif
                                 @if (auth()->id() === $account->id)
                                     <span class="badge">Compte courant</span>
