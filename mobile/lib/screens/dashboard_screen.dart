@@ -1657,13 +1657,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Informations du compte',
-                    style: TextStyle(
-                      color: EdcColors.deepBlue,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                    ),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Informations du compte',
+                          style: TextStyle(
+                            color: EdcColors.deepBlue,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                      Tooltip(
+                        message: 'Modifier mon profil',
+                        child: Material(
+                          color: const Color(0xFFEFF6FF),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: const BorderSide(color: Color(0xFFBFDBFE)),
+                          ),
+                          child: InkWell(
+                            key: const Key('edit-profile-button'),
+                            onTap: _openEditProfile,
+                            borderRadius: BorderRadius.circular(10),
+                            child: const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                color: EdcColors.primaryBlue,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
                   _AccountLine(
@@ -1688,16 +1717,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    key: const Key('edit-profile-button'),
-                    onPressed: _openEditProfile,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                    ),
-                    icon: const Icon(Icons.edit_outlined, size: 19),
-                    label: const Text('Modifier mon profil'),
-                  ),
-                  const SizedBox(height: 10),
                   OutlinedButton.icon(
                     key: const Key('profile-payment-history-button'),
                     onPressed: () {
@@ -1780,10 +1799,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       const SizedBox(height: 10),
                     ],
-                    if (contact.email case final email?) ...[
-                      _AccountLine(icon: Icons.mail_outline, label: email),
-                      const SizedBox(height: 12),
-                    ],
                     if (contact.whatsapp != null || contact.phone != null)
                       Row(
                         children: [
@@ -1831,6 +1846,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                         ],
                       ),
+                    if (contact.email case final email?) ...[
+                      if (contact.whatsapp != null || contact.phone != null)
+                        const SizedBox(height: 10),
+                      FilledButton.icon(
+                        key: const Key('contact-email-button'),
+                        onPressed: () => _openEmail(email),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: EdcColors.deepBlue,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.mail_outline_rounded, size: 19),
+                        label: const Text(
+                          'Envoyer un e-mail',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -1895,6 +1931,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Impossible de lancer l’appel ($rawNumber).')),
+      );
+    }
+  }
+
+  Future<void> _openEmail(String rawEmail) async {
+    final cleaned = rawEmail.trim();
+    if (cleaned.isEmpty) return;
+
+    final uri = Uri(scheme: 'mailto', path: cleaned);
+    final launched = await launchUrl(uri);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Impossible d’ouvrir l’application mail ($cleaned).'),
+        ),
       );
     }
   }
