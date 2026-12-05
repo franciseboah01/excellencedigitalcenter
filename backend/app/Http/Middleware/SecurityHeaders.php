@@ -35,6 +35,7 @@ class SecurityHeaders
             "img-src 'self' data: blob: https:",
             "font-src 'self' data:",
             "connect-src 'self'",
+            'frame-src https://www.youtube-nocookie.com',
         ];
 
         $cspHeader = config('security.csp_report_only', false)

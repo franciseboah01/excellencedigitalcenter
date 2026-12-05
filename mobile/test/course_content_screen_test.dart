@@ -49,7 +49,9 @@ void main() {
                   'title': 'Leçon 1 : Découvrir Word',
                   'description': 'Introduction à Word.',
                   'duration': '15 min',
-                  'resource_url': 'https://video.example.com/word',
+                  'video_provider': 'youtube',
+                  'video_id': 'dQw4w9WgXcQ',
+                  'resource_url': null,
                   'file_url': null,
                   'completed': false,
                 },
@@ -59,6 +61,8 @@ void main() {
                   'title': 'Support PDF Word',
                   'description': 'Fiche récapitulative.',
                   'duration': null,
+                  'video_provider': null,
+                  'video_id': null,
                   'resource_url': null,
                   'file_url': 'https://excellencedc.alwaysdata.net/word.pdf',
                   'completed': false,
@@ -77,6 +81,12 @@ void main() {
           formationId: 1,
           formationTitle: 'Bureautique',
           api: api,
+          youtubePlayerBuilder: (videoId, title) => Container(
+            key: Key('mock-yt-$videoId'),
+            height: 180,
+            alignment: Alignment.center,
+            child: Text('Lecteur YouTube : $videoId'),
+          ),
         ),
       ),
     );
@@ -85,12 +95,25 @@ void main() {
     expect(find.text('Cours : Bureautique'), findsOneWidget);
     expect(find.text('0/2 (0%)'), findsOneWidget);
     expect(find.text('Leçon 1 : Découvrir Word'), findsOneWidget);
+    expect(find.byKey(const Key('play-youtube-10')), findsOneWidget);
+    expect(find.byKey(const Key('mock-yt-dQw4w9WgXcQ')), findsNothing);
 
+    await tester.tap(find.byKey(const Key('play-youtube-10')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('mock-yt-dQw4w9WgXcQ')), findsOneWidget);
+    expect(find.text('Lecteur YouTube : dQw4w9WgXcQ'), findsOneWidget);
+    expect(find.text('Fermer la vidéo'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('toggle-complete-10')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('toggle-complete-10')));
     await tester.pumpAndSettle();
 
     expect(find.text('1/2 (50%)'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Fiches'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Fiches'));
     await tester.pumpAndSettle();
 

@@ -398,8 +398,40 @@
             @enderror
         </div>
 
+        <div class="field" id="field-video-url" style="{{ $selectedSection === 'lecon' ? '' : 'display: none;' }}">
+            <label for="video_url" id="label-video-url">Lien vidéo YouTube ou Vimeo (facultatif — à la place d’un fichier)</label>
+            <input
+                id="video_url"
+                name="video_url"
+                type="url"
+                value="{{ old('video_url', $resource?->videoCanonicalUrl()) }}"
+                placeholder="https://www.youtube.com/watch?v=... ou https://vimeo.com/..."
+            >
+            <div class="muted" style="font-size: .82rem; margin-top: 4px;">
+                Seul l’identifiant de la vidéo est enregistré et communiqué aux apprenants ayant accès au cours.
+            </div>
+            @error('video_url')
+                <div class="error">{{ $message }}</div>
+            @enderror
+            @if ($editing && $resource->youtubeEmbedUrl())
+                <div style="margin-top: 12px; max-width: 560px;">
+                    <div style="position: relative; width: 100%; padding-bottom: 56.25%; background: #000; border-radius: 10px; overflow: hidden;">
+                        <iframe
+                            src="{{ $resource->youtubeEmbedUrl() }}"
+                            title="{{ $resource->title }}"
+                            style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0;"
+                            loading="lazy"
+                            referrerpolicy="strict-origin-when-cross-origin"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                            allowfullscreen
+                        ></iframe>
+                    </div>
+                </div>
+            @endif
+        </div>
+
         <div class="field" id="field-resource-url">
-            <label for="resource_url" id="label-resource-url">Lien vidéo ou externe (facultatif)</label>
+            <label for="resource_url" id="label-resource-url">Lien externe (facultatif)</label>
             <input id="resource_url" name="resource_url" type="url" value="{{ old('resource_url', $resource?->resource_url) }}" placeholder="https://...">
             @error('resource_url')
                 <div class="error">{{ $message }}</div>
@@ -417,7 +449,7 @@
                     Supprimer le fichier actuel
                 </label>
             @endif
-            <input id="file" name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip">
+            <input id="file" name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.mp4,.webm,.mov">
             @error('file')
                 <div class="error">{{ $message }}</div>
             @enderror
@@ -472,6 +504,7 @@
                 const descLabel = document.getElementById('label-description');
                 const durationField = document.getElementById('field-duration');
                 const durationLabel = document.getElementById('label-duration');
+                const videoUrlField = document.getElementById('field-video-url');
                 const urlField = document.getElementById('field-resource-url');
                 const urlLabel = document.getElementById('label-resource-url');
                 const fileField = document.getElementById('field-file');
@@ -491,6 +524,7 @@
                     descLabel.textContent = 'Résumé court du cours (facultatif)';
                     durationField.style.display = '';
                     durationLabel.textContent = 'Temps de lecture estimé (facultatif)';
+                    videoUrlField.style.display = 'none';
                     urlField.style.display = 'none';
                     fileField.style.display = 'none';
                 } else if (sec === 'lecon') {
@@ -498,13 +532,15 @@
                     descLabel.textContent = 'Description de la vidéo (facultatif)';
                     durationField.style.display = '';
                     durationLabel.textContent = 'Durée de la vidéo (facultatif)';
-                    urlField.style.display = '';
-                    urlLabel.textContent = 'Lien de la vidéo (YouTube, Vimeo, Google Drive…)';
-                    fileField.style.display = 'none';
+                    videoUrlField.style.display = '';
+                    urlField.style.display = 'none';
+                    fileField.style.display = '';
+                    fileLabel.textContent = 'Fichier vidéo ou support complémentaire (facultatif — MP4, WebM, MOV, PDF… max 10 Mo)';
                 } else if (sec === 'ressource') {
                     descField.style.display = '';
                     descLabel.textContent = 'Description de la fiche / du support (facultatif)';
                     durationField.style.display = 'none';
+                    videoUrlField.style.display = 'none';
                     urlField.style.display = '';
                     urlLabel.textContent = 'Lien externe vers le support (facultatif)';
                     fileField.style.display = '';
@@ -514,6 +550,7 @@
                     descLabel.textContent = 'Résumé court de l’exercice (facultatif)';
                     durationField.style.display = '';
                     durationLabel.textContent = 'Durée estimée de l’exercice (facultatif)';
+                    videoUrlField.style.display = 'none';
                     urlField.style.display = '';
                     urlLabel.textContent = 'Lien complémentaire pour l’exercice (facultatif)';
                     fileField.style.display = '';
@@ -521,6 +558,7 @@
                 } else {
                     descField.style.display = '';
                     durationField.style.display = '';
+                    videoUrlField.style.display = 'none';
                     urlField.style.display = '';
                     fileField.style.display = '';
                 }

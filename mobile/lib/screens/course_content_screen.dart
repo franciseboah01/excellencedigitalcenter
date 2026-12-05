@@ -7,6 +7,7 @@ import '../services/quiz_api.dart';
 import '../services/token_storage.dart';
 import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_youtube_player.dart';
 import 'course_reader_screen.dart';
 import 'quiz_screen.dart';
 import 'video_sessions_screen.dart';
@@ -17,11 +18,13 @@ class CourseContentScreen extends StatefulWidget {
     required this.formationId,
     required this.formationTitle,
     required this.api,
+    this.youtubePlayerBuilder,
   });
 
   final int formationId;
   final String formationTitle;
   final CourseContentApi api;
+  final Widget Function(String videoId, String title)? youtubePlayerBuilder;
 
   @override
   State<CourseContentScreen> createState() => _CourseContentScreenState();
@@ -32,6 +35,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
   String? _errorMessage;
   bool _isLoading = true;
   int _selectedSectionIndex = 0;
+  int? _activeVideoResourceId;
   final Set<int> _togglingIds = {};
 
   static const _sections = [
@@ -420,11 +424,58 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 ),
               ),
             ],
+            if (item.isYoutubeVideo && _activeVideoResourceId == item.id) ...[
+              const SizedBox(height: 14),
+              KeyedSubtree(
+                key: Key('youtube-player-${item.id}'),
+                child: widget.youtubePlayerBuilder != null
+                    ? widget.youtubePlayerBuilder!(item.videoId!, item.title)
+                    : EdcYoutubePlayer(videoId: item.videoId!),
+              ),
+            ],
             const SizedBox(height: 14),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
+                if (item.isYoutubeVideo)
+                  FilledButton.icon(
+                    key: Key('play-youtube-${item.id}'),
+                    onPressed: () {
+                      setState(() {
+                        _activeVideoResourceId =
+                            _activeVideoResourceId == item.id ? null : item.id;
+                      });
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _activeVideoResourceId == item.id
+                          ? EdcColors.deepBlue
+                          : EdcColors.primaryBlue,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: Icon(
+                      _activeVideoResourceId == item.id
+                          ? Icons.stop_circle_outlined
+                          : Icons.play_circle_fill_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      _activeVideoResourceId == item.id
+                          ? 'Fermer la vidéo'
+                          : 'Lire la vidéo',
+                    ),
+                  ),
+                if (item.vimeoUrl case final vimeoUrl?)
+                  FilledButton.icon(
+                    key: Key('open-vimeo-${item.id}'),
+                    onPressed: () => _openUrl(vimeoUrl),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: EdcColors.primaryBlue,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
+                    label: const Text('Lire sur Vimeo'),
+                  ),
                 if ((item.section == 'cours' || item.section == 'exercice') &&
                     item.contentHtml != null &&
                     item.contentHtml!.isNotEmpty)

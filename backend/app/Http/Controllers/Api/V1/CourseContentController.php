@@ -56,6 +56,8 @@ class CourseContentController extends Controller
                     'description' => $item->description,
                     'content_html' => $item->resolvedContentHtml(),
                     'duration' => $item->duration,
+                    'video_provider' => $item->video_provider,
+                    'video_id' => $item->video_id,
                     'resource_url' => $item->resource_url,
                     'file_url' => $item->fileUrl(),
                     'completed' => isset($completedLookup[$item->id]),

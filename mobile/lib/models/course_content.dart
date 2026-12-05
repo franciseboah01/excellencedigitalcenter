@@ -7,6 +7,8 @@ class CourseResourceItem {
     this.description,
     this.contentHtml,
     this.duration,
+    this.videoProvider,
+    this.videoId,
     this.resourceUrl,
     this.fileUrl,
   });
@@ -17,9 +19,19 @@ class CourseResourceItem {
   final String? description;
   final String? contentHtml;
   final String? duration;
+  final String? videoProvider;
+  final String? videoId;
   final String? resourceUrl;
   final String? fileUrl;
   final bool completed;
+
+  bool get isYoutubeVideo =>
+      videoProvider == 'youtube' && videoId != null && videoId!.isNotEmpty;
+
+  bool get isVimeoVideo =>
+      videoProvider == 'vimeo' && videoId != null && videoId!.isNotEmpty;
+
+  String? get vimeoUrl => isVimeoVideo ? 'https://vimeo.com/$videoId' : null;
 
   CourseResourceItem copyWith({bool? completed}) {
     return CourseResourceItem(
@@ -29,6 +41,8 @@ class CourseResourceItem {
       description: description,
       contentHtml: contentHtml,
       duration: duration,
+      videoProvider: videoProvider,
+      videoId: videoId,
       resourceUrl: resourceUrl,
       fileUrl: fileUrl,
       completed: completed ?? this.completed,
@@ -49,6 +63,8 @@ class CourseResourceItem {
       description: clean(json['description']),
       contentHtml: clean(json['content_html']),
       duration: clean(json['duration']),
+      videoProvider: clean(json['video_provider']),
+      videoId: clean(json['video_id']),
       resourceUrl: clean(json['resource_url']),
       fileUrl: clean(json['file_url']),
       completed: json['completed'] == true,

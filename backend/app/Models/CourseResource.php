@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\VideoLinkParser;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,8 @@ use Illuminate\Support\Facades\URL;
     'description',
     'content_html',
     'duration',
+    'video_provider',
+    'video_id',
     'resource_url',
     'file_path',
     'sort_order',
@@ -83,6 +86,24 @@ class CourseResource extends Model
             now()->addMinutes(30),
             ['course' => $this->id],
         );
+    }
+
+    public function hasVideo(): bool
+    {
+        return is_string($this->video_provider)
+            && trim($this->video_provider) !== ''
+            && is_string($this->video_id)
+            && trim($this->video_id) !== '';
+    }
+
+    public function videoCanonicalUrl(): ?string
+    {
+        return app(VideoLinkParser::class)->canonicalUrl($this->video_provider, $this->video_id);
+    }
+
+    public function youtubeEmbedUrl(): ?string
+    {
+        return app(VideoLinkParser::class)->youtubeEmbedUrl($this->video_provider, $this->video_id);
     }
 
     protected static function booted(): void

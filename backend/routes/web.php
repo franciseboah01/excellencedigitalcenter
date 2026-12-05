@@ -147,6 +147,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->parameters(['cours' => 'course'])
             ->except('show')
             ->names('courses');
+        Route::get('/cours/{course}/apercu', [CourseResourceController::class, 'preview'])
+            ->name('courses.preview');
         Route::get('/cours/{course}/fichier', [PrivateFileController::class, 'adminCourseFile'])
             ->name('courses.file');
         Route::resource('visioconferences', VideoSessionController::class)
