@@ -40,19 +40,50 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
   static const _sections = [
     (code: 'cours', label: 'Cours', icon: Icons.menu_book_rounded),
-    (code: 'lecon', label: 'Vidéos', icon: Icons.play_circle_outline_rounded),
     (
       code: 'ressource',
-      label: 'Fiches',
+      label: 'Fichiers',
       icon: Icons.description_outlined,
     ),
+    (code: 'lecon', label: 'Vidéos', icon: Icons.play_circle_outline_rounded),
     (code: 'exercice', label: 'Exercices', icon: Icons.assignment_outlined),
   ];
+
+  final ScrollController _tabsScrollController = ScrollController();
+  late final List<GlobalKey> _tabKeys = List.generate(
+    _sections.length,
+    (_) => GlobalKey(),
+  );
 
   @override
   void initState() {
     super.initState();
     _loadCourse();
+  }
+
+  @override
+  void dispose() {
+    _tabsScrollController.dispose();
+    super.dispose();
+  }
+
+  void _selectSection(int index) {
+    setState(() {
+      _selectedSectionIndex = index;
+      _activeVideoResourceId = null;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _tabKeys[index].currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOut,
+          alignment: 0.5,
+        );
+      }
+    });
   }
 
   Future<void> _loadCourse() async {
@@ -66,14 +97,8 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     try {
       final course = await widget.api.fetchCourse(widget.formationId);
       if (!mounted) return;
-      final firstNonEmptyIdx = _sections.indexWhere(
-        (s) => course.resources.any((r) => r.section == s.code),
-      );
       setState(() {
         _course = course;
-        if (firstNonEmptyIdx >= 0) {
-          _selectedSectionIndex = firstNonEmptyIdx;
-        }
         _isLoading = false;
         _errorMessage = null;
       });
@@ -283,27 +308,31 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           ),
           const SizedBox(height: 14),
           SingleChildScrollView(
+            controller: _tabsScrollController,
             scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
                 for (var i = 0; i < _sections.length; i++) ...[
-                  ChoiceChip(
-                    label: Text(
-                      _sections[i].label,
-                      style: TextStyle(
-                        color: _selectedSectionIndex == i
-                            ? Colors.white
-                            : EdcColors.deepBlue,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                  Container(
+                    key: _tabKeys[i],
+                    child: ChoiceChip(
+                      label: Text(
+                        _sections[i].label,
+                        style: TextStyle(
+                          color: _selectedSectionIndex == i
+                              ? Colors.white
+                              : EdcColors.deepBlue,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
                       ),
+                      selected: _selectedSectionIndex == i,
+                      selectedColor: EdcColors.primaryBlue,
+                      backgroundColor: Colors.white,
+                      showCheckmark: false,
+                      onSelected: (_) => _selectSection(i),
                     ),
-                    selected: _selectedSectionIndex == i,
-                    selectedColor: EdcColors.primaryBlue,
-                    backgroundColor: Colors.white,
-                    showCheckmark: false,
-                    onSelected: (_) =>
-                        setState(() => _selectedSectionIndex = i),
                   ),
                   if (i < _sections.length - 1) const SizedBox(width: 8),
                 ],
@@ -476,9 +505,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
                     label: const Text('Lire sur Vimeo'),
                   ),
-                if ((item.section == 'cours' || item.section == 'exercice') &&
-                    item.contentHtml != null &&
-                    item.contentHtml!.isNotEmpty)
+                if (item.contentHtml != null && item.contentHtml!.isNotEmpty)
                   FilledButton.icon(
                     key: Key('read-course-${item.id}'),
                     onPressed: () {

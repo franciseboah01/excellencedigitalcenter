@@ -39,10 +39,23 @@ void main() {
               },
               'progress': {
                 'completed_count': 0,
-                'total_count': 2,
+                'total_count': 3,
                 'percent': 0,
               },
               'resources': [
+                {
+                  'id': 9,
+                  'section': 'cours',
+                  'title': 'Chapitre 1 : Bases de Word',
+                  'description': 'Cours complet.',
+                  'content_html': '<h1>Bases</h1><p>Bienvenue.</p>',
+                  'duration': '10 min',
+                  'video_provider': null,
+                  'video_id': null,
+                  'resource_url': null,
+                  'file_url': null,
+                  'completed': false,
+                },
                 {
                   'id': 10,
                   'section': 'lecon',
@@ -93,7 +106,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Cours : Bureautique'), findsOneWidget);
-    expect(find.text('0/2 (0%)'), findsOneWidget);
+    expect(find.text('0/3 (0%)'), findsOneWidget);
+
+    // Onglet par défaut = Cours + ordre exact : Cours, Fichiers, Vidéos, Exercices
+    final chips = tester
+        .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+        .map((c) => (c.label as Text).data)
+        .toList();
+    expect(chips, ['Cours', 'Fichiers', 'Vidéos', 'Exercices']);
+    expect(find.text('Chapitre 1 : Bases de Word'), findsOneWidget);
+    expect(find.text('Lire le cours'), findsOneWidget);
+
+    // Basculer vers Fichiers
+    await tester.tap(find.text('Fichiers'));
+    await tester.pumpAndSettle();
+    expect(find.text('Support PDF Word'), findsOneWidget);
+    expect(find.text('Télécharger le support'), findsOneWidget);
+
+    // Basculer vers Vidéos et ouvrir le lecteur YouTube
+    await tester.tap(find.text('Vidéos'));
+    await tester.pumpAndSettle();
     expect(find.text('Leçon 1 : Découvrir Word'), findsOneWidget);
     expect(find.byKey(const Key('play-youtube-10')), findsOneWidget);
     expect(find.byKey(const Key('mock-yt-dQw4w9WgXcQ')), findsNothing);
@@ -110,14 +142,6 @@ void main() {
     await tester.tap(find.byKey(const Key('toggle-complete-10')));
     await tester.pumpAndSettle();
 
-    expect(find.text('1/2 (50%)'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Fiches'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Fiches'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Support PDF Word'), findsOneWidget);
-    expect(find.text('Télécharger le support'), findsOneWidget);
+    expect(find.text('1/3 (33%)'), findsOneWidget);
   });
 }
