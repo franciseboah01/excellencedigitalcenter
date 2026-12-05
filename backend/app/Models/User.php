@@ -28,7 +28,8 @@ class User extends Authenticatable
      * @var array<string, string>
      */
     public const ADMIN_SECTIONS = [
-        'dashboard' => 'Tableau de bord',
+        'dashboard' => 'T B Admin',
+        'instructor_dashboard' => 'T B Formateur',
         'users' => 'Utilisateurs (Clients)',
         'admins' => 'Administrateurs & Formateurs',
         'categories' => 'Catégories',
@@ -55,7 +56,7 @@ class User extends Authenticatable
      * @var list<string>
      */
     public const INSTRUCTOR_DEFAULT_SECTIONS = [
-        'dashboard',
+        'instructor_dashboard',
         'courses',
         'video_sessions',
         'quizzes',
@@ -191,6 +192,10 @@ class User extends Authenticatable
 
         if ($section === 'audit') {
             return false;
+        }
+
+        if ($section === 'instructor_dashboard' && $this->isInstructor()) {
+            return true;
         }
 
         if (is_array($this->admin_permissions) && $this->admin_permissions !== []) {

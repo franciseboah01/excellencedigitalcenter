@@ -310,7 +310,10 @@
             <nav class="sidebar-nav" aria-label="Navigation principale">
                 @php($navUser = auth()->user())
                 @if ($navUser?->canAccessAdminSection('dashboard'))
-                    <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'current' : '' }}" href="{{ route('admin.dashboard') }}">Tableau de bord</a>
+                    <a class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'current' : '' }}" href="{{ route('admin.dashboard') }}">T B Admin</a>
+                @endif
+                @if ($navUser?->canAccessAdminSection('instructor_dashboard'))
+                    <a class="sidebar-link {{ request()->routeIs('admin.instructor-dashboard') ? 'current' : '' }}" href="{{ route('admin.instructor-dashboard') }}">T B Formateur</a>
                 @endif
 
                 @php($badges = $adminBadges ?? [])

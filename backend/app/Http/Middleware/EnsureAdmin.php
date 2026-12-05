@@ -16,6 +16,7 @@ class EnsureAdmin
      */
     private const ROUTE_SECTION_MAP = [
         'admin.dashboard' => 'dashboard',
+        'admin.instructor-dashboard' => 'instructor_dashboard',
         'admin.users.' => 'users',
         'admin.admins.' => 'admins',
         'admin.categories.' => 'categories',

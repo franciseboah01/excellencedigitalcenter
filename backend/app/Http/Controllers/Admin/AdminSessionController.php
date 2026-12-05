@@ -19,6 +19,7 @@ class AdminSessionController extends Controller
      */
     private const SECTION_ROUTES = [
         'dashboard' => 'admin.dashboard',
+        'instructor_dashboard' => 'admin.instructor-dashboard',
         'courses' => 'admin.courses.index',
         'quizzes' => 'admin.quizzes.index',
         'video_sessions' => 'admin.video-sessions.index',
@@ -173,6 +174,10 @@ class AdminSessionController extends Controller
 
     public static function landingRouteFor(User $user): string
     {
+        if ($user->isInstructor()) {
+            return 'admin.instructor-dashboard';
+        }
+
         foreach (self::SECTION_ROUTES as $section => $routeName) {
             if ($user->canAccessAdminSection($section)) {
                 return $routeName;

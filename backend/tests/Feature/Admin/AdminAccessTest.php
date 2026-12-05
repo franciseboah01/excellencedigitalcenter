@@ -967,7 +967,11 @@ class AdminAccessTest extends TestCase
         $this->post(route('admin.login.store'), [
             'email' => $formateur->email,
             'password' => 'SuperSecretFormateur123!',
-        ])->assertRedirect(route('admin.dashboard'));
+        ])->assertRedirect(route('admin.instructor-dashboard'));
+
+        $this->get(route('admin.instructor-dashboard'))
+            ->assertOk()
+            ->assertSee('Tableau de bord Formateur');
     }
 
     private function createAdmin(): User

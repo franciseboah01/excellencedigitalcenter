@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\FaqItemController;
 use App\Http\Controllers\Admin\FormationController;
 use App\Http\Controllers\Admin\FormationEnrollmentController;
 use App\Http\Controllers\Admin\HomeBannerController;
+use App\Http\Controllers\Admin\InstructorDashboardController;
 use App\Http\Controllers\Admin\ModuleController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\QuizController;
@@ -88,6 +89,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->middleware('throttle:10,1')
             ->name('two-factor.confirm');
         Route::get('/', DashboardController::class)->name('dashboard');
+        Route::get('/formateur', [InstructorDashboardController::class, 'index'])->name('instructor-dashboard');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
         Route::post('/users', [UserController::class, 'store'])
