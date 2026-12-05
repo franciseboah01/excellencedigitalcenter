@@ -146,8 +146,6 @@ void main() {
     await tester.tap(find.byKey(const Key('toggle-complete-10')));
     await tester.pumpAndSettle();
 
-    await tester.drag(find.byType(ListView), const Offset(0, 500));
-    await tester.pumpAndSettle();
     expect(find.text('1/3 (33%)'), findsOneWidget);
   });
 }
