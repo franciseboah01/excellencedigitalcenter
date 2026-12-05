@@ -398,7 +398,7 @@
             @enderror
         </div>
 
-        <div class="field" id="field-video-url" style="{{ $selectedSection === 'lecon' ? '' : 'display: none;' }}">
+        <div class="field" id="field-video-url" style="{{ in_array($selectedSection, ['lecon', 'cours'], true) ? '' : 'display: none;' }}">
             <label for="video_url" id="label-video-url">Lien vidéo YouTube ou Vimeo (facultatif — à la place d’un fichier)</label>
             <input
                 id="video_url"
@@ -505,6 +505,7 @@
                 const durationField = document.getElementById('field-duration');
                 const durationLabel = document.getElementById('label-duration');
                 const videoUrlField = document.getElementById('field-video-url');
+                const videoUrlLabel = document.getElementById('label-video-url');
                 const urlField = document.getElementById('field-resource-url');
                 const urlLabel = document.getElementById('label-resource-url');
                 const fileField = document.getElementById('field-file');
@@ -524,7 +525,10 @@
                     descLabel.textContent = 'Résumé court du cours (facultatif)';
                     durationField.style.display = '';
                     durationLabel.textContent = 'Temps de lecture estimé (facultatif)';
-                    videoUrlField.style.display = 'none';
+                    videoUrlField.style.display = '';
+                    if (videoUrlLabel) {
+                        videoUrlLabel.textContent = 'Lien vidéo YouTube ou Vimeo associé au cours (facultatif)';
+                    }
                     urlField.style.display = 'none';
                     fileField.style.display = 'none';
                 } else if (sec === 'lecon') {
@@ -533,6 +537,9 @@
                     durationField.style.display = '';
                     durationLabel.textContent = 'Durée de la vidéo (facultatif)';
                     videoUrlField.style.display = '';
+                    if (videoUrlLabel) {
+                        videoUrlLabel.textContent = 'Lien vidéo YouTube ou Vimeo (facultatif — à la place d’un fichier)';
+                    }
                     urlField.style.display = 'none';
                     fileField.style.display = '';
                     fileLabel.textContent = 'Fichier vidéo ou support complémentaire (facultatif — MP4, WebM, MOV, PDF… max 10 Mo)';

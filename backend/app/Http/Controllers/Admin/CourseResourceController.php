@@ -83,8 +83,8 @@ class CourseResourceController extends Controller
             ? $htmlSanitizer->sanitize($validated['content_html'] ?? null)
             : null;
 
-        $isVideoSection = $validated['section'] === CourseResource::SECTION_LESSON;
-        $parsedVideo = $isVideoSection ? $videoLinkParser->parse($validated['video_url'] ?? null) : null;
+        $supportsVideo = in_array($validated['section'], [CourseResource::SECTION_LESSON, CourseResource::SECTION_COURSE], true);
+        $parsedVideo = $supportsVideo ? $videoLinkParser->parse($validated['video_url'] ?? null) : null;
 
         CourseResource::create([
             'formation_id' => $validated['formation_id'],
@@ -95,7 +95,7 @@ class CourseResourceController extends Controller
             'duration' => filled($validated['duration'] ?? null) ? trim((string) $validated['duration']) : null,
             'video_provider' => $parsedVideo['provider'] ?? null,
             'video_id' => $parsedVideo['id'] ?? null,
-            'resource_url' => $isVideoSection
+            'resource_url' => $validated['section'] === CourseResource::SECTION_LESSON
                 ? null
                 : (filled($validated['resource_url'] ?? null) ? trim((string) $validated['resource_url']) : null),
             'file_path' => $filePath,
@@ -170,12 +170,20 @@ class CourseResourceController extends Controller
             $filePath = $request->file('file')->store('course-resources', 'local');
         }
 
-        $contentHtml = in_array($validated['section'], [CourseResource::SECTION_COURSE, CourseResource::SECTION_EXERCISE], true)
+        $supportsEditor = in_array($validated['section'], [CourseResource::SECTION_COURSE, CourseResource::SECTION_EXERCISE], true);
+        $contentHtml = $supportsEditor
             ? $htmlSanitizer->sanitize($validated['content_html'] ?? null)
-            : null;
+            : $course->content_html;
 
-        $isVideoSection = $validated['section'] === CourseResource::SECTION_LESSON;
-        $parsedVideo = $isVideoSection ? $videoLinkParser->parse($validated['video_url'] ?? null) : null;
+        $supportsVideo = in_array($validated['section'], [CourseResource::SECTION_LESSON, CourseResource::SECTION_COURSE], true);
+        if ($supportsVideo) {
+            $parsedVideo = $videoLinkParser->parse($validated['video_url'] ?? null);
+            $videoProvider = $parsedVideo['provider'] ?? null;
+            $videoId = $parsedVideo['id'] ?? null;
+        } else {
+            $videoProvider = $course->video_provider;
+            $videoId = $course->video_id;
+        }
 
         $course->update([
             'formation_id' => $validated['formation_id'],
@@ -184,9 +192,9 @@ class CourseResourceController extends Controller
             'description' => filled($validated['description'] ?? null) ? trim((string) $validated['description']) : null,
             'content_html' => $contentHtml,
             'duration' => filled($validated['duration'] ?? null) ? trim((string) $validated['duration']) : null,
-            'video_provider' => $parsedVideo['provider'] ?? null,
-            'video_id' => $parsedVideo['id'] ?? null,
-            'resource_url' => $isVideoSection
+            'video_provider' => $videoProvider,
+            'video_id' => $videoId,
+            'resource_url' => $validated['section'] === CourseResource::SECTION_LESSON
                 ? null
                 : (filled($validated['resource_url'] ?? null) ? trim((string) $validated['resource_url']) : null),
             'file_path' => $filePath,
@@ -225,7 +233,11 @@ class CourseResourceController extends Controller
      */
     private function validateResource(Request $request, VideoLinkParser $videoLinkParser): array
     {
-        $isVideoSection = $request->string('section')->trim()->toString() === CourseResource::SECTION_LESSON;
+        $supportsVideo = in_array(
+            $request->string('section')->trim()->toString(),
+            [CourseResource::SECTION_LESSON, CourseResource::SECTION_COURSE],
+            true
+        );
 
         return $request->validate([
             'formation_id' => ['required', 'integer', 'exists:formations,id'],
@@ -238,8 +250,8 @@ class CourseResourceController extends Controller
                 'nullable',
                 'string',
                 'max:2048',
-                function (string $attribute, mixed $value, \Closure $fail) use ($isVideoSection, $videoLinkParser): void {
-                    if (! $isVideoSection || ! is_string($value) || trim($value) === '') {
+                function (string $attribute, mixed $value, \Closure $fail) use ($supportsVideo, $videoLinkParser): void {
+                    if (! $supportsVideo || ! is_string($value) || trim($value) === '') {
                         return;
                     }
 

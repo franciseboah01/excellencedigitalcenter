@@ -143,6 +143,68 @@ class CourseContentTest extends TestCase
         $this->assertNotNull($withFile->file_path);
     }
 
+    public function test_adding_video_link_to_existing_course_does_not_erase_course_content(): void
+    {
+        $admin = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
+        ]);
+        $admin->role = 'admin';
+        $admin->save();
+
+        $formation = $this->createFormation();
+
+        // 1. Créer un cours avec contenu rédigé
+        $this->actingAs($admin)
+            ->post(route('admin.courses.store'), [
+                'formation_id' => $formation->id,
+                'section' => CourseResource::SECTION_COURSE,
+                'title' => 'Chapitre 1 : HTML',
+                'content_html' => '<h1>Introduction</h1><p>Contenu complet du cours.</p>',
+                'sort_order' => 1,
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.courses.index', ['formation_id' => $formation->id]));
+
+        $course = CourseResource::query()->where('title', 'Chapitre 1 : HTML')->firstOrFail();
+        $this->assertStringContainsString('Contenu complet du cours.', (string) $course->content_html);
+
+        // 2. Revenir ajouter un lien vidéo en basculant sur Vidéo -> le contenu du cours reste préservé
+        $this->actingAs($admin)
+            ->put(route('admin.courses.update', $course), [
+                'formation_id' => $formation->id,
+                'section' => CourseResource::SECTION_LESSON,
+                'title' => 'Chapitre 1 : HTML',
+                'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                'sort_order' => 1,
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.courses.index', ['formation_id' => $formation->id]));
+
+        $course->refresh();
+        $this->assertSame('youtube', $course->video_provider);
+        $this->assertSame('dQw4w9WgXcQ', $course->video_id);
+        $this->assertStringContainsString('Contenu complet du cours.', (string) $course->content_html);
+
+        // 3. Revenir sur Cours avec le lien vidéo directement dans Cours -> les deux sont conservés
+        $this->actingAs($admin)
+            ->put(route('admin.courses.update', $course), [
+                'formation_id' => $formation->id,
+                'section' => CourseResource::SECTION_COURSE,
+                'title' => 'Chapitre 1 : HTML',
+                'content_html' => '<h1>Introduction</h1><p>Contenu complet du cours.</p>',
+                'video_url' => 'https://youtu.be/dQw4w9WgXcQ',
+                'sort_order' => 1,
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.courses.index', ['formation_id' => $formation->id]));
+
+        $course->refresh();
+        $this->assertSame('youtube', $course->video_provider);
+        $this->assertSame('dQw4w9WgXcQ', $course->video_id);
+        $this->assertStringContainsString('Contenu complet du cours.', (string) $course->content_html);
+    }
+
     public function test_course_content_is_blocked_until_enrollment_is_approved_and_paid(): void
     {
         $client = User::factory()->create();
