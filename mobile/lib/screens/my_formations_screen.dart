@@ -528,75 +528,231 @@ class _EnrollmentCard extends StatelessWidget {
       enrollment.accessGranted,
       enrollment.accessReason,
     );
+    final summary = enrollment.paymentSummary;
+    final action = summary?.resolveActionState();
+    final showPayButton = onPay != null && action != null;
     final createdAt = enrollment.createdAt.toLocal();
     final date =
         '${createdAt.day.toString().padLeft(2, '0')}/'
         '${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}';
 
+    final isSendProof = action?.kind == PaymentActionKind.sendProof;
+    final isVerifying = action?.kind == PaymentActionKind.verifying;
+    final isRetry = action?.kind == PaymentActionKind.retry;
+    final payableNow =
+        summary?.latestPendingPayment?.amount ??
+        summary?.effectivePayableAmount ??
+        summary?.remainingAmount;
+
+    String secondaryButtonLabel() {
+      if (action == null) return '';
+      if (isSendProof && payableNow != null && payableNow > 0) {
+        return 'Envoyer la preuve de paiement (${_formatPrice(payableNow)} F)';
+      }
+      if (action.kind == PaymentActionKind.payBalance &&
+          payableNow != null &&
+          payableNow > 0) {
+        return 'Payer le solde (${_formatPrice(payableNow)} F)';
+      }
+      if (action.kind == PaymentActionKind.pay &&
+          payableNow != null &&
+          payableNow > 0) {
+        return 'Payer la formation (${_formatPrice(payableNow)} F)';
+      }
+      return action.label;
+    }
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              enrollment.formation.title,
-              style: const TextStyle(
-                color: EdcColors.textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${enrollment.formation.module.name} · ${enrollment.formation.duration}',
-              style: const TextStyle(color: EdcColors.textMuted),
-            ),
-            const SizedBox(height: 12),
+            // En-tête : titre + module/durée à gauche, badge d'état compact à droite
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(status.icon, size: 18, color: status.color),
-                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    status.label,
-                    style: TextStyle(
-                      color: status.color,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        enrollment.formation.title,
+                        style: const TextStyle(
+                          color: EdcColors.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${enrollment.formation.module.name} · ${enrollment.formation.duration}',
+                        style: const TextStyle(
+                          color: EdcColors.textMuted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: enrollment.accessGranted
+                        ? const Color(0xFFECFDF5)
+                        : status.color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        enrollment.accessGranted
+                            ? Icons.check_circle_rounded
+                            : status.icon,
+                        size: 14,
+                        color: enrollment.accessGranted
+                            ? const Color(0xFF047857)
+                            : status.color,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        enrollment.accessGranted ? 'Accès actif' : status.label,
+                        style: TextStyle(
+                          color: enrollment.accessGranted
+                              ? const Color(0xFF047857)
+                              : status.color,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              access.label,
-              style: TextStyle(
-                color: access.color,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Demande envoyée le $date',
-              style: const TextStyle(color: EdcColors.textMuted, fontSize: 12.5),
-            ),
-            if (enrollment.paymentSummary case final summary?) ...[
-              const SizedBox(height: 8),
+            if (!enrollment.accessGranted) ...[
+              const SizedBox(height: 10),
               Text(
-                summary.isFullyPaid
-                    ? 'Paiement : Soldé (${_formatPrice(summary.paidAmount)} FCFA)'
-                    : 'Payé : ${_formatPrice(summary.paidAmount)} FCFA · Reste : ${_formatPrice(summary.remainingAmount ?? 0)} FCFA',
+                access.label,
                 style: TextStyle(
-                  color: summary.isFullyPaid
-                      ? EdcColors.success
-                      : EdcColors.primaryBlue,
-                  fontWeight: FontWeight.w700,
+                  color: access.color,
+                  fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
               ),
+              const SizedBox(height: 4),
+              Text(
+                'Inscrit le $date',
+                style: const TextStyle(
+                  color: EdcColors.textMuted,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+            // Bouton principal mis en avant : Accéder aux cours (icône livre, sans icône play)
+            if (onOpenCourse != null) ...[
+              const SizedBox(height: 14),
+              Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: Ink(
+                  decoration: const BoxDecoration(
+                    gradient: EdcColors.primaryGradient,
+                  ),
+                  child: InkWell(
+                    key: Key('open-course-${enrollment.formation.id}'),
+                    onTap: onOpenCourse,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 13,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.menu_book_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Accéder aux cours',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            color: Colors.white,
+                            size: 19,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            // Zone paiement secondaire (séparée par un filet fin)
+            if (summary != null) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Divider(height: 1, color: EdcColors.border),
+              ),
+              if (summary.isFullyPaid)
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.verified_rounded,
+                      size: 16,
+                      color: EdcColors.success,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Paiement soldé (${_formatPrice(summary.paidAmount)} FCFA)',
+                      style: const TextStyle(
+                        color: EdcColors.success,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Payé : ${_formatPrice(summary.paidAmount)} FCFA',
+                      style: const TextStyle(
+                        color: EdcColors.success,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Text(
+                      'Reste : ${_formatPrice(summary.remainingAmount ?? 0)} FCFA',
+                      style: const TextStyle(
+                        color: EdcColors.primaryBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
               if (summary.latestPendingPayment case final pending?) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   pending.hasProof
                       ? 'Paiement de ${_formatPrice(pending.amount)} FCFA en cours de vérification.'
@@ -609,86 +765,67 @@ class _EnrollmentCard extends StatelessWidget {
                 ),
               ],
             ],
-            if (onOpenCourse != null || onPay != null) ...[
-              const SizedBox(height: 14),
-              Builder(
-                builder: (context) {
-                  final action = enrollment.paymentSummary?.resolveActionState();
-                  final showPayButton = onPay != null && action != null;
-                  final isSendProof = action?.kind == PaymentActionKind.sendProof;
-                  final isVerifying = action?.kind == PaymentActionKind.verifying;
-                  final isRetry = action?.kind == PaymentActionKind.retry;
-                  return Row(
-                    children: [
-                      if (onOpenCourse != null)
-                        Expanded(
-                          child: FilledButton.icon(
-                            key: Key('open-course-${enrollment.formation.id}'),
-                            onPressed: onOpenCourse,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: EdcColors.primaryBlue,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(0, 44),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            icon: const Icon(
-                              Icons.play_lesson_rounded,
-                              size: 18,
-                            ),
-                            label: const Text(
-                              'Cours',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ),
-                      if (onOpenCourse != null && showPayButton)
-                        const SizedBox(width: 10),
-                      if (showPayButton)
-                        Expanded(
-                          child: FilledButton.icon(
-                            key: Key('pay-enrollment-${enrollment.id}'),
-                            onPressed: action.clickable ? onPay : null,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: isSendProof
-                                  ? EdcColors.primaryBlue
-                                  : isRetry
-                                  ? const Color(0xFFDC2626)
-                                  : EdcColors.accentYellow,
-                              foregroundColor: (isSendProof || isRetry)
-                                  ? Colors.white
-                                  : EdcColors.deepBlue,
-                              disabledBackgroundColor: const Color(0xFFE2E8F0),
-                              disabledForegroundColor: EdcColors.textMuted,
-                              minimumSize: const Size(0, 44),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            icon: Icon(
-                              isSendProof
-                                  ? Icons.upload_file_rounded
-                                  : isVerifying
-                                  ? Icons.hourglass_top_rounded
-                                  : isRetry
-                                  ? Icons.refresh_rounded
-                                  : Icons.payments_outlined,
-                              size: 18,
-                            ),
-                            label: Text(
-                              action.label,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
+            // Bouton paiement secondaire pleine largeur (jamais tronqué)
+            if (showPayButton) ...[
+              const SizedBox(height: 10),
+              if (isSendProof)
+                OutlinedButton.icon(
+                  key: Key('pay-enrollment-${enrollment.id}'),
+                  onPressed: onPay,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFFBEB),
+                    foregroundColor: const Color(0xFF92400E),
+                    side: const BorderSide(color: Color(0xFFFCD34D)),
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.upload_file_rounded, size: 18),
+                  label: Text(
+                    secondaryButtonLabel(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                )
+              else
+                FilledButton.icon(
+                  key: Key('pay-enrollment-${enrollment.id}'),
+                  onPressed: action.clickable ? onPay : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: isRetry
+                        ? const Color(0xFFDC2626)
+                        : EdcColors.accentYellow,
+                    foregroundColor: isRetry
+                        ? Colors.white
+                        : EdcColors.deepBlue,
+                    disabledBackgroundColor: const Color(0xFFE2E8F0),
+                    disabledForegroundColor: EdcColors.textMuted,
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: Icon(
+                    isVerifying
+                        ? Icons.hourglass_top_rounded
+                        : isRetry
+                        ? Icons.refresh_rounded
+                        : Icons.payments_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    secondaryButtonLabel(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
             ],
           ],
         ),
