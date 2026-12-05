@@ -279,27 +279,78 @@
             border-top: 1px solid #2b2b44;
         }
 
+        .mobile-topbar {
+            display: none;
+        }
+        .sidebar-backdrop {
+            display: none;
+        }
+
         @media (max-width: 820px) {
             .admin-shell { flex-direction: column; }
-            .sidebar {
-                width: 100%;
-                height: auto;
-                position: static;
-                border-right: 0;
+            .mobile-topbar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                position: sticky;
+                top: 0;
+                z-index: 900;
+                background: #141428;
                 border-bottom: 1px solid #34344d;
-                padding: 16px;
+                padding: 12px 16px;
             }
-            .sidebar-nav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
-            .sidebar-link { padding: 8px 11px; font-size: .92rem; }
-            .sidebar-footer { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-            .sidebar-user { margin: 0; }
-            .sidebar-footer button { width: auto; }
-            main { padding: 24px 16px 48px; }
+            .mobile-menu-btn {
+                background: #232342;
+                color: #fff;
+                border: 1px solid #3b3b63;
+                border-radius: 10px;
+                padding: 8px 13px;
+                font-size: .95rem;
+                font-weight: 700;
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+            }
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                width: min(290px, 84vw);
+                height: 100vh;
+                z-index: 950;
+                transform: translateX(-105%);
+                transition: transform .22s ease;
+                box-shadow: 12px 0 40px rgba(0, 0, 0, .55);
+                overflow-y: auto;
+            }
+            body.mobile-nav-open .sidebar {
+                transform: translateX(0);
+            }
+            body.mobile-nav-open .sidebar-backdrop {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background: rgba(5, 7, 18, .65);
+                z-index: 940;
+            }
+            main { padding: 18px 14px 48px; }
             .toolbar { align-items: flex-start; flex-direction: column; }
         }
     </style>
 </head>
 <body>
+    <header class="mobile-topbar">
+        <a class="sidebar-brand" href="{{ route('admin.dashboard') }}" style="margin-bottom: 0;">
+            <span class="brand-mark" aria-hidden="true">EDC</span>
+            <span>Admin</span>
+        </a>
+        <button type="button" class="mobile-menu-btn" id="edc-mobile-menu-toggle" aria-label="Ouvrir le menu">
+            ☰ Menu
+        </button>
+    </header>
+    <div class="sidebar-backdrop" id="edc-sidebar-backdrop"></div>
     <div class="admin-shell">
         <aside class="sidebar">
             <a class="sidebar-brand" href="{{ route('admin.dashboard') }}">
@@ -520,6 +571,18 @@
 
     <script nonce="{{ $cspNonce ?? '' }}">
         (function () {
+            // Menu tiroir mobile sur petit écran (<= 820px)
+            const menuBtn = document.getElementById('edc-mobile-menu-toggle');
+            const backdrop = document.getElementById('edc-sidebar-backdrop');
+            if (menuBtn && backdrop) {
+                const closeNav = () => document.body.classList.remove('mobile-nav-open');
+                menuBtn.addEventListener('click', () => document.body.classList.toggle('mobile-nav-open'));
+                backdrop.addEventListener('click', closeNav);
+                document.querySelectorAll('.sidebar-link').forEach((link) => {
+                    link.addEventListener('click', closeNav);
+                });
+            }
+
             // Accordéon sur le menu latéral : ouvrir un groupe referme les autres.
             const sidebarGroups = Array.from(document.querySelectorAll('.sidebar-group'));
             sidebarGroups.forEach(function (group) {
