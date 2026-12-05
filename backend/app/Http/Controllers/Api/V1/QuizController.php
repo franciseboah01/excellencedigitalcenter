@@ -22,29 +22,69 @@ class QuizController extends Controller
             return $accessError;
         }
 
-        $quiz = Quiz::query()
+        $quizzes = Quiz::query()
             ->where('formation_id', $formation->id)
             ->where('is_active', true)
+            ->has('questions')
             ->with('questions')
-            ->latest('id')
-            ->first();
+            ->orderBy('id')
+            ->get();
 
-        if ($quiz === null || $quiz->questions->isEmpty()) {
+        if ($quizzes->isEmpty()) {
             return response()->json([
                 'message' => 'Aucun quiz n’est encore disponible pour cette formation.',
             ], 404);
         }
 
-        $latestAttempt = QuizAttempt::query()
-            ->where('quiz_id', $quiz->id)
+        $requestedQuizId = $request->integer('quiz_id') ?: null;
+        $quiz = $requestedQuizId !== null
+            ? $quizzes->firstWhere('id', $requestedQuizId)
+            : $quizzes->first();
+
+        if ($quiz === null) {
+            return response()->json([
+                'message' => 'Le quiz demandé n’est pas disponible pour cette formation.',
+            ], 404);
+        }
+
+        $attemptsByQuiz = QuizAttempt::query()
+            ->whereIn('quiz_id', $quizzes->pluck('id'))
             ->where('user_id', $request->user()->id)
-            ->latest('id')
-            ->first();
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('quiz_id');
+
+        $latestAttempt = $attemptsByQuiz->get($quiz->id)?->first();
 
         $certificate = Certificate::query()
             ->where('user_id', $request->user()->id)
             ->where('formation_id', $formation->id)
             ->first();
+
+        $availableQuizzes = $quizzes->map(function (Quiz $item) use ($attemptsByQuiz): array {
+            $itemAttempts = $attemptsByQuiz->get($item->id);
+            $latest = $itemAttempts?->first();
+
+            return [
+                'id' => $item->id,
+                'title' => $item->title,
+                'description' => $item->description,
+                'duration_minutes' => $item->duration_minutes,
+                'passing_score' => $item->passing_score,
+                'questions_count' => $item->questions->count(),
+                'passed' => $itemAttempts?->contains('passed', true) ?? false,
+                'best_score' => $itemAttempts !== null && $itemAttempts->isNotEmpty()
+                    ? (int) $itemAttempts->max('score')
+                    : null,
+                'latest_attempt' => $latest !== null ? [
+                    'score' => $latest->score,
+                    'correct_count' => $latest->correct_count,
+                    'total_questions' => $latest->total_questions,
+                    'passed' => $latest->passed,
+                    'completed_at' => $latest->completed_at?->toIso8601String(),
+                ] : null,
+            ];
+        })->values();
 
         return response()->json([
             'data' => [
@@ -68,6 +108,7 @@ class QuizController extends Controller
                     'completed_at' => $latestAttempt->completed_at?->toIso8601String(),
                 ] : null,
                 'certificate' => $certificate !== null ? $this->serializeCertificate($certificate, $formation) : null,
+                'available_quizzes' => $availableQuizzes,
             ],
         ]);
     }

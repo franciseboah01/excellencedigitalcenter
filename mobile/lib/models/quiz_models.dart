@@ -49,6 +49,43 @@ class CertificateItem {
   }
 }
 
+class QuizSummaryItem {
+  const QuizSummaryItem({
+    required this.id,
+    required this.title,
+    required this.durationMinutes,
+    required this.passingScore,
+    required this.questionsCount,
+    required this.passed,
+    this.description,
+    this.bestScore,
+  });
+
+  final int id;
+  final String title;
+  final String? description;
+  final int durationMinutes;
+  final int passingScore;
+  final int questionsCount;
+  final bool passed;
+  final int? bestScore;
+
+  factory QuizSummaryItem.fromJson(Map<String, dynamic> json) {
+    return QuizSummaryItem(
+      id: (json['id'] as num).toInt(),
+      title: json['title'] as String? ?? '',
+      description: json['description'] is String
+          ? json['description'] as String
+          : null,
+      durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 15,
+      passingScore: (json['passing_score'] as num?)?.toInt() ?? 70,
+      questionsCount: (json['questions_count'] as num?)?.toInt() ?? 0,
+      passed: json['passed'] == true,
+      bestScore: (json['best_score'] as num?)?.toInt(),
+    );
+  }
+}
+
 class QuizData {
   const QuizData({
     required this.id,
@@ -60,6 +97,7 @@ class QuizData {
     required this.questions,
     this.description,
     this.certificate,
+    this.availableQuizzes = const [],
   });
 
   final int id;
@@ -71,10 +109,12 @@ class QuizData {
   final int passingScore;
   final List<QuizQuestionItem> questions;
   final CertificateItem? certificate;
+  final List<QuizSummaryItem> availableQuizzes;
 
   factory QuizData.fromJson(Map<String, dynamic> json) {
     final rawQuestions = json['questions'] as List<dynamic>? ?? const [];
     final rawCert = json['certificate'];
+    final rawAvailable = json['available_quizzes'] as List<dynamic>? ?? const [];
 
     return QuizData(
       id: (json['id'] as num).toInt(),
@@ -93,6 +133,10 @@ class QuizData {
       certificate: rawCert is Map<String, dynamic>
           ? CertificateItem.fromJson(rawCert)
           : null,
+      availableQuizzes: rawAvailable
+          .whereType<Map<String, dynamic>>()
+          .map(QuizSummaryItem.fromJson)
+          .toList(),
     );
   }
 }

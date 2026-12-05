@@ -8,9 +8,24 @@
     <div class="toolbar">
         <div>
             <h1>{{ $editing ? 'Quiz : '.$quiz->title : 'Créer un quiz' }}</h1>
-            <p class="muted">Configurez les paramètres du QCM et ajoutez les questions d’évaluation.</p>
+            <p class="muted">
+                Rattachez plusieurs quiz à une même formation (ex. Word, Excel, PowerPoint pour Bureautique), testez le rendu puis publiez.
+            </p>
         </div>
-        <a class="button secondary" href="{{ route('admin.quizzes.index') }}">Retour</a>
+        <div class="actions">
+            @if ($editing)
+                <a class="button secondary" href="{{ route('admin.quizzes.preview', $quiz) }}">Tester le quiz (Aperçu)</a>
+                <form method="post" action="{{ route('admin.quizzes.toggle-publish', $quiz) }}" class="inline">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="publish" value="{{ $quiz->is_active ? '0' : '1' }}">
+                    <button type="submit" class="{{ $quiz->is_active ? 'secondary' : 'accent' }}">
+                        {{ $quiz->is_active ? 'Repasser en brouillon' : 'Publier le quiz' }}
+                    </button>
+                </form>
+            @endif
+            <a class="button secondary" href="{{ route('admin.quizzes.index') }}">Retour</a>
+        </div>
     </div>
 
     <form
@@ -39,7 +54,7 @@
 
         <div class="field">
             <label for="title">Titre du quiz</label>
-            <input id="title" name="title" value="{{ old('title', $quiz?->title) }}" placeholder="Ex. Évaluation finale Bureautique" required>
+            <input id="title" name="title" value="{{ old('title', $quiz?->title) }}" placeholder="Ex. Word, Excel, PowerPoint…" required>
         </div>
 
         <div class="field">
@@ -61,8 +76,8 @@
         <div class="field">
             <input type="hidden" name="is_active" value="0">
             <label>
-                <input type="checkbox" name="is_active" value="1" @checked((bool) old('is_active', $quiz?->is_active ?? true))>
-                Quiz actif (accessible aux apprenants autorisés)
+                <input type="checkbox" name="is_active" value="1" @checked((bool) old('is_active', $quiz?->is_active ?? false))>
+                Publier immédiatement (laissez décoché pour rester en brouillon et tester en aperçu avant publication)
             </label>
         </div>
 
@@ -133,7 +148,58 @@
                     @forelse ($quiz->questions as $index => $q)
                         <tr>
                             <td>{{ $index + 1 }}</td>
-                            <td><strong>{{ $q->question }}</strong></td>
+                            <td>
+                                <strong>{{ $q->question }}</strong>
+                                <details style="margin-top: 10px;">
+                                    <summary style="cursor: pointer; color: #93c5fd; font-weight: 700; font-size: .88rem;">
+                                        Modifier cette question
+                                    </summary>
+                                    <form
+                                        method="post"
+                                        action="{{ route('admin.quizzes.questions.update', [$quiz, $q]) }}"
+                                        style="margin-top: 10px; padding: 12px; background: #141428; border: 1px solid #2d2d4a; border-radius: 10px;"
+                                    >
+                                        @csrf
+                                        @method('PUT')
+                                        <div class="field">
+                                            <label for="edit-question-{{ $q->id }}">Énoncé</label>
+                                            <textarea id="edit-question-{{ $q->id }}" name="question" required>{{ $q->question }}</textarea>
+                                        </div>
+                                        <div class="grid" style="margin-bottom: 12px;">
+                                            @for ($optIdx = 0; $optIdx < 4; $optIdx++)
+                                                <div>
+                                                    <label for="edit-option-{{ $q->id }}-{{ $optIdx }}">
+                                                        Choix {{ chr(65 + $optIdx) }}{{ $optIdx >= 2 ? ' (facultatif)' : '' }}
+                                                    </label>
+                                                    <input
+                                                        id="edit-option-{{ $q->id }}-{{ $optIdx }}"
+                                                        name="options[{{ $optIdx }}]"
+                                                        value="{{ $q->options[$optIdx] ?? '' }}"
+                                                        @required($optIdx < 2)
+                                                    >
+                                                </div>
+                                            @endfor
+                                        </div>
+                                        <div class="grid" style="margin-bottom: 12px;">
+                                            <div>
+                                                <label for="edit-correct-{{ $q->id }}">Bonne réponse</label>
+                                                <select id="edit-correct-{{ $q->id }}" name="correct_option_index" required>
+                                                    @for ($optIdx = 0; $optIdx < 4; $optIdx++)
+                                                        <option value="{{ $optIdx }}" @selected((int) $q->correct_option_index === $optIdx)>
+                                                            Choix {{ chr(65 + $optIdx) }}
+                                                        </option>
+                                                    @endfor
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label for="edit-order-{{ $q->id }}">Ordre</label>
+                                                <input id="edit-order-{{ $q->id }}" name="sort_order" type="number" min="0" value="{{ $q->sort_order }}">
+                                            </div>
+                                        </div>
+                                        <button type="submit">Enregistrer la question</button>
+                                    </form>
+                                </details>
+                            </td>
                             <td>
                                 <ul style="margin: 0; padding-left: 18px;">
                                     @foreach ($q->options as $optIndex => $optText)

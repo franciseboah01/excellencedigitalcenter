@@ -159,8 +159,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->parameters(['quiz' => 'quiz'])
             ->except('show')
             ->names('quizzes');
+        Route::get('/quiz/{quiz}/apercu', [QuizController::class, 'preview'])
+            ->name('quizzes.preview');
+        Route::patch('/quiz/{quiz}/publier', [QuizController::class, 'togglePublish'])
+            ->name('quizzes.toggle-publish');
         Route::post('/quiz/{quiz}/questions', [QuizController::class, 'storeQuestion'])
             ->name('quizzes.questions.store');
+        Route::put('/quiz/{quiz}/questions/{question}', [QuizController::class, 'updateQuestion'])
+            ->name('quizzes.questions.update');
         Route::delete('/quiz/{quiz}/questions/{question}', [QuizController::class, 'destroyQuestion'])
             ->name('quizzes.questions.destroy');
         Route::get('/paiements', [PaymentController::class, 'index'])

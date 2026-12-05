@@ -94,12 +94,21 @@
                                 <td>{{ $quiz->attempts_count }}</td>
                                 <td>
                                     <span class="badge {{ $quiz->is_active ? 'active' : 'inactive' }}">
-                                        {{ $quiz->is_active ? 'Actif' : 'Inactif' }}
+                                        {{ $quiz->is_active ? 'Publié' : 'Brouillon' }}
                                     </span>
                                 </td>
                                 <td>
                                     <div class="actions">
                                         <a class="button secondary" href="{{ route('admin.quizzes.edit', $quiz) }}">Questions / Modifier</a>
+                                        <a class="button secondary" href="{{ route('admin.quizzes.preview', $quiz) }}">Aperçu</a>
+                                        <form method="post" action="{{ route('admin.quizzes.toggle-publish', $quiz) }}" class="inline">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="publish" value="{{ $quiz->is_active ? '0' : '1' }}">
+                                            <button class="{{ $quiz->is_active ? 'secondary' : 'accent' }}" type="submit">
+                                                {{ $quiz->is_active ? 'Dépublier' : 'Publier' }}
+                                            </button>
+                                        </form>
                                         <form
                                             method="post"
                                             action="{{ route('admin.quizzes.destroy', $quiz) }}"

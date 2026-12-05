@@ -194,4 +194,142 @@ class QuizAndCertificateTest extends TestCase
         $code = Certificate::generateCode();
         $this->assertStringStartsWith('CERT-EDC-', $code);
     }
+
+    public function test_admin_can_create_multiple_quizzes_edit_questions_preview_without_saving_and_publish(): void
+    {
+        $admin = User::factory()->create([
+            'is_active' => true,
+            'admin_permissions' => array_keys(User::ADMIN_SECTIONS),
+        ]);
+        $admin->role = 'admin';
+        $admin->save();
+
+        $module = Module::create([
+            'name' => 'Bureautique Mod',
+            'slug' => 'bureautique-mod-multi',
+            'is_active' => true,
+        ]);
+        $formation = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Bureautique',
+            'slug' => 'bureautique-multi-quiz',
+            'description' => 'Word, Excel et PowerPoint.',
+            'price' => 20000,
+            'duration' => '4 semaines',
+            'is_active' => true,
+        ]);
+
+        // 1. Créer 3 quiz distincts (Word, Excel, PowerPoint) en brouillon pour la même formation
+        $quizzes = [];
+        foreach (['Word', 'Excel', 'PowerPoint'] as $title) {
+            $this->actingAs($admin)
+                ->post(route('admin.quizzes.store'), [
+                    'formation_id' => $formation->id,
+                    'title' => $title,
+                    'duration_minutes' => 10,
+                    'passing_score' => 70,
+                    'is_active' => '0',
+                ])
+                ->assertRedirect();
+
+            $quizzes[$title] = Quiz::query()->where('title', $title)->firstOrFail();
+            $this->assertFalse($quizzes[$title]->is_active);
+        }
+
+        // Impossible de publier un quiz sans question
+        $this->actingAs($admin)
+            ->patch(route('admin.quizzes.toggle-publish', $quizzes['Word']), ['publish' => '1'])
+            ->assertSessionHas('error');
+        $this->assertFalse($quizzes['Word']->fresh()->is_active);
+
+        // 2. Ajouter une question puis la modifier sur Word
+        $this->actingAs($admin)
+            ->post(route('admin.quizzes.questions.store', $quizzes['Word']), [
+                'question' => 'Ancienne question Word',
+                'options' => ['Choix 1', 'Choix 2'],
+                'correct_option_index' => 0,
+            ])
+            ->assertRedirect(route('admin.quizzes.edit', $quizzes['Word']));
+
+        $question = $quizzes['Word']->questions()->firstOrFail();
+
+        $this->actingAs($admin)
+            ->put(route('admin.quizzes.questions.update', [$quizzes['Word'], $question]), [
+                'question' => 'Quelle touche met le texte en gras dans Word ?',
+                'options' => ['Ctrl+G', 'Ctrl+X', 'Ctrl+Z', 'Ctrl+P'],
+                'correct_option_index' => 0,
+                'sort_order' => 1,
+            ])
+            ->assertRedirect(route('admin.quizzes.edit', $quizzes['Word']));
+
+        $question->refresh();
+        $this->assertSame('Quelle touche met le texte en gras dans Word ?', $question->question);
+        $this->assertCount(4, $question->options);
+        $this->assertSame(0, $question->correct_option_index);
+
+        // Ajouter une question à Excel et PowerPoint
+        foreach (['Excel', 'PowerPoint'] as $title) {
+            $this->actingAs($admin)
+                ->post(route('admin.quizzes.questions.store', $quizzes[$title]), [
+                    'question' => "Question test {$title}",
+                    'options' => ['Vrai', 'Faux'],
+                    'correct_option_index' => 0,
+                ])
+                ->assertRedirect();
+        }
+
+        // 3. Aperçu interactif admin sans sauvegarder aucune tentative
+        $this->actingAs($admin)
+            ->get(route('admin.quizzes.preview', $quizzes['Word']))
+            ->assertOk()
+            ->assertSee('Mode aperçu administrateur')
+            ->assertSee('Quelle touche met le texte en gras dans Word ?')
+            ->assertSee('Publier le quiz');
+
+        $this->assertDatabaseCount('quiz_attempts', 0);
+
+        // 4. Publier les 3 quiz via le bouton Publier
+        foreach ($quizzes as $quiz) {
+            $this->actingAs($admin)
+                ->patch(route('admin.quizzes.toggle-publish', $quiz), ['publish' => '1'])
+                ->assertSessionHas('success');
+            $this->assertTrue($quiz->fresh()->is_active);
+        }
+
+        // 5. L'apprenant autorisé voit les 3 quiz et peut charger celui de son choix via ?quiz_id=
+        auth('web')->logout();
+        $this->app['auth']->forgetGuards();
+
+        $client = User::factory()->create();
+        $enrollment = $client->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+        $enrollment->payments()->create([
+            'amount' => 20000,
+            'currency' => 'XOF',
+            'type' => FormationPayment::TYPE_TOTAL,
+            'status' => FormationPayment::STATUS_PAID,
+            'provider' => 'Wave',
+            'provider_transaction_id' => 'PAY-MULTI-QUIZ',
+            'paid_at' => now(),
+        ]);
+
+        $token = $client->createToken('mobile')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson("/api/v1/formations/{$formation->id}/quiz")
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Word')
+            ->assertJsonCount(3, 'data.available_quizzes')
+            ->assertJsonPath('data.available_quizzes.0.title', 'Word')
+            ->assertJsonPath('data.available_quizzes.1.title', 'Excel')
+            ->assertJsonPath('data.available_quizzes.2.title', 'PowerPoint');
+
+        $this->withToken($token)
+            ->getJson("/api/v1/formations/{$formation->id}/quiz?quiz_id={$quizzes['Excel']->id}")
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Excel')
+            ->assertJsonPath('data.questions.0.question', 'Question test Excel');
+    }
 }

@@ -32,6 +32,8 @@ class _QuizScreenState extends State<QuizScreen> {
   String? _errorMessage;
   bool _isLoading = true;
   bool _isSubmitting = false;
+  bool _showingQuizPicker = false;
+  int? _selectedQuizId;
   int _currentIndex = 0;
   final Map<int, int> _answers = {};
   int _remainingSeconds = 0;
@@ -49,7 +51,7 @@ class _QuizScreenState extends State<QuizScreen> {
     super.dispose();
   }
 
-  Future<void> _loadQuiz() async {
+  Future<void> _loadQuiz({int? quizId, bool forcePicker = false}) async {
     _countdownTimer?.cancel();
     setState(() {
       _isLoading = true;
@@ -60,14 +62,23 @@ class _QuizScreenState extends State<QuizScreen> {
     });
 
     try {
-      final quiz = await widget.api.fetchFormationQuiz(widget.formationId);
+      final quiz = await widget.api.fetchFormationQuiz(
+        widget.formationId,
+        quizId: quizId,
+      );
       if (!mounted) return;
+      final shouldShowPicker =
+          (forcePicker || quizId == null) && quiz.availableQuizzes.length > 1;
       setState(() {
         _quiz = quiz;
+        _selectedQuizId = quiz.id;
+        _showingQuizPicker = shouldShowPicker;
         _remainingSeconds = quiz.durationMinutes * 60;
         _isLoading = false;
       });
-      _startTimer();
+      if (!shouldShowPicker) {
+        _startTimer();
+      }
     } on QuizApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -147,9 +158,13 @@ class _QuizScreenState extends State<QuizScreen> {
     return Scaffold(
       backgroundColor: EdcColors.background,
       appBar: AppBar(
-        title: Text('Quiz : ${widget.formationTitle}'),
+        title: Text(
+          _showingQuizPicker || _quiz == null
+              ? 'Quiz : ${widget.formationTitle}'
+              : _quiz!.title,
+        ),
         actions: [
-          if (_quiz != null && _result == null)
+          if (_quiz != null && !_showingQuizPicker && _result == null)
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: Center(
@@ -187,6 +202,8 @@ class _QuizScreenState extends State<QuizScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
           ? _buildError()
+          : _showingQuizPicker
+          ? _buildQuizPicker(_quiz!)
           : _result != null
           ? _buildResult(_result!)
           : _buildQuestionView(_quiz!),
@@ -216,6 +233,116 @@ class _QuizScreenState extends State<QuizScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildQuizPicker(QuizData quiz) {
+    return ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Text(
+          'Choisissez un quiz (${quiz.availableQuizzes.length})',
+          style: const TextStyle(
+            color: EdcColors.deepBlue,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Sélectionnez le quiz de la formation « ${widget.formationTitle} » que vous souhaitez passer.',
+          style: const TextStyle(color: EdcColors.textMuted, height: 1.4),
+        ),
+        const SizedBox(height: 16),
+        for (final item in quiz.availableQuizzes) ...[
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.title,
+                          style: const TextStyle(
+                            color: EdcColors.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      if (item.passed)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: EdcColors.success.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            item.bestScore != null
+                                ? 'Réussi · ${item.bestScore}%'
+                                : 'Réussi',
+                            style: const TextStyle(
+                              color: EdcColors.success,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (item.description case final desc?) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      desc,
+                      style: const TextStyle(
+                        color: EdcColors.textMuted,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Text(
+                    '${item.questionsCount} question${item.questionsCount > 1 ? 's' : ''} · ${item.durationMinutes} min · Seuil : ${item.passingScore}%',
+                    style: const TextStyle(
+                      color: EdcColors.deepBlue,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: Key('start-quiz-${item.id}'),
+                      onPressed: () => _loadQuiz(quizId: item.id),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: EdcColors.primaryBlue,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                      label: Text(
+                        item.passed ? 'Refaire ce quiz' : 'Commencer le quiz',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
     );
   }
 
@@ -439,13 +566,21 @@ class _QuizScreenState extends State<QuizScreen> {
                 ],
                 const SizedBox(height: 14),
                 OutlinedButton.icon(
-                  onPressed: _loadQuiz,
+                  onPressed: () => _loadQuiz(quizId: _selectedQuizId),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(46),
                   ),
                   icon: const Icon(Icons.refresh),
                   label: const Text('Recommencer le quiz'),
                 ),
+                if ((_quiz?.availableQuizzes.length ?? 0) > 1) ...[
+                  const SizedBox(height: 10),
+                  TextButton.icon(
+                    onPressed: () => _loadQuiz(forcePicker: true),
+                    icon: const Icon(Icons.list_alt_rounded, size: 19),
+                    label: const Text('Voir tous les quiz de la formation'),
+                  ),
+                ],
               ],
             ),
           ),

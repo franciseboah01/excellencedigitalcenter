@@ -151,9 +151,101 @@ class QuizController extends Controller
             ->with('success', 'Le quiz a été supprimé.');
     }
 
+    public function preview(Request $request, Quiz $quiz): View
+    {
+        $this->authorizeFormation($request, (int) $quiz->formation_id);
+        $quiz->load(['formation:id,title', 'questions']);
+
+        return view('admin.quizzes.preview', [
+            'quiz' => $quiz,
+        ]);
+    }
+
+    public function togglePublish(Request $request, Quiz $quiz): RedirectResponse
+    {
+        $this->authorizeFormation($request, (int) $quiz->formation_id);
+
+        $publish = $request->has('publish')
+            ? $request->boolean('publish')
+            : ! $quiz->is_active;
+
+        if ($publish && $quiz->questions()->count() === 0) {
+            return back()->with('error', 'Ajoutez au moins une question avant de publier ce quiz.');
+        }
+
+        $quiz->update(['is_active' => $publish]);
+
+        return back()->with(
+            'success',
+            $publish
+                ? "Le quiz « {$quiz->title} » est maintenant publié et visible par les apprenants."
+                : "Le quiz « {$quiz->title} » a été repassé en brouillon.",
+        );
+    }
+
     public function storeQuestion(Request $request, Quiz $quiz): RedirectResponse
     {
         $this->authorizeFormation($request, (int) $quiz->formation_id);
+        $parsed = $this->validateQuestionPayload($request);
+        if ($parsed instanceof RedirectResponse) {
+            return $parsed;
+        }
+
+        $quiz->questions()->create([
+            'question' => $parsed['question'],
+            'options' => $parsed['options'],
+            'correct_option_index' => $parsed['correct_option_index'],
+            'sort_order' => $parsed['sort_order'] ?? ($quiz->questions()->count() + 1),
+        ]);
+
+        return redirect()
+            ->route('admin.quizzes.edit', $quiz)
+            ->with('success', 'La question a été ajoutée au quiz.');
+    }
+
+    public function updateQuestion(Request $request, Quiz $quiz, QuizQuestion $question): RedirectResponse
+    {
+        $this->authorizeFormation($request, (int) $quiz->formation_id);
+        if ($question->quiz_id !== $quiz->id) {
+            abort(404);
+        }
+
+        $parsed = $this->validateQuestionPayload($request);
+        if ($parsed instanceof RedirectResponse) {
+            return $parsed;
+        }
+
+        $question->update([
+            'question' => $parsed['question'],
+            'options' => $parsed['options'],
+            'correct_option_index' => $parsed['correct_option_index'],
+            'sort_order' => $parsed['sort_order'] ?? $question->sort_order,
+        ]);
+
+        return redirect()
+            ->route('admin.quizzes.edit', $quiz)
+            ->with('success', 'La question a été mise à jour.');
+    }
+
+    public function destroyQuestion(Request $request, Quiz $quiz, QuizQuestion $question): RedirectResponse
+    {
+        $this->authorizeFormation($request, (int) $quiz->formation_id);
+        if ($question->quiz_id !== $quiz->id) {
+            abort(404);
+        }
+
+        $question->delete();
+
+        return redirect()
+            ->route('admin.quizzes.edit', $quiz)
+            ->with('success', 'La question a été supprimée.');
+    }
+
+    /**
+     * @return array{question: string, options: array<int, string>, correct_option_index: int, sort_order: ?int}|RedirectResponse
+     */
+    private function validateQuestionPayload(Request $request): array|RedirectResponse
+    {
         $validated = $request->validate([
             'question' => ['required', 'string', 'max:2000'],
             'options' => ['required', 'array', 'min:2', 'max:6'],
@@ -188,30 +280,12 @@ class QuizController extends Controller
                 ->withErrors(['correct_option_index' => 'La bonne réponse sélectionnée ne peut pas être vide.']);
         }
 
-        $quiz->questions()->create([
+        return [
             'question' => trim($validated['question']),
             'options' => $options,
             'correct_option_index' => $indexMap[$requestedCorrect],
-            'sort_order' => (int) ($validated['sort_order'] ?? ($quiz->questions()->count() + 1)),
-        ]);
-
-        return redirect()
-            ->route('admin.quizzes.edit', $quiz)
-            ->with('success', 'La question a été ajoutée au quiz.');
-    }
-
-    public function destroyQuestion(Request $request, Quiz $quiz, QuizQuestion $question): RedirectResponse
-    {
-        $this->authorizeFormation($request, (int) $quiz->formation_id);
-        if ($question->quiz_id !== $quiz->id) {
-            abort(404);
-        }
-
-        $question->delete();
-
-        return redirect()
-            ->route('admin.quizzes.edit', $quiz)
-            ->with('success', 'La question a été supprimée.');
+            'sort_order' => isset($validated['sort_order']) ? (int) $validated['sort_order'] : null,
+        ];
     }
 
     private function authorizeFormation(Request $request, int $formationId): void

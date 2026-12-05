@@ -24,14 +24,17 @@ class QuizApi {
   final http.Client _client;
   final TokenStorage _tokenStorage;
 
-  Future<QuizData> fetchFormationQuiz(int formationId) async {
+  Future<QuizData> fetchFormationQuiz(int formationId, {int? quizId}) async {
     final token = await _readToken();
+    final query = quizId != null ? '?quiz_id=$quizId' : '';
 
     late final http.Response response;
     try {
       response = await _client
           .get(
-            Uri.parse('${ApiConfig.baseUrl}/formations/$formationId/quiz'),
+            Uri.parse(
+              '${ApiConfig.baseUrl}/formations/$formationId/quiz$query',
+            ),
             headers: {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
