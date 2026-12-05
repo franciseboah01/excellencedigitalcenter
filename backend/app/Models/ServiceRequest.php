@@ -80,6 +80,7 @@ class ServiceRequest extends Model
                 'discount_percent' => null,
                 'paid_amount' => $paidAmount,
                 'remaining_amount' => null,
+                'payable_amount' => null,
                 'is_fully_paid' => false,
                 ...$workflow,
             ];
@@ -99,6 +100,7 @@ class ServiceRequest extends Model
         }
 
         $remainingAmount = max(0, $totalPrice - $paidAmount);
+        $payableAmount = max(0, $remainingAmount - $workflow['pending_amount']);
 
         return [
             'total_price' => $totalPrice,
@@ -106,6 +108,7 @@ class ServiceRequest extends Model
             'discount_percent' => $discountPercent,
             'paid_amount' => $paidAmount,
             'remaining_amount' => $remainingAmount,
+            'payable_amount' => $payableAmount,
             'is_fully_paid' => $paidAmount >= $totalPrice,
             ...$workflow,
         ];

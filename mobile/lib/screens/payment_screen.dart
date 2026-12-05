@@ -58,7 +58,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _phoneController.text = initialPhone.trim();
     }
 
-    final remaining = widget.summary.remainingAmount;
+    final remaining = widget.summary.effectivePayableAmount;
     if (remaining != null && remaining > 0) {
       _amountController.text = remaining.toString();
     } else {
@@ -92,9 +92,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
+  int? get _payableRemaining => widget.summary.effectivePayableAmount;
+
   int get _enteredNetAmount {
-    if (_payFull && widget.summary.remainingAmount != null) {
-      return widget.summary.remainingAmount!;
+    if (_payFull && _payableRemaining != null) {
+      return _payableRemaining!;
     }
     return int.tryParse(_amountController.text.replaceAll(' ', '')) ?? 0;
   }
@@ -102,16 +104,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
   int? get _effectiveMinPayment {
     final min = widget.summary.minPaymentAmount;
     if (min == null || min <= 0) return null;
-    final remaining = widget.summary.remainingAmount;
+    final remaining = _payableRemaining;
     if (remaining != null && remaining < min) return remaining;
     return min;
   }
 
   String? get _amountValidationError {
     final net = _enteredNetAmount;
-    final remaining = widget.summary.remainingAmount;
+    final remaining = _payableRemaining;
     if (remaining != null && net > remaining) {
-      return 'Le montant ne peut pas dépasser le reste à payer (${_formatMoney(remaining)} FCFA).';
+      return 'Le montant ne peut pas dépasser le solde restant (${_formatMoney(remaining)} FCFA).';
     }
     final minAllowed = _effectiveMinPayment;
     if (!_payFull && minAllowed != null && net > 0 && net < minAllowed) {
@@ -161,11 +163,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
       return;
     }
 
-    final remaining = widget.summary.remainingAmount;
+    final remaining = _payableRemaining;
     if (remaining != null && net > remaining) {
       setState(
         () => _errorMessage =
-            'Le montant dépasse le reste à payer (${_formatMoney(remaining)} FCFA).',
+            'Le montant dépasse le solde restant (${_formatMoney(remaining)} FCFA).',
       );
       return;
     }
@@ -421,7 +423,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     final amounts = _config.calculateAmounts(_enteredNetAmount);
-    final remaining = widget.summary.remainingAmount;
+    final remaining = _payableRemaining;
     final minAllowed = _effectiveMinPayment;
     final pending = _pendingPayment;
 
@@ -469,9 +471,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 '${_formatMoney(widget.summary.paidAmount)} FCFA',
                             valueColor: EdcColors.success,
                           ),
+                          if (widget.summary.pendingAmount > 0)
+                            _SummaryRow(
+                              label: 'En attente de validation',
+                              value:
+                                  '${_formatMoney(widget.summary.pendingAmount)} FCFA',
+                              valueColor: const Color(0xFFB45309),
+                            ),
                           if (remaining != null)
                             _SummaryRow(
-                              label: 'Reste à payer',
+                              label: widget.summary.pendingAmount > 0
+                                  ? 'Solde restant à payer'
+                                  : 'Reste à payer',
                               value: '${_formatMoney(remaining)} FCFA',
                               valueColor: EdcColors.primaryBlue,
                               bold: true,

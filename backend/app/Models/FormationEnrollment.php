@@ -98,6 +98,7 @@ class FormationEnrollment extends Model
         }
 
         $remainingAmount = max(0, $totalPrice - $paidAmount);
+        $payableAmount = max(0, $remainingAmount - $workflow['pending_amount']);
 
         return [
             'total_price' => $totalPrice,
@@ -106,6 +107,7 @@ class FormationEnrollment extends Model
             'min_payment_amount' => $this->formation?->min_payment_amount,
             'paid_amount' => $paidAmount,
             'remaining_amount' => $remainingAmount,
+            'payable_amount' => $payableAmount,
             'has_payment' => $paidAmount > 0 || $totalPrice === 0,
             'is_fully_paid' => $paidAmount >= $totalPrice,
             ...$workflow,

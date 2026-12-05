@@ -131,6 +131,7 @@ class PaymentSummary {
     this.minPaymentAmount,
     this.paidAmount = 0,
     this.remainingAmount,
+    this.payableAmount,
     this.isFullyPaid = false,
     this.pendingAmount = 0,
     this.hasAnyPayment = false,
@@ -142,11 +143,20 @@ class PaymentSummary {
   final int? minPaymentAmount;
   final int paidAmount;
   final int? remainingAmount;
+  final int? payableAmount;
   final bool isFullyPaid;
   final int pendingAmount;
   final bool hasAnyPayment;
   final bool hasRejectedPayment;
   final PendingPaymentInfo? latestPendingPayment;
+
+  /// Solde réellement payable en tenant compte des paiements déjà soumis en attente de validation.
+  int? get effectivePayableAmount {
+    if (payableAmount != null) return payableAmount;
+    if (remainingAmount == null) return null;
+    final rem = remainingAmount! - pendingAmount;
+    return rem < 0 ? 0 : rem;
+  }
 
   /// Détermine le libellé et l'état du bouton de paiement selon l'historique précédent.
   PaymentActionState resolveActionState({String defaultLabel = 'Payer'}) {
@@ -206,6 +216,7 @@ class PaymentSummary {
       minPaymentAmount: (json['min_payment_amount'] as num?)?.toInt(),
       paidAmount: (json['paid_amount'] as num?)?.toInt() ?? 0,
       remainingAmount: (json['remaining_amount'] as num?)?.toInt(),
+      payableAmount: (json['payable_amount'] as num?)?.toInt(),
       isFullyPaid: json['is_fully_paid'] == true,
       pendingAmount: (json['pending_amount'] as num?)?.toInt() ?? 0,
       hasAnyPayment: json['has_any_payment'] == true,

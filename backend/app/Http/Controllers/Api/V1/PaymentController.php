@@ -79,7 +79,13 @@ class PaymentController extends Controller
         ]);
 
         $netAmount = (int) $validated['amount'];
-        $resolved = $this->resolveAndValidateTarget($request, $validated['target_type'], (int) $validated['target_id'], $netAmount);
+        $resolved = $this->resolveAndValidateTarget(
+            $request,
+            $validated['target_type'],
+            (int) $validated['target_id'],
+            $netAmount,
+            reusingUnprovenPending: true,
+        );
         if ($resolved instanceof JsonResponse) {
             return $resolved;
         }
@@ -217,7 +223,13 @@ class PaymentController extends Controller
         ]);
 
         $netAmount = (int) $validated['amount'];
-        $resolved = $this->resolveAndValidateTarget($request, $validated['target_type'], (int) $validated['target_id'], $netAmount);
+        $resolved = $this->resolveAndValidateTarget(
+            $request,
+            $validated['target_type'],
+            (int) $validated['target_id'],
+            $netAmount,
+            reusingUnprovenPending: false,
+        );
         if ($resolved instanceof JsonResponse) {
             return $resolved;
         }
@@ -260,8 +272,13 @@ class PaymentController extends Controller
     /**
      * @return array{enrollment_id: ?int, service_request_id: ?int, payment_type: string}|JsonResponse
      */
-    private function resolveAndValidateTarget(Request $request, string $targetType, int $targetId, int $netAmount): array|JsonResponse
-    {
+    private function resolveAndValidateTarget(
+        Request $request,
+        string $targetType,
+        int $targetId,
+        int $netAmount,
+        bool $reusingUnprovenPending = false,
+    ): array|JsonResponse {
         if ($targetType === 'formation') {
             $enrollment = FormationEnrollment::query()
                 ->whereKey($targetId)
@@ -278,15 +295,30 @@ class PaymentController extends Controller
                 return response()->json(['message' => 'Cette formation est déjà entièrement payée.'], 422);
             }
 
-            if ($netAmount > $summary['remaining_amount']) {
+            $pendingBlocked = $reusingUnprovenPending
+                ? (int) $enrollment->payments
+                    ->filter(fn (FormationPayment $p): bool => $p->status === FormationPayment::STATUS_PENDING && filled($p->proof_path))
+                    ->sum('amount')
+                : (int) $summary['pending_amount'];
+            $maxPayable = max(0, $summary['remaining_amount'] - $pendingBlocked);
+
+            if ($maxPayable <= 0) {
                 return response()->json([
-                    'message' => 'Le montant dépasse le reste à payer ('.$summary['remaining_amount'].' FCFA).',
+                    'message' => 'Un paiement couvrant la totalité du solde est déjà en attente de validation.',
+                ], 422);
+            }
+
+            if ($netAmount > $maxPayable) {
+                return response()->json([
+                    'message' => $pendingBlocked > 0
+                        ? 'Vous avez déjà '.number_format($pendingBlocked, 0, ',', ' ').' FCFA en attente de validation. Le solde maximum à payer est de '.number_format($maxPayable, 0, ',', ' ').' FCFA.'
+                        : 'Le montant dépasse le reste à payer ('.$maxPayable.' FCFA).',
                 ], 422);
             }
 
             $minAllowed = $summary['min_payment_amount'];
             if ($minAllowed !== null && $minAllowed > 0) {
-                $effectiveMin = min($minAllowed, $summary['remaining_amount']);
+                $effectiveMin = min($minAllowed, $maxPayable);
                 if ($netAmount < $effectiveMin) {
                     return response()->json([
                         'message' => 'Le montant minimum à payer pour cette formation est de '.number_format($effectiveMin, 0, ',', ' ').' FCFA.',
@@ -294,7 +326,7 @@ class PaymentController extends Controller
                 }
             }
 
-            $paymentType = $netAmount >= $summary['remaining_amount']
+            $paymentType = $netAmount >= $maxPayable
                 ? FormationPayment::TYPE_TOTAL
                 : FormationPayment::TYPE_PARTIAL;
 
@@ -334,13 +366,28 @@ class PaymentController extends Controller
             return response()->json(['message' => 'Cette demande de service est déjà entièrement payée.'], 422);
         }
 
-        if ($netAmount > $summary['remaining_amount']) {
+        $pendingBlocked = $reusingUnprovenPending
+            ? (int) $serviceRequest->payments
+                ->filter(fn (FormationPayment $p): bool => $p->status === FormationPayment::STATUS_PENDING && filled($p->proof_path))
+                ->sum('amount')
+            : (int) $summary['pending_amount'];
+        $maxPayable = max(0, $summary['remaining_amount'] - $pendingBlocked);
+
+        if ($maxPayable <= 0) {
             return response()->json([
-                'message' => 'Le montant dépasse le reste à payer ('.number_format($summary['remaining_amount'], 0, ',', ' ').' FCFA).',
+                'message' => 'Un paiement couvrant la totalité du solde est déjà en attente de validation.',
             ], 422);
         }
 
-        $paymentType = $netAmount >= $summary['remaining_amount']
+        if ($netAmount > $maxPayable) {
+            return response()->json([
+                'message' => $pendingBlocked > 0
+                    ? 'Vous avez déjà '.number_format($pendingBlocked, 0, ',', ' ').' FCFA en attente de validation. Le solde maximum à payer est de '.number_format($maxPayable, 0, ',', ' ').' FCFA.'
+                    : 'Le montant dépasse le reste à payer ('.number_format($maxPayable, 0, ',', ' ').' FCFA).',
+            ], 422);
+        }
+
+        $paymentType = $netAmount >= $maxPayable
             ? FormationPayment::TYPE_TOTAL
             : FormationPayment::TYPE_PARTIAL;
 
