@@ -7,10 +7,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/authenticated_user.dart';
 import '../models/catalog_item.dart';
 import '../models/contact_info.dart';
+import '../models/formation_enrollment.dart';
 import '../models/home_banner.dart';
 import '../models/news_item.dart';
 import '../services/auth_api.dart';
 import '../services/catalog_api.dart';
+import '../services/course_content_api.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/payment_api.dart';
 import '../services/push_notifications_service.dart';
@@ -21,6 +23,7 @@ import '../theme/edc_theme.dart';
 import '../widgets/edc_cached_image.dart';
 import '../widgets/edc_loading_widget.dart';
 import 'certificates_screen.dart';
+import 'course_content_screen.dart';
 import 'edit_profile_screen.dart';
 import 'formation_details_screen.dart';
 import 'my_formations_screen.dart';
@@ -60,9 +63,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<AnnouncementItem> _announcements = [];
   List<ClientNotificationItem> _notifications = [];
   List<ChatMessageItem> _messages = [];
+  List<FormationEnrollment> _enrollments = [];
   ContactInfo _contactInfo = const ContactInfo();
   String? _catalogError;
   bool _isLoadingCatalog = true;
+  bool _isLoadingCourses = false;
   int? _selectedFormationModuleId;
   int? _selectedServiceCategoryId;
   String _formationSearch = '';
@@ -195,10 +200,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       .where((m) => m.isFromAdmin && m.id > _lastSeenMessageId)
       .length;
 
-  int get _totalUnreadCount =>
-      _unreadAnnouncementsCount +
-      _unreadNotificationsCount +
-      _unreadMessagesCount;
+  int get _unreadNewsAndNotificationsCount =>
+      _unreadAnnouncementsCount + _unreadNotificationsCount;
+
+  Future<void> _loadEnrollmentsSafely() async {
+    if (!mounted) return;
+    setState(() => _isLoadingCourses = true);
+    try {
+      final list = await FormationEnrollmentsApi().fetchMine();
+      if (!mounted) return;
+      setState(() {
+        _enrollments = list;
+        _isLoadingCourses = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingCourses = false);
+    }
+  }
 
   Future<void> _refreshActivitySilently() async {
     if (!mounted) return;
@@ -248,9 +267,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _isLoadingCatalog = false;
         _catalogError = null;
       });
-      if (_selectedTab == 3) {
-        await _markSubTabAsRead(_newsFilterIndex);
-      }
+      unawaited(_loadEnrollmentsSafely());
     } on CatalogApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -272,29 +289,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  void _selectTab(int index, {int? newsSubTab}) {
+  void _selectTab(int index) {
     setState(() {
       _selectedTab = index;
-      if (newsSubTab != null) {
-        _newsFilterIndex = newsSubTab;
-      }
     });
-    if (index == 3) {
-      _markSubTabAsRead(newsSubTab ?? _newsFilterIndex);
+    if (index == 3 && _enrollments.isEmpty && !_isLoadingCourses) {
+      unawaited(_loadEnrollmentsSafely());
     }
-  }
-
-  void _selectNewsSubTab(int subTab) {
-    setState(() {
-      _newsFilterIndex = subTab;
-    });
-    _markSubTabAsRead(subTab);
   }
 
   @override
   Widget build(BuildContext context) {
-    final unread = _totalUnreadCount;
-
     return Scaffold(
       backgroundColor: EdcColors.background,
       appBar: _buildAppBar(),
@@ -304,7 +309,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _buildHomeTab(context),
           _buildFormationsTab(context),
           _buildServicesTab(context),
-          _buildNewsTab(context),
+          _buildMyCoursesTab(context),
           _buildProfileTab(context),
         ],
       ),
@@ -330,19 +335,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
             selectedIcon: Icon(Icons.grid_view_rounded),
             label: 'Services',
           ),
-          NavigationDestination(
-            key: const Key('nav-news-tab'),
-            icon: _BadgeIcon(
-              icon: Icons.notifications_outlined,
-              count: unread,
-            ),
-            selectedIcon: _BadgeIcon(icon: Icons.notifications, count: unread),
-            label: 'Actualités',
-          ),
           const NavigationDestination(
-            key: Key('nav-profile-tab'),
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
+            key: Key('nav-courses-tab'),
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book_rounded),
+            label: 'Mes cours',
+          ),
+          NavigationDestination(
+            key: const Key('nav-profile-tab'),
+            icon: _BadgeIcon(
+              icon: Icons.person_outline,
+              count: _unreadMessagesCount,
+            ),
+            selectedIcon: _BadgeIcon(
+              icon: Icons.person,
+              count: _unreadMessagesCount,
+            ),
             label: 'Profil',
           ),
         ],
@@ -388,19 +396,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         actions: [
           IconButton(
             key: const Key('home-notification-bell'),
-            tooltip: 'Actualités, notifications et messages',
+            tooltip: 'Actualités et notifications',
             onPressed: () {
-              final targetSubTab = _unreadMessagesCount > 0
-                  ? 2
-                  : _unreadNotificationsCount > 0
-                  ? 1
-                  : 0;
-              _selectTab(3, newsSubTab: targetSubTab);
+              final targetSubTab = _unreadNotificationsCount > 0 ? 1 : 0;
+              _openNewsAndNotifications(initialSubTab: targetSubTab);
             },
             icon: _BadgeIcon(
               icon: Icons.notifications_outlined,
               color: EdcColors.deepBlue,
-              count: _totalUnreadCount,
+              count: _unreadNewsAndNotificationsCount,
             ),
           ),
         ],
@@ -410,7 +414,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final title = switch (_selectedTab) {
       1 => 'Nos Formations',
       2 => 'Nos Services',
-      3 => 'Actualités',
+      3 => 'Mes cours',
       _ => 'Profil / Contact',
     };
 
@@ -419,7 +423,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       actions: [
         IconButton(
           tooltip: 'Actualiser',
-          onPressed: _loadCatalogSummary,
+          onPressed: _selectedTab == 3
+              ? _loadEnrollmentsSafely
+              : _loadCatalogSummary,
           icon: const Icon(Icons.refresh),
         ),
       ],
@@ -676,7 +682,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 foregroundColor: Colors.white,
                 icon: Icons.newspaper_rounded,
                 title: 'Actualités',
-                onTap: () => _selectTab(3),
+                onTap: () => _openNewsAndNotifications(initialSubTab: 0),
               ),
             ),
             const SizedBox(width: 12),
@@ -932,61 +938,319 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildNewsTab(BuildContext context) {
-    final annLabel = _unreadAnnouncementsCount > 0
-        ? 'Actualités ($_unreadAnnouncementsCount)'
-        : 'Actualités';
-    final notifLabel = _unreadNotificationsCount > 0
-        ? 'Notifications ($_unreadNotificationsCount)'
-        : 'Notifications';
-    final msgLabel = _unreadMessagesCount > 0
-        ? 'Messages ($_unreadMessagesCount)'
-        : 'Messages';
+  Widget _buildMyCoursesTab(BuildContext context) {
+    final accessibleCourses = _enrollments
+        .where((e) => e.accessGranted)
+        .toList();
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _AutoScrollChip(
-                  label: annLabel,
-                  selected: _newsFilterIndex == 0,
-                  onTap: () => _selectNewsSubTab(0),
-                ),
-                _AutoScrollChip(
-                  label: notifLabel,
-                  selected: _newsFilterIndex == 1,
-                  onTap: () => _selectNewsSubTab(1),
-                ),
-                _AutoScrollChip(
-                  label: msgLabel,
-                  selected: _newsFilterIndex == 2,
-                  onTap: () => _selectNewsSubTab(2),
-                ),
-              ],
-            ),
+    if (_isLoadingCourses && _enrollments.isEmpty) {
+      return const EdcAnimatedLoader(message: 'Chargement de vos cours...');
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadEnrollmentsSafely,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          _buildTopShortcutButton(
+            icon: Icons.school_rounded,
+            label: 'Voir toutes mes formations',
+            onPressed: _openMyFormations,
           ),
-        ),
-        Expanded(
-          child: _newsFilterIndex == 2
-              ? _buildMessagesView()
-              : RefreshIndicator(
-                  onRefresh: _loadCatalogSummary,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+          const SizedBox(height: 16),
+          if (accessibleCourses.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: EdcColors.primaryBlue.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: const Icon(
+                        Icons.menu_book_rounded,
+                        color: EdcColors.primaryBlue,
+                        size: 34,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Aucun cours débloqué pour le moment',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: EdcColors.deepBlue,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Inscrivez-vous à une formation et effectuez un premier paiement pour accéder immédiatement aux cours, ressources et quiz.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: EdcColors.textMuted, height: 1.45),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => _selectTab(1),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: EdcColors.primaryBlue,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.explore_outlined, size: 18),
+                      label: const Text('Découvrir les formations'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            for (final enrollment in accessibleCourses) ...[
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (_newsFilterIndex == 0)
-                        _buildAnnouncementsList()
-                      else
-                        _buildNotificationsList(),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  enrollment.formation.title,
+                                  style: const TextStyle(
+                                    color: EdcColors.textPrimary,
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${enrollment.formation.module.name} · ${enrollment.formation.duration}',
+                                  style: const TextStyle(
+                                    color: EdcColors.textMuted,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              '✓ Accès actif',
+                              style: TextStyle(
+                                color: Color(0xFF047857),
+                                fontWeight: FontWeight.w700,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(14),
+                        clipBehavior: Clip.antiAlias,
+                        child: Ink(
+                          decoration: const BoxDecoration(
+                            gradient: EdcColors.primaryGradient,
+                          ),
+                          child: InkWell(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => CourseContentScreen(
+                                    formationId: enrollment.formation.id,
+                                    formationTitle: enrollment.formation.title,
+                                    api: CourseContentApi(),
+                                  ),
+                                ),
+                              );
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 13,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.menu_book_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                                  SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Accéder aux cours',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: Colors.white,
+                                    size: 19,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(height: 12),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openNewsAndNotifications({int initialSubTab = 0}) async {
+    _newsFilterIndex = initialSubTab == 1 ? 1 : 0;
+    if (_newsFilterIndex == 0) {
+      unawaited(_markSubTabAsRead(0));
+    }
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final annLabel = _unreadAnnouncementsCount > 0
+                ? 'Actualités ($_unreadAnnouncementsCount)'
+                : 'Actualités';
+            final notifLabel = _unreadNotificationsCount > 0
+                ? 'Notifications ($_unreadNotificationsCount)'
+                : 'Notifications';
+
+            return Scaffold(
+              backgroundColor: EdcColors.background,
+              appBar: AppBar(
+                title: const Text('Actualités & Notifications'),
+                actions: [
+                  IconButton(
+                    tooltip: 'Actualiser',
+                    onPressed: () async {
+                      await _loadCatalogSummary();
+                      if (ctx.mounted) setModalState(() {});
+                    },
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+              body: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _AutoScrollChip(
+                            label: annLabel,
+                            selected: _newsFilterIndex == 0,
+                            onTap: () {
+                              setState(() => _newsFilterIndex = 0);
+                              setModalState(() {});
+                              unawaited(_markSubTabAsRead(0));
+                            },
+                          ),
+                        ),
+                        Expanded(
+                          child: _AutoScrollChip(
+                            label: notifLabel,
+                            selected: _newsFilterIndex == 1,
+                            onTap: () {
+                              setState(() => _newsFilterIndex = 1);
+                              setModalState(() {});
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: () async {
+                        await _loadCatalogSummary();
+                        if (ctx.mounted) setModalState(() {});
+                      },
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                        children: [
+                          if (_newsFilterIndex == 0)
+                            _buildAnnouncementsList()
+                          else
+                            _buildNotificationsList(
+                              onAfterTap: () {
+                                if (ctx.mounted) setModalState(() {});
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
-      ],
+      ),
+    );
+  }
+
+  Future<void> _openChatScreen() async {
+    unawaited(_markSubTabAsRead(2));
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Scaffold(
+              backgroundColor: EdcColors.background,
+              appBar: AppBar(
+                title: const Text('Chat avec EDC'),
+                actions: [
+                  IconButton(
+                    tooltip: 'Actualiser',
+                    onPressed: () async {
+                      await _refreshActivitySilently();
+                      if (ctx.mounted) setModalState(() {});
+                    },
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+              body: _buildMessagesView(
+                onMessageSent: () {
+                  if (ctx.mounted) setModalState(() {});
+                },
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -1121,7 +1385,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildNotificationsList() {
+  Widget _buildNotificationsList({VoidCallback? onAfterTap}) {
     if (_notifications.isEmpty) {
       return Card(
         child: Padding(
@@ -1182,7 +1446,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 child: InkWell(
-                  onTap: () => _handleNotificationTap(notif, url),
+                  onTap: () {
+                    _handleNotificationTap(notif, url);
+                    onAfterTap?.call();
+                  },
                   borderRadius: BorderRadius.circular(16),
                   child: Padding(
                     padding: const EdgeInsets.all(15),
@@ -1309,7 +1576,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildMessagesView() {
+  Widget _buildMessagesView({VoidCallback? onMessageSent}) {
     return Column(
       children: [
         Expanded(
@@ -1481,7 +1748,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 10),
               IconButton.filled(
                 key: const Key('chat-send-button'),
-                onPressed: _isSendingMessage ? null : _sendChatMessage,
+                onPressed: _isSendingMessage
+                    ? null
+                    : () async {
+                        await _sendChatMessage();
+                        onMessageSent?.call();
+                      },
                 style: IconButton.styleFrom(
                   backgroundColor: EdcColors.primaryBlue,
                   foregroundColor: Colors.white,
@@ -1537,7 +1809,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     switch (notif.category) {
       case 'message':
-        _selectNewsSubTab(2);
+        _openChatScreen();
       case 'inscription':
         _openMyFormations();
       case 'demande':
@@ -1733,6 +2005,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     icon: const Icon(Icons.payments_outlined, size: 19),
                     label: const Text('Historique des paiements'),
                   ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    key: const Key('profile-news-button'),
+                    onPressed: () => _openNewsAndNotifications(
+                      initialSubTab: _unreadNotificationsCount > 0 ? 1 : 0,
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                    ),
+                    icon: _BadgeIcon(
+                      icon: Icons.newspaper_outlined,
+                      color: EdcColors.primaryBlue,
+                      count: _unreadNewsAndNotificationsCount,
+                    ),
+                    label: const Text('Actualités & Notifications'),
+                  ),
                 ],
               ),
             ),
@@ -1846,27 +2134,60 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                         ],
                       ),
-                    if (contact.email case final email?) ...[
-                      if (contact.whatsapp != null || contact.phone != null)
-                        const SizedBox(height: 10),
-                      FilledButton.icon(
-                        key: const Key('contact-email-button'),
-                        onPressed: () => _openEmail(email),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: EdcColors.deepBlue,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size.fromHeight(48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                    if (contact.whatsapp != null || contact.phone != null)
+                      const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        if (contact.email case final email?) ...[
+                          Expanded(
+                            child: FilledButton.icon(
+                              key: const Key('contact-email-button'),
+                              onPressed: () => _openEmail(email),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: EdcColors.deepBlue,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 48),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.mail_outline_rounded,
+                                size: 19,
+                              ),
+                              label: const Text(
+                                'E-mail',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: FilledButton.icon(
+                            key: const Key('contact-chat-button'),
+                            onPressed: _openChatScreen,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: EdcColors.accentYellow,
+                              foregroundColor: EdcColors.deepBlue,
+                              minimumSize: const Size(0, 48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: _BadgeIcon(
+                              icon: Icons.forum_rounded,
+                              color: EdcColors.deepBlue,
+                              count: _unreadMessagesCount,
+                            ),
+                            label: const Text(
+                              'Chat',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
                           ),
                         ),
-                        icon: const Icon(Icons.mail_outline_rounded, size: 19),
-                        label: const Text(
-                          'Envoyer un e-mail',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ],
                 ],
               ),

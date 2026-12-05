@@ -52,9 +52,18 @@ void main() {
     expect(find.text('Compte client #42'), findsNothing);
     expect(find.text('Membre depuis 30/11/2026'), findsOneWidget);
     expect(find.byKey(const Key('edit-profile-button')), findsOneWidget);
+    expect(find.byKey(const Key('profile-news-button')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('contact-chat-button')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Sirasso, Korhogo, Côte d’Ivoire'), findsOneWidget);
     expect(find.byKey(const Key('contact-whatsapp-button')), findsOneWidget);
     expect(find.byKey(const Key('contact-call-button')), findsOneWidget);
+    expect(find.byKey(const Key('contact-email-button')), findsOneWidget);
+    expect(find.byKey(const Key('contact-chat-button')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('nav-home-tab')));
     await tester.pumpAndSettle();
