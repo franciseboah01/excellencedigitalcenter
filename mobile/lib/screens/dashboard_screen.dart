@@ -974,7 +974,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.72,
+                mainAxisExtent: 238,
               ),
               itemBuilder: (context, index) {
                 final formation = filtered[index];
@@ -1077,7 +1077,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.72,
+                mainAxisExtent: 238,
               ),
               itemBuilder: (context, index) {
                 final service = filtered[index];
@@ -2831,7 +2831,7 @@ class _FormationGridCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: 98,
+              height: 92,
               child: hasImage
                   ? EdcCachedImage(
                       url: imageUrl,
@@ -2846,63 +2846,56 @@ class _FormationGridCard extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Column(
-                      children: [
-                        Text(
-                          formation.title,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: EdcColors.textPrimary,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13.5,
-                            height: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          formation.duration,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: EdcColors.textMuted,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      formation.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.textPrimary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                        height: 1.2,
+                      ),
                     ),
-                    Column(
-                      children: [
-                        if (formation.hasPromo) ...[
-                          _promoPill(formation.discountPercent!),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${_formatPrice(formation.originalPrice!)} FCFA',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: EdcColors.textMuted,
-                              decoration: TextDecoration.lineThrough,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                        Text(
-                          '${_formatPrice(formation.price)} FCFA',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: EdcColors.primaryBlue,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13,
-                          ),
+                    const SizedBox(height: 4),
+                    Text(
+                      formation.duration,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (formation.hasPromo) ...[
+                      _promoPill(formation.discountPercent!),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${_formatPrice(formation.originalPrice!)} FCFA',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: EdcColors.textMuted,
+                          decoration: TextDecoration.lineThrough,
+                          fontSize: 11,
                         ),
-                      ],
+                      ),
+                    ],
+                    Text(
+                      '${_formatPrice(formation.price)} FCFA',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.primaryBlue,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -2991,7 +2984,7 @@ class _ServiceGridCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: 98,
+              height: 92,
               child: hasImage
                   ? EdcCachedImage(
                       url: imageUrl,
@@ -3005,65 +2998,58 @@ class _ServiceGridCard extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Column(
-                      children: [
-                        Text(
-                          service.title,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: EdcColors.textPrimary,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13.5,
-                            height: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          service.category.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: EdcColors.textMuted,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      service.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.textPrimary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                        height: 1.2,
+                      ),
                     ),
-                    Column(
-                      children: [
-                        if (service.hasPromo) ...[
-                          _promoPill(service.discountPercent!),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${_formatPrice(service.originalPrice!)} FCFA',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: EdcColors.textMuted,
-                              decoration: TextDecoration.lineThrough,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                        Text(
-                          service.price == null
-                              ? 'Sur devis'
-                              : '${_formatPrice(service.price!)} FCFA',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: EdcColors.primaryBlue,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13,
-                          ),
+                    const SizedBox(height: 4),
+                    Text(
+                      service.category.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (service.hasPromo) ...[
+                      _promoPill(service.discountPercent!),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${_formatPrice(service.originalPrice!)} FCFA',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: EdcColors.textMuted,
+                          decoration: TextDecoration.lineThrough,
+                          fontSize: 11,
                         ),
-                      ],
+                      ),
+                    ],
+                    Text(
+                      service.price == null
+                          ? 'Sur devis'
+                          : '${_formatPrice(service.price!)} FCFA',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EdcColors.primaryBlue,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
