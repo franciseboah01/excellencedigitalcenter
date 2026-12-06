@@ -5,6 +5,7 @@ import '../models/catalog_item.dart';
 import '../services/service_requests_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_cached_image.dart';
 
 class ServiceRequestFormScreen extends StatefulWidget {
   const ServiceRequestFormScreen({
@@ -83,28 +84,151 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
     }
   }
 
+  String _formatPrice(int value) {
+    final text = value.toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < text.length; i++) {
+      final remaining = text.length - i;
+      buffer.write(text[i]);
+      if (remaining > 1 && remaining % 3 == 1) {
+        buffer.write(' ');
+      }
+    }
+    return buffer.toString();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final service = widget.service;
+    final imageUrl = service.imageUrl;
+    final hasImage = imageUrl != null && imageUrl.isNotEmpty;
+
     return Scaffold(
       backgroundColor: EdcColors.background,
       appBar: AppBar(title: const Text('Nouvelle demande')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(18),
           children: [
-            Text(
-              widget.service.title,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: EdcColors.deepBlue,
-                fontWeight: FontWeight.bold,
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 155,
+                    child: hasImage
+                        ? EdcCachedImage(
+                            url: imageUrl,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            cacheWidth: 800,
+                            placeholder: Container(
+                              color: const Color(0xFFEFF4FF),
+                            ),
+                            errorBuilder: (_) => _buildFallbackHeader(),
+                          )
+                        : _buildFallbackHeader(),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                service.title,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      color: EdcColors.deepBlue,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                            ),
+                            if (service.hasPromo)
+                              Container(
+                                margin: const EdgeInsets.only(left: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: EdcColors.accentYellow,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '-${service.discountPercent}% PROMO',
+                                  style: const TextStyle(
+                                    color: EdcColors.deepBlue,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 10.5,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Text(
+                              service.category.name,
+                              style: const TextStyle(
+                                color: EdcColors.textMuted,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const Spacer(),
+                            if (service.hasPromo) ...[
+                              Text(
+                                '${_formatPrice(service.originalPrice!)} FCFA',
+                                style: const TextStyle(
+                                  color: EdcColors.textMuted,
+                                  decoration: TextDecoration.lineThrough,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              service.price == null
+                                  ? 'Sur devis'
+                                  : '${_formatPrice(service.price!)} FCFA',
+                              style: const TextStyle(
+                                color: EdcColors.primaryBlue,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 14.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 18),
             const Text(
-              'Décrivez votre besoin. Vous pouvez joindre une image ou un fichier PDF si utile.',
-              style: TextStyle(color: EdcColors.textMuted),
+              'Décrivez votre besoin',
+              style: TextStyle(
+                color: EdcColors.deepBlue,
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+              ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 6),
+            const Text(
+              'Précisez votre projet, vos objectifs ou le délai souhaité. Vous pouvez aussi joindre un exemple (image ou PDF).',
+              style: TextStyle(
+                color: EdcColors.textMuted,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 10),
             Form(
               key: _formKey,
               child: TextFormField(
@@ -114,11 +238,31 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
                 maxLines: 8,
                 maxLength: 5000,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  alignLabelWithHint: true,
-                  labelText: 'Votre besoin',
-                  hintText: 'Expliquez ce que vous souhaitez réaliser...',
-                  prefixIcon: Icon(Icons.edit_note),
+                decoration: InputDecoration(
+                  hintText:
+                      'Ex. Je souhaite créer une application ou un support professionnel pour mon activité…',
+                  hintStyle: const TextStyle(
+                    color: EdcColors.textMuted,
+                    fontSize: 13.5,
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.all(16),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: EdcColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: EdcColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: EdcColors.primaryBlue,
+                      width: 1.6,
+                    ),
+                  ),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -250,6 +394,28 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFallbackHeader() {
+    final icon = switch (widget.service.icon) {
+      'computer' => Icons.computer_rounded,
+      'palette' => Icons.palette_rounded,
+      'code' => Icons.code_rounded,
+      _ => Icons.support_agent_rounded,
+    };
+    return Container(
+      decoration: const BoxDecoration(gradient: EdcColors.primaryGradient),
+      alignment: Alignment.center,
+      child: Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Icon(icon, color: EdcColors.accentYellow, size: 36),
       ),
     );
   }

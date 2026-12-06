@@ -9,6 +9,7 @@ import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_youtube_player.dart';
 import 'course_reader_screen.dart';
+import 'file_viewer_screen.dart';
 import 'quiz_screen.dart';
 import 'video_sessions_screen.dart';
 
@@ -161,7 +162,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     return Scaffold(
       backgroundColor: EdcColors.background,
       appBar: AppBar(
-        title: Text('Cours : ${widget.formationTitle}'),
+        title: Text(widget.formationTitle),
         actions: [
           IconButton(
             tooltip: 'Visioconférences',
@@ -396,7 +397,8 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
   Widget _buildResourceCard(CourseResourceItem item) {
     final isBusy = _togglingIds.contains(item.id);
-    final sectionIcon = switch (item.section) {
+    final activeTabCode = _sections[_selectedSectionIndex].code;
+    final sectionIcon = switch (activeTabCode) {
       'cours' => Icons.menu_book_rounded,
       'ressource' => Icons.picture_as_pdf_rounded,
       'exercice' => Icons.assignment_rounded,
@@ -476,7 +478,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 ),
               ),
             ],
-            if (item.isYoutubeVideo && _activeVideoResourceId == item.id) ...[
+            if (activeTabCode == 'lecon' &&
+                item.isYoutubeVideo &&
+                _activeVideoResourceId == item.id) ...[
               const SizedBox(height: 14),
               KeyedSubtree(
                 key: Key('youtube-player-${item.id}'),
@@ -527,47 +531,40 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     );
   }
 
+  void _openFileInApp(String title, String fileUrl) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FileViewerScreen(title: title, fileUrl: fileUrl),
+      ),
+    );
+  }
+
   List<Widget> _buildCardActions(CourseResourceItem item) {
     final activeTabCode = _sections[_selectedSectionIndex].code;
     final hasReader = item.contentHtml != null && item.contentHtml!.isNotEmpty;
     final hasVideo = item.isYoutubeVideo || item.isVimeoVideo;
-    final isVideoTab = activeTabCode == 'lecon';
 
-    Widget buildReaderButton({required bool primary}) {
-      void openReader() {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => CourseReaderScreen(
-              resource: item,
-              onToggleComplete: () async {
-                await _toggleComplete(item);
-                final updated = _course?.resources
-                    .where((r) => r.id == item.id)
-                    .firstOrNull;
-                return updated?.completed ?? !item.completed;
-              },
-            ),
-          ),
-        );
-      }
-
-      final icon = Icon(
-        item.section == 'exercice'
-            ? Icons.assignment_rounded
-            : Icons.menu_book_rounded,
-        size: 18,
-      );
-      final label = Text(
-        item.section == 'exercice' ? 'Ouvrir l’exercice' : 'Lire le cours',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontWeight: FontWeight.w700),
-      );
-
-      if (primary) {
-        return FilledButton.icon(
+    Widget buildReaderButton() {
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
           key: Key('read-course-${item.id}'),
-          onPressed: openReader,
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => CourseReaderScreen(
+                  resource: item,
+                  onToggleComplete: () async {
+                    await _toggleComplete(item);
+                    final updated = _course?.resources
+                        .where((r) => r.id == item.id)
+                        .firstOrNull;
+                    return updated?.completed ?? !item.completed;
+                  },
+                ),
+              ),
+            );
+          },
           style: FilledButton.styleFrom(
             backgroundColor: EdcColors.primaryBlue,
             foregroundColor: Colors.white,
@@ -576,54 +573,32 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               borderRadius: BorderRadius.circular(12),
             ),
           ),
-          icon: icon,
-          label: label,
-        );
-      }
-
-      return OutlinedButton.icon(
-        key: Key('read-course-${item.id}'),
-        onPressed: openReader,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: EdcColors.primaryBlue,
-          backgroundColor: const Color(0xFFEFF6FF),
-          side: const BorderSide(color: EdcColors.primaryBlue, width: 1.3),
-          minimumSize: const Size.fromHeight(44),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          icon: Icon(
+            item.section == 'exercice'
+                ? Icons.assignment_rounded
+                : Icons.menu_book_rounded,
+            size: 18,
+          ),
+          label: Text(
+            item.section == 'exercice' ? 'Ouvrir l’exercice' : 'Lire le cours',
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
-        icon: icon,
-        label: label,
       );
     }
 
-    Widget buildVideoButton({required bool primary}) {
+    Widget buildVideoButton() {
       if (item.isYoutubeVideo) {
         final isPlaying = _activeVideoResourceId == item.id;
-        void toggleVideo() {
-          setState(() {
-            _activeVideoResourceId = isPlaying ? null : item.id;
-          });
-        }
-
-        final icon = Icon(
-          isPlaying
-              ? Icons.stop_circle_outlined
-              : Icons.play_circle_fill_rounded,
-          size: 18,
-        );
-        final label = Text(
-          isPlaying ? 'Fermer la vidéo' : 'Lire la vidéo',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        );
-
-        if (primary || isPlaying) {
-          return FilledButton.icon(
+        return SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
             key: Key('play-youtube-${item.id}'),
-            onPressed: toggleVideo,
+            onPressed: () {
+              setState(() {
+                _activeVideoResourceId = isPlaying ? null : item.id;
+              });
+            },
             style: FilledButton.styleFrom(
               backgroundColor: isPlaying
                   ? EdcColors.deepBlue
@@ -634,33 +609,25 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            icon: icon,
-            label: label,
-          );
-        }
-
-        return OutlinedButton.icon(
-          key: Key('play-youtube-${item.id}'),
-          onPressed: toggleVideo,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: EdcColors.primaryBlue,
-            backgroundColor: const Color(0xFFEFF6FF),
-            side: const BorderSide(color: EdcColors.primaryBlue, width: 1.3),
-            minimumSize: const Size.fromHeight(44),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+            icon: Icon(
+              isPlaying
+                  ? Icons.stop_circle_outlined
+                  : Icons.play_circle_fill_rounded,
+              size: 18,
+            ),
+            label: Text(
+              isPlaying ? 'Fermer la vidéo' : 'Lire la vidéo',
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
-          icon: icon,
-          label: label,
         );
       }
 
-      final vimeoUrl = item.vimeoUrl!;
-      if (primary) {
-        return FilledButton.icon(
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
           key: Key('open-vimeo-${item.id}'),
-          onPressed: () => _openUrl(vimeoUrl),
+          onPressed: () => _openUrl(item.vimeoUrl!),
           style: FilledButton.styleFrom(
             backgroundColor: EdcColors.primaryBlue,
             foregroundColor: Colors.white,
@@ -672,94 +639,121 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
           label: const Text(
             'Lire sur Vimeo',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
-        );
-      }
-
-      return OutlinedButton.icon(
-        key: Key('open-vimeo-${item.id}'),
-        onPressed: () => _openUrl(vimeoUrl),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: EdcColors.primaryBlue,
-          backgroundColor: const Color(0xFFEFF6FF),
-          side: const BorderSide(color: EdcColors.primaryBlue, width: 1.3),
-          minimumSize: const Size.fromHeight(44),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
         ),
-        icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
-        label: const Text(
-          'Lire sur Vimeo',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontWeight: FontWeight.w700),
+      );
+    }
+
+    Widget buildReadFileButton(String fileUrl) {
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          key: Key('read-file-${item.id}'),
+          onPressed: () => _openFileInApp(item.title, fileUrl),
+          style: FilledButton.styleFrom(
+            backgroundColor: EdcColors.primaryBlue,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          icon: const Icon(Icons.visibility_rounded, size: 18),
+          label: const Text(
+            'Lire le fichier',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
         ),
       );
     }
 
     final actions = <Widget>[];
 
-    if (hasReader && hasVideo) {
-      actions.add(
-        Row(
-          children: [
-            Expanded(
-              child: isVideoTab
-                  ? buildVideoButton(primary: true)
-                  : buildReaderButton(primary: true),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: isVideoTab
-                  ? buildReaderButton(primary: false)
-                  : buildVideoButton(primary: false),
-            ),
-          ],
-        ),
-      );
-    } else if (hasReader) {
-      actions.add(SizedBox(
-        width: double.infinity,
-        child: buildReaderButton(primary: true),
-      ));
-    } else if (hasVideo) {
-      actions.add(SizedBox(
-        width: double.infinity,
-        child: buildVideoButton(primary: true),
-      ));
+    // Onglet Cours : uniquement le bouton Lire le cours (pas de vidéo ici)
+    if (activeTabCode == 'cours') {
+      if (hasReader) {
+        actions.add(buildReaderButton());
+      }
+      return actions;
     }
 
-    if (item.fileUrl case final fileUrl?) {
-      if (actions.isNotEmpty) actions.add(const SizedBox(height: 8));
-      actions.add(
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: () => _openUrl(fileUrl),
-            style: FilledButton.styleFrom(
-              backgroundColor: actions.isEmpty
-                  ? EdcColors.primaryBlue
-                  : EdcColors.deepBlue,
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(44),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+    // Onglet Vidéos : uniquement le bouton vidéo (pas de bouton Lire le cours ici)
+    if (activeTabCode == 'lecon') {
+      if (hasVideo) {
+        actions.add(buildVideoButton());
+      } else if (item.resourceUrl case final url?) {
+        actions.add(
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _openUrl(url),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: EdcColors.primaryBlue,
+                side: const BorderSide(
+                  color: EdcColors.primaryBlue,
+                  width: 1.2,
+                ),
+                minimumSize: const Size.fromHeight(42),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.open_in_new, size: 17),
+              label: const Text(
+                'Ouvrir la vidéo',
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
-            icon: const Icon(Icons.download_rounded, size: 18),
-            label: const Text(
-              'Télécharger le support',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
           ),
-        ),
-      );
+        );
+      }
+      return actions;
     }
 
+    // Onglet Fichiers : uniquement le lecteur de fichier intégré (sans bouton télécharger)
+    if (activeTabCode == 'ressource') {
+      if (item.fileUrl case final fileUrl?) {
+        actions.add(buildReadFileButton(fileUrl));
+      }
+      if (item.resourceUrl case final url?) {
+        if (actions.isNotEmpty) actions.add(const SizedBox(height: 8));
+        actions.add(
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _openUrl(url),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: EdcColors.primaryBlue,
+                side: const BorderSide(
+                  color: EdcColors.primaryBlue,
+                  width: 1.2,
+                ),
+                minimumSize: const Size.fromHeight(42),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.open_in_new, size: 17),
+              label: const Text(
+                'Ouvrir le lien',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        );
+      }
+      return actions;
+    }
+
+    // Onglet Exercices
+    if (hasReader) {
+      actions.add(buildReaderButton());
+    }
+    if (item.fileUrl case final fileUrl?) {
+      if (actions.isNotEmpty) actions.add(const SizedBox(height: 8));
+      actions.add(buildReadFileButton(fileUrl));
+    }
     if (item.resourceUrl case final url?) {
       if (actions.isNotEmpty) actions.add(const SizedBox(height: 8));
       actions.add(
@@ -776,11 +770,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               ),
             ),
             icon: const Icon(Icons.open_in_new, size: 17),
-            label: Text(
-              item.section == 'lecon'
-                  ? 'Ouvrir la vidéo / lien'
-                  : 'Ouvrir le lien',
-              style: const TextStyle(fontWeight: FontWeight.w700),
+            label: const Text(
+              'Ouvrir le lien',
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ),

@@ -105,7 +105,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Cours : Bureautique'), findsOneWidget);
+    expect(find.text('Bureautique'), findsOneWidget);
     expect(find.text('0/3 (0%)'), findsOneWidget);
 
     // Onglet par défaut = Cours + ordre exact : Cours, Fichiers, Vidéos, Exercices
@@ -116,19 +116,21 @@ void main() {
     expect(chips, ['Cours', 'Fichiers', 'Vidéos', 'Exercices']);
     expect(find.text('Chapitre 1 : Bases de Word'), findsOneWidget);
     expect(find.text('Lire le cours'), findsOneWidget);
-    expect(find.text('Lire la vidéo'), findsOneWidget);
+    expect(find.text('Lire la vidéo'), findsNothing);
 
-    // Basculer vers Fichiers
+    // Basculer vers Fichiers : bouton Lire le fichier (plus de Télécharger)
     await tester.tap(find.text('Fichiers'));
     await tester.pumpAndSettle();
     expect(find.text('Support PDF Word'), findsOneWidget);
-    expect(find.text('Télécharger le support'), findsOneWidget);
+    expect(find.text('Lire le fichier'), findsOneWidget);
+    expect(find.text('Télécharger le support'), findsNothing);
 
-    // Basculer vers Vidéos : le cours avec vidéo y apparaît aussi !
+    // Basculer vers Vidéos : uniquement les boutons vidéo (pas de Lire le cours)
     await tester.tap(find.text('Vidéos'));
     await tester.pumpAndSettle();
     expect(find.text('Chapitre 1 : Bases de Word'), findsOneWidget);
     expect(find.text('Leçon 1 : Découvrir Word'), findsOneWidget);
+    expect(find.text('Lire le cours'), findsNothing);
     expect(find.byKey(const Key('play-youtube-10')), findsOneWidget);
     expect(find.byKey(const Key('mock-yt-dQw4w9WgXcQ')), findsNothing);
 
@@ -146,6 +148,8 @@ void main() {
     await tester.tap(find.byKey(const Key('toggle-complete-10')));
     await tester.pumpAndSettle();
 
+    await tester.drag(find.byType(ListView), const Offset(0, 700));
+    await tester.pumpAndSettle();
     expect(find.text('1/3 (33%)'), findsOneWidget);
   });
 }

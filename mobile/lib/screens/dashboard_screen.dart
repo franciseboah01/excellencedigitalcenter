@@ -828,7 +828,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 foregroundColor: Colors.white,
                 icon: Icons.school_rounded,
                 title: 'Formations',
-                subtitle: 'Catalogue & modules',
+                subtitle: 'Voir le catalogue',
                 count: '${_formations.length}',
                 onTap: () => _selectTab(1),
               ),
@@ -974,7 +974,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.80,
+                childAspectRatio: 0.72,
               ),
               itemBuilder: (context, index) {
                 final formation = filtered[index];
@@ -1077,7 +1077,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.80,
+                childAspectRatio: 0.72,
               ),
               itemBuilder: (context, index) {
                 final service = filtered[index];
@@ -2830,72 +2830,61 @@ class _FormationGridCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (hasImage)
-              SizedBox(
-                height: 76,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    EdcCachedImage(
+            SizedBox(
+              height: 98,
+              child: hasImage
+                  ? EdcCachedImage(
                       url: imageUrl,
                       fit: BoxFit.cover,
                       alignment: Alignment.center,
                       cacheWidth: 480,
                       placeholder: Container(color: const Color(0xFFEFF4FF)),
                       errorBuilder: (_) =>
-                          _fallbackVisual(Icons.school_rounded),
-                    ),
-                    if (formation.hasPromo)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: _promoPill(formation.discountPercent!),
-                      ),
-                  ],
-                ),
-              ),
+                          _fallbackBanner(Icons.school_rounded),
+                    )
+                  : _fallbackBanner(Icons.school_rounded),
+            ),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: hasImage ? 8 : 12,
-                ),
+                padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    if (!hasImage) ...[
-                      _fallbackVisual(Icons.school_rounded),
-                      const SizedBox(height: 8),
-                    ],
-                    Text(
-                      formation.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: EdcColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                        height: 1.2,
-                      ),
+                    Column(
+                      children: [
+                        Text(
+                          formation.title,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: EdcColors.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          formation.duration,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: EdcColors.textMuted,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      formation.duration,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: EdcColors.textMuted,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Column(
                       children: [
                         if (formation.hasPromo) ...[
+                          _promoPill(formation.discountPercent!),
+                          const SizedBox(height: 3),
                           Text(
-                            '${_formatPrice(formation.originalPrice!)} ',
+                            '${_formatPrice(formation.originalPrice!)} FCFA',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: EdcColors.textMuted,
                               decoration: TextDecoration.lineThrough,
@@ -2903,24 +2892,18 @@ class _FormationGridCard extends StatelessWidget {
                             ),
                           ),
                         ],
-                        Flexible(
-                          child: Text(
-                            '${_formatPrice(formation.price)} FCFA',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: EdcColors.primaryBlue,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12.5,
-                            ),
+                        Text(
+                          '${_formatPrice(formation.price)} FCFA',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: EdcColors.primaryBlue,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
                           ),
                         ),
                       ],
                     ),
-                    if (!hasImage && formation.hasPromo)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: _promoPill(formation.discountPercent!),
-                      ),
                   ],
                 ),
               ),
@@ -2933,17 +2916,10 @@ class _FormationGridCard extends StatelessWidget {
 
   Widget _promoPill(int discountPercent) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: EdcColors.accentYellow,
         borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
       ),
       child: Text(
         '-$discountPercent% PROMO',
@@ -2956,14 +2932,31 @@ class _FormationGridCard extends StatelessWidget {
     );
   }
 
-  Widget _fallbackVisual(IconData iconData) {
-    return Center(
+  Widget _fallbackBanner(IconData iconData) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            EdcColors.primaryBlue.withValues(alpha: 0.12),
+            EdcColors.primaryBlue.withValues(alpha: 0.05),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      alignment: Alignment.center,
       child: Container(
-        width: 52,
-        height: 52,
+        width: 50,
+        height: 50,
         decoration: BoxDecoration(
-          color: EdcColors.primaryBlue.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(15),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: EdcColors.primaryBlue.withValues(alpha: 0.12),
+              blurRadius: 8,
+            ),
+          ],
         ),
         child: Icon(iconData, color: EdcColors.primaryBlue, size: 28),
       ),
@@ -2997,71 +2990,60 @@ class _ServiceGridCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (hasImage)
-              SizedBox(
-                height: 76,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    EdcCachedImage(
+            SizedBox(
+              height: 98,
+              child: hasImage
+                  ? EdcCachedImage(
                       url: imageUrl,
                       fit: BoxFit.cover,
                       alignment: Alignment.center,
                       cacheWidth: 480,
                       placeholder: Container(color: const Color(0xFFEFF4FF)),
-                      errorBuilder: (_) => _fallbackVisual(icon),
-                    ),
-                    if (service.hasPromo)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: _promoPill(service.discountPercent!),
-                      ),
-                  ],
-                ),
-              ),
+                      errorBuilder: (_) => _fallbackBanner(icon),
+                    )
+                  : _fallbackBanner(icon),
+            ),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: hasImage ? 8 : 12,
-                ),
+                padding: const EdgeInsets.fromLTRB(10, 9, 10, 8),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    if (!hasImage) ...[
-                      _fallbackVisual(icon),
-                      const SizedBox(height: 8),
-                    ],
-                    Text(
-                      service.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: EdcColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                        height: 1.2,
-                      ),
+                    Column(
+                      children: [
+                        Text(
+                          service.title,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: EdcColors.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          service.category.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: EdcColors.textMuted,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      service.category.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: EdcColors.textMuted,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Column(
                       children: [
                         if (service.hasPromo) ...[
+                          _promoPill(service.discountPercent!),
+                          const SizedBox(height: 3),
                           Text(
-                            '${_formatPrice(service.originalPrice!)} ',
+                            '${_formatPrice(service.originalPrice!)} FCFA',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: EdcColors.textMuted,
                               decoration: TextDecoration.lineThrough,
@@ -3069,26 +3051,20 @@ class _ServiceGridCard extends StatelessWidget {
                             ),
                           ),
                         ],
-                        Flexible(
-                          child: Text(
-                            service.price == null
-                                ? 'Sur devis'
-                                : '${_formatPrice(service.price!)} FCFA',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: EdcColors.primaryBlue,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12.5,
-                            ),
+                        Text(
+                          service.price == null
+                              ? 'Sur devis'
+                              : '${_formatPrice(service.price!)} FCFA',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: EdcColors.primaryBlue,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
                           ),
                         ),
                       ],
                     ),
-                    if (!hasImage && service.hasPromo)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: _promoPill(service.discountPercent!),
-                      ),
                   ],
                 ),
               ),
@@ -3101,17 +3077,10 @@ class _ServiceGridCard extends StatelessWidget {
 
   Widget _promoPill(int discountPercent) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: EdcColors.accentYellow,
         borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
       ),
       child: Text(
         '-$discountPercent% PROMO',
@@ -3124,14 +3093,31 @@ class _ServiceGridCard extends StatelessWidget {
     );
   }
 
-  Widget _fallbackVisual(IconData iconData) {
-    return Center(
+  Widget _fallbackBanner(IconData iconData) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            EdcColors.primaryBlue.withValues(alpha: 0.12),
+            EdcColors.primaryBlue.withValues(alpha: 0.05),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      alignment: Alignment.center,
       child: Container(
-        width: 52,
-        height: 52,
+        width: 50,
+        height: 50,
         decoration: BoxDecoration(
-          color: EdcColors.primaryBlue.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(15),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: EdcColors.primaryBlue.withValues(alpha: 0.12),
+              blurRadius: 8,
+            ),
+          ],
         ),
         child: Icon(iconData, color: EdcColors.primaryBlue, size: 28),
       ),
@@ -3373,60 +3359,65 @@ class _BannerSlideState extends State<_BannerSlide>
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (banner.hasDiscount)
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 6),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: EdcColors.accentYellow,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Text(
-                              'PROMO -${banner.discountPercent}%',
-                              style: const TextStyle(
-                                color: EdcColors.deepBlue,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 11,
+                    FractionallySizedBox(
+                      widthFactor: hasImage ? 0.62 : 1.0,
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (banner.hasDiscount)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: EdcColors.accentYellow,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(
+                                'PROMO -${banner.discountPercent}%',
+                                style: const TextStyle(
+                                  color: EdcColors.deepBlue,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 11,
+                                ),
                               ),
                             ),
-                          ),
-                        Text(
-                          banner.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
-                          ),
-                        ),
-                        if (banner.subtitle != null &&
-                            banner.subtitle!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              banner.subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                fontSize: 12.5,
-                              ),
+                          Text(
+                            banner.title,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              height: 1.18,
                             ),
                           ),
-                      ],
+                          if (banner.subtitle != null &&
+                              banner.subtitle!.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                banner.subtitle!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.92),
+                                  fontSize: 12,
+                                  height: 1.2,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                     Row(
                       children: [
@@ -3462,29 +3453,48 @@ class _BannerSlideState extends State<_BannerSlide>
                         if (banner.hasDiscount &&
                             banner.originalPrice != null &&
                             banner.discountedPrice != null) ...[
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
                           Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${_formatPrice(banner.originalPrice!)} F',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.72),
-                                    decoration: TextDecoration.lineThrough,
-                                    decorationColor: Colors.white,
-                                    fontSize: 11,
-                                  ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: EdcColors.deepBlue.withValues(
+                                  alpha: 0.78,
                                 ),
-                                Text(
-                                  '${_formatPrice(banner.discountedPrice!)} F',
-                                  style: const TextStyle(
-                                    color: EdcColors.accentYellow,
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 13.5,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${_formatPrice(banner.originalPrice!)} F',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.78,
+                                      ),
+                                      decoration: TextDecoration.lineThrough,
+                                      decorationColor: Colors.white,
+                                      fontSize: 10.5,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  Text(
+                                    '${_formatPrice(banner.discountedPrice!)} F',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: EdcColors.accentYellow,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
