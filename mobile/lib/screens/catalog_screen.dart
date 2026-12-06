@@ -290,6 +290,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         builder: (_) => ServiceRequestFormScreen(
           service: service,
           api: ServiceRequestsApi(),
+          allServices: _services,
         ),
       ),
     );
@@ -309,6 +310,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           api: FormationEnrollmentsApi(),
           isAuthenticated: widget.user != null,
           initialPhone: widget.user?.phone,
+          allFormations: _formations,
         ),
       ),
     );

@@ -6,6 +6,7 @@ import '../services/payment_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_cached_image.dart';
+import '../widgets/related_catalog_carousel.dart';
 import 'payment_screen.dart';
 
 class FormationDetailsScreen extends StatefulWidget {
@@ -16,6 +17,7 @@ class FormationDetailsScreen extends StatefulWidget {
     required this.isAuthenticated,
     this.initialPhone,
     this.paymentApi,
+    this.allFormations = const [],
   });
 
   final FormationListing formation;
@@ -23,6 +25,7 @@ class FormationDetailsScreen extends StatefulWidget {
   final bool isAuthenticated;
   final String? initialPhone;
   final PaymentApi? paymentApi;
+  final List<FormationListing> allFormations;
 
   @override
   State<FormationDetailsScreen> createState() => _FormationDetailsScreenState();
@@ -328,6 +331,25 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
                 fontSize: 12.5,
               ),
             ),
+            if (widget.allFormations.isNotEmpty)
+              RelatedFormationsCarousel(
+                currentFormation: formation,
+                allFormations: widget.allFormations,
+                onSelect: (selected) {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<bool>(
+                      builder: (_) => FormationDetailsScreen(
+                        formation: selected,
+                        api: widget.api,
+                        isAuthenticated: widget.isAuthenticated,
+                        initialPhone: widget.initialPhone,
+                        paymentApi: widget.paymentApi,
+                        allFormations: widget.allFormations,
+                      ),
+                    ),
+                  );
+                },
+              ),
           ],
         ),
       ),

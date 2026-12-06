@@ -6,16 +6,19 @@ import '../services/service_requests_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_cached_image.dart';
+import '../widgets/related_catalog_carousel.dart';
 
 class ServiceRequestFormScreen extends StatefulWidget {
   const ServiceRequestFormScreen({
     super.key,
     required this.service,
     required this.api,
+    this.allServices = const [],
   });
 
   final ServiceListing service;
   final ServiceRequestsApi api;
+  final List<ServiceListing> allServices;
 
   @override
   State<ServiceRequestFormScreen> createState() =>
@@ -392,6 +395,22 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
                 context,
               ).textTheme.labelMedium?.copyWith(color: EdcColors.textMuted),
             ),
+            if (widget.allServices.isNotEmpty)
+              RelatedServicesCarousel(
+                currentService: service,
+                allServices: widget.allServices,
+                onSelect: (selected) {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<bool>(
+                      builder: (_) => ServiceRequestFormScreen(
+                        service: selected,
+                        api: widget.api,
+                        allServices: widget.allServices,
+                      ),
+                    ),
+                  );
+                },
+              ),
           ],
         ),
       ),

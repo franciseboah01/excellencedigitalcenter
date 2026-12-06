@@ -2492,6 +2492,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           api: FormationEnrollmentsApi(),
           isAuthenticated: true,
           initialPhone: _currentUser.phone,
+          allFormations: _formations,
         ),
       ),
     );
@@ -2511,6 +2512,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         builder: (_) => ServiceRequestFormScreen(
           service: service,
           api: ServiceRequestsApi(),
+          allServices: _services,
         ),
       ),
     );
