@@ -88,6 +88,8 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final formation = widget.formation;
+    final imageUrl = formation.imageUrl;
+    final hasImage = imageUrl != null && imageUrl.isNotEmpty;
 
     return Scaffold(
       backgroundColor: EdcColors.background,
@@ -96,108 +98,140 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            if (formation.imageUrl != null && formation.imageUrl!.isNotEmpty) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: EdcCachedImage(
-                    url: formation.imageUrl!,
-                    fit: BoxFit.cover,
-                    alignment: Alignment.center,
-                    cacheWidth: 960,
-                    placeholder: Container(color: const Color(0xFFEFF4FF)),
-                    errorBuilder: (_) => const SizedBox.shrink(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                gradient: EdcColors.primaryGradient,
-                borderRadius: BorderRadius.circular(20),
-              ),
+            Card(
+              clipBehavior: Clip.antiAlias,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: EdcColors.accentYellow,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      formation.module.name,
-                      style: const TextStyle(
-                        color: EdcColors.deepBlue,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    formation.title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      if (formation.hasPromo) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          margin: const EdgeInsets.only(right: 8),
-                          decoration: BoxDecoration(
-                            color: EdcColors.accentYellow,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '-${formation.discountPercent}%',
-                            style: const TextStyle(
-                              color: EdcColors.deepBlue,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 12,
+                  SizedBox(
+                    height: 170,
+                    child: hasImage
+                        ? EdcCachedImage(
+                            url: imageUrl,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            cacheWidth: 960,
+                            placeholder: Container(
+                              color: const Color(0xFFEFF4FF),
                             ),
-                          ),
+                            errorBuilder: (_) => _buildFallbackHeader(),
+                          )
+                        : _buildFallbackHeader(),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: EdcColors.primaryBlue.withValues(
+                                  alpha: 0.1,
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                formation.module.name,
+                                style: const TextStyle(
+                                  color: EdcColors.primaryBlue,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            if (formation.hasPromo)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: EdcColors.accentYellow,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '-${formation.discountPercent}% PROMO',
+                                  style: const TextStyle(
+                                    color: EdcColors.deepBlue,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
+                        const SizedBox(height: 10),
                         Text(
-                          '${_formatPrice(formation.originalPrice!)} FCFA',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.7),
-                            decoration: TextDecoration.lineThrough,
-                            decorationColor: Colors.white,
-                            fontSize: 13,
-                          ),
+                          formation.title,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                color: EdcColors.deepBlue,
+                                fontWeight: FontWeight.w800,
+                                height: 1.2,
+                              ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(height: 10),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Icon(
+                              Icons.schedule_outlined,
+                              size: 16,
+                              color: EdcColors.textMuted,
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                formation.duration,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: EdcColors.textMuted,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (formation.hasPromo)
+                                  Text(
+                                    '${_formatPrice(formation.originalPrice!)} FCFA',
+                                    style: const TextStyle(
+                                      color: EdcColors.textMuted,
+                                      decoration: TextDecoration.lineThrough,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                Text(
+                                  '${_formatPrice(formation.price)} FCFA',
+                                  style: const TextStyle(
+                                    color: EdcColors.primaryBlue,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ],
-                      Expanded(
-                        child: Text(
-                          'Durée : ${formation.duration} · ${_formatPrice(formation.price)} FCFA',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.95),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -295,6 +329,26 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFallbackHeader() {
+    return Container(
+      decoration: const BoxDecoration(gradient: EdcColors.primaryGradient),
+      alignment: Alignment.center,
+      child: Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: const Icon(
+          Icons.school_rounded,
+          color: EdcColors.accentYellow,
+          size: 36,
         ),
       ),
     );

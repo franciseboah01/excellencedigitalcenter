@@ -75,7 +75,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Développement web'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('enroll-formation-button')));
+    final enrollButton = find.byKey(const Key('enroll-formation-button'));
+    await tester.scrollUntilVisible(enrollButton, 200);
+    await tester.pumpAndSettle();
+    await tester.tap(enrollButton);
     await tester.pumpAndSettle();
 
     expect(submittedRequest?.method, 'POST');
