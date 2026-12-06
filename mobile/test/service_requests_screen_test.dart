@@ -58,7 +58,14 @@ void main() {
       find.byKey(const Key('service-request-description-field')),
       'Je souhaite créer un site vitrine.',
     );
-    await tester.tap(find.byKey(const Key('submit-service-request-button')));
+    final submitBtn = find.byKey(const Key('submit-service-request-button'));
+    await tester.scrollUntilVisible(
+      submitBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(submitBtn);
     await tester.pumpAndSettle();
 
     expect(find.text('Ouvrir'), findsOneWidget);
@@ -87,7 +94,14 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const Key('submit-service-request-button')));
+    final submitBtn = find.byKey(const Key('submit-service-request-button'));
+    await tester.scrollUntilVisible(
+      submitBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(submitBtn);
     await tester.pumpAndSettle();
     expect(find.text('Décrivez votre besoin.'), findsOneWidget);
 
@@ -95,7 +109,13 @@ void main() {
       find.byKey(const Key('service-request-description-field')),
       'Trop peu',
     );
-    await tester.tap(find.byKey(const Key('submit-service-request-button')));
+    await tester.scrollUntilVisible(
+      submitBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(submitBtn);
     await tester.pumpAndSettle();
 
     expect(

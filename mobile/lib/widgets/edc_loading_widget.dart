@@ -167,6 +167,20 @@ class EdcAnimatedLoader extends StatelessWidget {
   }
 }
 
+/// Détecte si un message d'erreur correspond à un problème de connexion internet / réseau.
+bool isEdcOfflineError(String? message) {
+  if (message == null || message.trim().isEmpty) return false;
+  final lower = message.toLowerCase();
+  return lower.contains('connexion') ||
+      lower.contains('internet') ||
+      lower.contains('réseau') ||
+      lower.contains('reseau') ||
+      lower.contains('joindre') ||
+      lower.contains('hors ligne') ||
+      lower.contains('socket') ||
+      lower.contains('timeout');
+}
+
 /// État hors connexion animé avec les lettres EDC + bouton Réessayer.
 class EdcOfflineState extends StatelessWidget {
   const EdcOfflineState({

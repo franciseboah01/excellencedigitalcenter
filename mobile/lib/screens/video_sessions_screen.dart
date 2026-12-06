@@ -5,6 +5,7 @@ import '../models/video_session_item.dart';
 import '../services/token_storage.dart';
 import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_loading_widget.dart';
 
 class VideoSessionsScreen extends StatefulWidget {
   const VideoSessionsScreen({
@@ -154,6 +155,12 @@ class _VideoSessionsScreenState extends State<VideoSessionsScreen> {
   }
 
   Widget _buildError() {
+    if (isEdcOfflineError(_errorMessage)) {
+      return EdcOfflineState(
+        onRetry: _loadSessions,
+        subtitle: _errorMessage!,
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),

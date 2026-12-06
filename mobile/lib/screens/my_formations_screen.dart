@@ -10,6 +10,7 @@ import '../services/formation_enrollments_api.dart';
 import '../services/payment_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_loading_widget.dart';
 import 'catalog_screen.dart';
 import 'course_content_screen.dart';
 import 'formation_details_screen.dart';
@@ -308,6 +309,13 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
   }
 
   Widget _buildError() {
+    if (isEdcOfflineError(_errorMessage)) {
+      return EdcOfflineState(
+        onRetry: _loadEnrollments,
+        subtitle: _errorMessage!,
+        retryButtonKey: const Key('my-formations-retry-button'),
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),

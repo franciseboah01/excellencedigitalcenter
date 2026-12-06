@@ -7,6 +7,7 @@ import '../models/quiz_models.dart';
 import '../services/quiz_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_loading_widget.dart';
 
 class QuizScreen extends StatefulWidget {
   const QuizScreen({
@@ -211,6 +212,12 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   Widget _buildError() {
+    if (isEdcOfflineError(_errorMessage)) {
+      return EdcOfflineState(
+        onRetry: _loadQuiz,
+        subtitle: _errorMessage!,
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),

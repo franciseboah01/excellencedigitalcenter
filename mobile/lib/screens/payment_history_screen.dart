@@ -5,6 +5,7 @@ import '../models/payment_models.dart';
 import '../services/payment_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_loading_widget.dart';
 
 class PaymentHistoryScreen extends StatefulWidget {
   const PaymentHistoryScreen({super.key, required this.api});
@@ -64,23 +65,28 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_errorMessage!, textAlign: TextAlign.center),
-                    const SizedBox(height: 14),
-                    OutlinedButton.icon(
-                      onPressed: _loadPayments,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Réessayer'),
+          ? (isEdcOfflineError(_errorMessage)
+                ? EdcOfflineState(
+                    onRetry: _loadPayments,
+                    subtitle: _errorMessage!,
+                  )
+                : Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_errorMessage!, textAlign: TextAlign.center),
+                          const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            onPressed: _loadPayments,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Réessayer'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            )
+                  ))
           : _payments.isEmpty
           ? const Center(
               child: Padding(

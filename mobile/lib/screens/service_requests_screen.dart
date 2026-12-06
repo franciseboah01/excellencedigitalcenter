@@ -10,6 +10,7 @@ import '../services/payment_api.dart';
 import '../services/service_requests_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_loading_widget.dart';
 import 'catalog_screen.dart';
 import 'payment_screen.dart';
 import 'service_request_form_screen.dart';
@@ -306,6 +307,13 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
   }
 
   Widget _buildError() {
+    if (isEdcOfflineError(_errorMessage)) {
+      return EdcOfflineState(
+        onRetry: _loadRequests,
+        subtitle: _errorMessage!,
+        retryButtonKey: const Key('service-requests-retry-button'),
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),

@@ -5,6 +5,7 @@ import '../models/quiz_models.dart';
 import '../services/quiz_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_loading_widget.dart';
 
 class CertificatesScreen extends StatefulWidget {
   const CertificatesScreen({super.key, required this.api});
@@ -76,23 +77,28 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_errorMessage!, textAlign: TextAlign.center),
-                    const SizedBox(height: 14),
-                    OutlinedButton.icon(
-                      onPressed: _loadCertificates,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Réessayer'),
+          ? (isEdcOfflineError(_errorMessage)
+                ? EdcOfflineState(
+                    onRetry: _loadCertificates,
+                    subtitle: _errorMessage!,
+                  )
+                : Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_errorMessage!, textAlign: TextAlign.center),
+                          const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            onPressed: _loadCertificates,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Réessayer'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
-              ),
-            )
+                  ))
           : _certificates.isEmpty
           ? Center(
               child: Padding(

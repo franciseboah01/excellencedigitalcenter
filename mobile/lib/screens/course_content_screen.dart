@@ -7,6 +7,7 @@ import '../services/quiz_api.dart';
 import '../services/token_storage.dart';
 import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
+import '../widgets/edc_loading_widget.dart';
 import '../widgets/edc_youtube_player.dart';
 import 'course_reader_screen.dart';
 import 'file_viewer_screen.dart';
@@ -195,6 +196,12 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
   }
 
   Widget _buildError() {
+    if (isEdcOfflineError(_errorMessage)) {
+      return EdcOfflineState(
+        onRetry: _loadCourse,
+        subtitle: _errorMessage!,
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),

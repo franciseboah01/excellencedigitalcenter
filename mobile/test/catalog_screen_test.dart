@@ -38,7 +38,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Détail de la formation'), findsOneWidget);
-    expect(find.text('Se connecter pour s’inscrire'), findsOneWidget);
+    final loginCta = find.text('Se connecter pour s’inscrire');
+    await tester.scrollUntilVisible(loginCta, 200);
+    await tester.pumpAndSettle();
+    expect(loginCta, findsOneWidget);
   });
 
   testWidgets('shows an empty state when the catalog has no listings', (

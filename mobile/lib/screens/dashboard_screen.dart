@@ -66,6 +66,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<FormationEnrollment> _enrollments = [];
   ContactInfo _contactInfo = const ContactInfo();
   String? _catalogError;
+  String? _coursesError;
   bool _isLoadingCatalog = true;
   bool _isLoadingCourses = false;
   int? _selectedFormationModuleId;
@@ -205,17 +206,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _loadEnrollmentsSafely() async {
     if (!mounted) return;
-    setState(() => _isLoadingCourses = true);
+    setState(() {
+      _isLoadingCourses = true;
+      _coursesError = null;
+    });
     try {
       final list = await FormationEnrollmentsApi().fetchMine();
       if (!mounted) return;
       setState(() {
         _enrollments = list;
         _isLoadingCourses = false;
+        _coursesError = null;
+      });
+    } on FormationEnrollmentApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingCourses = false;
+        _coursesError = error.message;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _isLoadingCourses = false);
+      setState(() {
+        _isLoadingCourses = false;
+        _coursesError = 'Vérifiez votre connexion internet puis réessayez.';
+      });
     }
   }
 
@@ -306,11 +320,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: IndexedStack(
         index: _selectedTab,
         children: [
-          _buildHomeTab(context),
-          _buildFormationsTab(context),
-          _buildServicesTab(context),
-          _buildMyCoursesTab(context),
-          _buildProfileTab(context),
+          TickerMode(enabled: _selectedTab == 0, child: _buildHomeTab(context)),
+          TickerMode(
+            enabled: _selectedTab == 1,
+            child: _buildFormationsTab(context),
+          ),
+          TickerMode(
+            enabled: _selectedTab == 2,
+            child: _buildServicesTab(context),
+          ),
+          TickerMode(
+            enabled: _selectedTab == 3,
+            child: _buildMyCoursesTab(context),
+          ),
+          TickerMode(
+            enabled: _selectedTab == 4,
+            child: _buildProfileTab(context),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -1124,6 +1150,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return const EdcAnimatedLoader(message: 'Chargement de vos cours...');
     }
 
+    if (_coursesError != null && _enrollments.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _loadEnrollmentsSafely,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            EdcOfflineState(
+              onRetry: _loadEnrollmentsSafely,
+              subtitle: _coursesError!,
+            ),
+          ],
+        ),
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: _loadEnrollmentsSafely,
       child: ListView(
@@ -1432,6 +1473,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildAnnouncementsList() {
+    if (_catalogError != null && _announcements.isEmpty) {
+      return EdcOfflineState(
+        onRetry: _loadCatalogSummary,
+        subtitle: _catalogError!,
+      );
+    }
     if (_announcements.isEmpty) {
       return Card(
         child: Padding(
@@ -1563,6 +1610,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildNotificationsList({VoidCallback? onAfterTap}) {
+    if (_catalogError != null && _notifications.isEmpty) {
+      return EdcOfflineState(
+        onRetry: _loadCatalogSummary,
+        subtitle: _catalogError!,
+      );
+    }
     if (_notifications.isEmpty) {
       return Card(
         child: Padding(
