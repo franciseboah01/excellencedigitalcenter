@@ -3241,7 +3241,7 @@ class _DynamicBannerCarouselState extends State<_DynamicBannerCarousel> {
     return Column(
       children: [
         SizedBox(
-          height: 178,
+          height: 204,
           child: PageView.builder(
             controller: _controller,
             allowImplicitScrolling: true,
@@ -3345,7 +3345,7 @@ class _BannerSlideState extends State<_BannerSlide>
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3358,7 +3358,7 @@ class _BannerSlideState extends State<_BannerSlide>
                         children: [
                           if (banner.hasDiscount)
                             Container(
-                              margin: const EdgeInsets.only(bottom: 6),
+                              margin: const EdgeInsets.only(bottom: 5),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 3,
@@ -3382,9 +3382,9 @@ class _BannerSlideState extends State<_BannerSlide>
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 15.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w800,
-                              height: 1.18,
+                              height: 1.15,
                             ),
                           ),
                           if (banner.subtitle != null &&
@@ -3393,12 +3393,12 @@ class _BannerSlideState extends State<_BannerSlide>
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
                                 banner.subtitle!,
-                                maxLines: 2,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.92),
-                                  fontSize: 12,
-                                  height: 1.2,
+                                  fontSize: 11.5,
+                                  height: 1.15,
                                 ),
                               ),
                             ),
