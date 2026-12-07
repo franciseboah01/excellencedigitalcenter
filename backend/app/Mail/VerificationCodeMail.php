@@ -21,9 +21,11 @@ class VerificationCodeMail extends Mailable
 
     public function envelope(): Envelope
     {
-        $subject = $this->purpose === AuthVerificationCode::PURPOSE_PASSWORD_RESET
-            ? 'Code de réinitialisation de mot de passe — EDC'
-            : 'Vérification de votre adresse e-mail — EDC';
+        $subject = match ($this->purpose) {
+            AuthVerificationCode::PURPOSE_PASSWORD_RESET => 'Code de réinitialisation de mot de passe — EDC',
+            AuthVerificationCode::PURPOSE_ADMIN_LOGIN => 'Code de connexion Administration / Formateur — EDC',
+            default => 'Vérification de votre adresse e-mail — EDC',
+        };
 
         return new Envelope(subject: $subject);
     }
@@ -34,6 +36,7 @@ class VerificationCodeMail extends Mailable
             view: 'emails.verification-code',
             with: [
                 'isPasswordReset' => $this->purpose === AuthVerificationCode::PURPOSE_PASSWORD_RESET,
+                'isAdminLogin' => $this->purpose === AuthVerificationCode::PURPOSE_ADMIN_LOGIN,
             ],
         );
     }

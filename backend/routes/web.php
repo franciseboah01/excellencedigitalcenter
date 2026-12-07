@@ -63,6 +63,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::post('/login', [AdminSessionController::class, 'store'])
         ->middleware('throttle:5,1')
         ->name('login.store');
+    Route::get('/verification-otp', [AdminSessionController::class, 'showOtpForm'])
+        ->name('otp.show');
+    Route::post('/verification-otp', [AdminSessionController::class, 'verifyOtp'])
+        ->middleware('throttle:5,1')
+        ->name('otp.verify');
+    Route::post('/verification-otp/renvoyer', [AdminSessionController::class, 'resendOtp'])
+        ->middleware('throttle:3,1')
+        ->name('otp.resend');
 
     Route::get('/2fa/verification', [TwoFactorController::class, 'showChallenge'])
         ->name('two-factor.challenge');

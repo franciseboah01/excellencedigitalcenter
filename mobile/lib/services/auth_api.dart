@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/authenticated_user.dart';
+import '../models/legal_document.dart';
 import 'token_storage.dart';
 
 class ApiException implements Exception {
@@ -106,6 +107,19 @@ class AuthApi {
       }
 
       rethrow;
+    }
+  }
+
+  Future<LegalBundle> fetchLegalDocuments() async {
+    try {
+      final response = await _request('GET', '/legal');
+      final data = response['data'];
+      if (data is Map<String, dynamic>) {
+        return LegalBundle.fromJson(data);
+      }
+      return LegalBundle.fallback;
+    } catch (_) {
+      return LegalBundle.fallback;
     }
   }
 

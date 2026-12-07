@@ -27,6 +27,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | OTP de connexion par e-mail (code à 6 chiffres) pour /admin & Formateurs
+    |--------------------------------------------------------------------------
+    | Activé par défaut en production (mettre ADMIN_LOGIN_OTP_ENABLED=false pour désactiver).
+    */
+    'admin_login_otp_enabled' => (bool) env('ADMIN_LOGIN_OTP_ENABLED', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Nombre maximal de jetons Sanctum actifs par utilisateur
     |--------------------------------------------------------------------------
     */

@@ -15,7 +15,12 @@
         <tr>
             <td style="padding:28px 24px;">
                 <p style="margin:0 0 14px;font-size:15px;">Bonjour {{ $recipientName }},</p>
-                @if ($isPasswordReset)
+                @if (! empty($isAdminLogin))
+                    <p style="margin:0 0 18px;font-size:14px;line-height:1.5;color:#334155;">
+                        Une connexion à votre espace <strong>Administration / Formateur EDC</strong> est en cours.
+                        Saisissez ce code à 6 chiffres pour valider votre connexion :
+                    </p>
+                @elseif ($isPasswordReset)
                     <p style="margin:0 0 18px;font-size:14px;line-height:1.5;color:#334155;">
                         Vous avez demandé la réinitialisation du mot de passe de votre compte EDC.
                         Saisissez le code ci-dessous dans l’application mobile :
@@ -32,7 +37,7 @@
                 </div>
 
                 <p style="margin:0 0 12px;font-size:13px;color:#64748b;">
-                    Ce code est valable pendant <strong>60 minutes</strong>.
+                    Ce code est valable pendant <strong>{{ ! empty($isAdminLogin) ? '15 minutes' : '60 minutes' }}</strong>.
                 </p>
                 <p style="margin:0;font-size:12px;color:#94a3b8;">
                     Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer cet e-mail en toute sécurité.

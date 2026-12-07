@@ -22,6 +22,8 @@ class AuthVerificationCode extends Model
 
     public const PURPOSE_PASSWORD_RESET = 'password_reset';
 
+    public const PURPOSE_ADMIN_LOGIN = 'admin_login_otp';
+
     public const MAX_ATTEMPTS = 5;
 
     public const DEFAULT_TTL_MINUTES = 15;
