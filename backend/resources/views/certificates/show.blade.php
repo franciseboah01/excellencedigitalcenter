@@ -184,51 +184,56 @@
             color: #0b2458;
         }
 
-        /* Bas gauche : Date & Code alignés sur le 1er trait du bas */
-        .footer-left {
+        /* Bas gauche & droite : valeur juste AU-DESSUS du trait (82.3%), libellé juste EN DESSOUS (83.6%) */
+        .sig-top-left,
+        .sig-bottom-left {
             position: absolute;
-            left: 19%;
-            width: 23%;
-            top: 76.5%;
+            left: 19.3%;
+            width: 22%;
             text-align: center;
             font-family: "Segoe UI", system-ui, sans-serif;
         }
-        .footer-right {
+        .sig-top-right,
+        .sig-bottom-right {
             position: absolute;
-            left: 58.5%;
-            width: 23%;
-            top: 76.5%;
+            left: 59.2%;
+            width: 22%;
             text-align: center;
             font-family: "Segoe UI", system-ui, sans-serif;
+        }
+        .sig-top-left,
+        .sig-top-right {
+            bottom: 19%;
+        }
+        .sig-bottom-left,
+        .sig-bottom-right {
+            top: 83.6%;
         }
         .sig-value {
-            font-size: clamp(9px, 1.15vw, 13.5px);
+            font-size: clamp(8.5px, 1.05vw, 12.5px);
             font-weight: 800;
             color: #0b2458;
-            margin-bottom: 10%;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            line-height: 1.25;
         }
         .sig-label {
-            font-size: clamp(7.5px, 0.9vw, 11px);
+            font-size: clamp(7.5px, 0.88vw, 10.5px);
             color: #475569;
             font-weight: 600;
             line-height: 1.3;
         }
 
-        /* QR code discret dans le coin inférieur droit à l'intérieur du cadre */
+        /* QR code discret dans l'espace blanc au-dessus de l'ornement inférieur droit */
         .qr-corner {
             position: absolute;
-            right: 8.5%;
-            bottom: 9.5%;
+            right: 9.6%;
+            bottom: 13.8%;
             text-align: center;
             font-family: "Segoe UI", system-ui, sans-serif;
         }
         .qr-corner img {
             display: block;
-            width: clamp(42px, 6.2vw, 72px);
-            height: clamp(42px, 6.2vw, 72px);
+            width: clamp(38px, 5.2vw, 58px);
+            height: clamp(38px, 5.2vw, 58px);
             background: #ffffff;
             padding: 3px;
             border: 1px solid #cbd5e1;
@@ -237,7 +242,7 @@
         }
         .qr-corner span {
             display: block;
-            font-size: clamp(6.5px, 0.72vw, 9px);
+            font-size: clamp(6.5px, 0.72vw, 8.5px);
             color: #475569;
             font-weight: 700;
         }
@@ -268,10 +273,10 @@
             .formation-intro { font-size: 13px; }
             .formation-title { font-size: 21px; }
             .formation-meta { font-size: 12px; }
-            .sig-value { font-size: 13px; }
-            .sig-label { font-size: 10.5px; }
-            .qr-corner img { width: 68px; height: 68px; }
-            .qr-corner span { font-size: 8.5px; }
+            .sig-value { font-size: 11.5px; }
+            .sig-label { font-size: 10px; }
+            .qr-corner img { width: 56px; height: 56px; }
+            .qr-corner span { font-size: 8px; }
         }
     </style>
 </head>
@@ -312,21 +317,25 @@
                 </p>
             </section>
 
-            <div class="footer-left">
+            <div class="sig-top-left">
                 <div class="sig-value">
                     {{ $certificate->issued_at?->format('d/m/Y') }}
                     @if ($settings['city'])
                         · {{ $settings['city'] }}
                     @endif
                 </div>
+            </div>
+            <div class="sig-bottom-left">
                 <div class="sig-label">
                     Date de délivrance<br>
                     <strong>{{ $certificate->certificate_code }}</strong>
                 </div>
             </div>
 
-            <div class="footer-right">
+            <div class="sig-top-right">
                 <div class="sig-value">{{ $settings['signatory_name'] }}</div>
+            </div>
+            <div class="sig-bottom-right">
                 <div class="sig-label">
                     {{ $settings['signatory_role'] ?: 'Direction pédagogique' }}
                 </div>
