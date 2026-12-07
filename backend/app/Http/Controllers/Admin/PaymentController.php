@@ -8,9 +8,9 @@ use App\Models\AuditLog;
 use App\Models\Certificate;
 use App\Models\Formation;
 use App\Models\FormationPayment;
-use App\Models\QuizAttempt;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\FormationQuizProgressService;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -213,23 +213,19 @@ class PaymentController extends Controller
 
             $dispatcher->notifyUser($client, 'Paiement validé', $body, 'formation');
 
-            // Si la formation est maintenant soldée et le quiz déjà réussi -> délivrer le certificat automatiquement !
+            // Si la formation est maintenant soldée et tous les quiz actifs sont réussis -> délivrer le certificat automatiquement !
             if ($summary['is_fully_paid'] && AppSetting::certificateSettings()['auto_issue']) {
-                $passedAttempt = QuizAttempt::query()
-                    ->where('user_id', $client->id)
-                    ->where('passed', true)
-                    ->whereHas('quiz', fn ($q) => $q->where('formation_id', $enrollment->formation_id))
-                    ->latest('id')
-                    ->first();
+                $progress = app(FormationQuizProgressService::class)
+                    ->evaluate($client, (int) $enrollment->formation_id);
 
-                if ($passedAttempt !== null) {
+                if ($progress['all_passed'] && $progress['latest_passing_attempt'] !== null) {
                     $certificate = Certificate::query()->firstOrCreate(
                         [
                             'user_id' => $client->id,
                             'formation_id' => $enrollment->formation_id,
                         ],
                         [
-                            'quiz_attempt_id' => $passedAttempt->id,
+                            'quiz_attempt_id' => $progress['latest_passing_attempt']->id,
                             'certificate_code' => Certificate::generateCode(),
                             'issued_at' => now(),
                         ],
@@ -239,7 +235,7 @@ class PaymentController extends Controller
                         $dispatcher->notifyUser(
                             $client,
                             'Certificat EDC débloqué !',
-                            "Votre formation « {$title} » est soldée et votre quiz est réussi : votre certificat officiel est maintenant disponible.",
+                            "Votre formation « {$title} » est soldée et vos quiz sont réussis : votre certificat officiel est maintenant disponible.",
                             'formation',
                             route('certificates.show', ['code' => $certificate->certificate_code]),
                         );

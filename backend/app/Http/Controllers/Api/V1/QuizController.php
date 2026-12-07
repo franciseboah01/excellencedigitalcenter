@@ -9,12 +9,17 @@ use App\Models\Formation;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\QuizQuestion;
+use App\Services\FormationQuizProgressService;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class QuizController extends Controller
 {
+    public function __construct(
+        private readonly FormationQuizProgressService $progressService,
+    ) {}
+
     public function showForFormation(Request $request, Formation $formation): JsonResponse
     {
         $accessError = $this->checkAccess($request, $formation);
@@ -55,15 +60,25 @@ class QuizController extends Controller
             ->groupBy('quiz_id');
 
         $latestAttempt = $attemptsByQuiz->get($quiz->id)?->first();
+        $quizSettings = AppSetting::quizSettings();
+        $currentQuizAttempts = $attemptsByQuiz->get($quiz->id);
+        $hasPassedCurrent = $currentQuizAttempts?->contains('passed', true) ?? false;
+        $attemptsUsedCurrent = $currentQuizAttempts?->count() ?? 0;
+        $canRetryCurrent = ! $hasPassedCurrent
+            && ($quizSettings['max_attempts'] === 0 || $attemptsUsedCurrent < $quizSettings['max_attempts']);
+
+        $progress = $this->progressService->evaluate($request->user(), $formation->id);
 
         $certificate = Certificate::query()
             ->where('user_id', $request->user()->id)
             ->where('formation_id', $formation->id)
             ->first();
 
-        $availableQuizzes = $quizzes->map(function (Quiz $item) use ($attemptsByQuiz): array {
+        $availableQuizzes = $quizzes->map(function (Quiz $item) use ($attemptsByQuiz, $quizSettings): array {
             $itemAttempts = $attemptsByQuiz->get($item->id);
             $latest = $itemAttempts?->first();
+            $itemPassed = $itemAttempts?->contains('passed', true) ?? false;
+            $attemptsCount = $itemAttempts?->count() ?? 0;
 
             return [
                 'id' => $item->id,
@@ -72,7 +87,10 @@ class QuizController extends Controller
                 'duration_minutes' => $item->duration_minutes,
                 'passing_score' => $item->passing_score,
                 'questions_count' => $item->questions->count(),
-                'passed' => $itemAttempts?->contains('passed', true) ?? false,
+                'passed' => $itemPassed,
+                'attempts_count' => $attemptsCount,
+                'can_retry' => ! $itemPassed
+                    && ($quizSettings['max_attempts'] === 0 || $attemptsCount < $quizSettings['max_attempts']),
                 'best_score' => $itemAttempts !== null && $itemAttempts->isNotEmpty()
                     ? (int) $itemAttempts->max('score')
                     : null,
@@ -95,6 +113,12 @@ class QuizController extends Controller
                 'description' => $quiz->description,
                 'duration_minutes' => $quiz->duration_minutes,
                 'passing_score' => $quiz->passing_score,
+                'passed' => $hasPassedCurrent,
+                'has_passed' => $hasPassedCurrent,
+                'can_retry' => $canRetryCurrent,
+                'passed_quizzes_count' => $progress['passed_quizzes'],
+                'total_quizzes_count' => $progress['total_quizzes'],
+                'remaining_quizzes_count' => $progress['remaining_quizzes'],
                 'questions' => $quiz->questions->map(fn (QuizQuestion $question): array => [
                     'id' => $question->id,
                     'question' => $question->question,
@@ -104,8 +128,16 @@ class QuizController extends Controller
                     'score' => $latestAttempt->score,
                     'correct_count' => $latestAttempt->correct_count,
                     'total_questions' => $latestAttempt->total_questions,
+                    'passing_score' => $quiz->passing_score,
                     'passed' => $latestAttempt->passed,
                     'completed_at' => $latestAttempt->completed_at?->toIso8601String(),
+                    'can_retry' => $canRetryCurrent,
+                    'passed_quizzes_count' => $progress['passed_quizzes'],
+                    'total_quizzes_count' => $progress['total_quizzes'],
+                    'remaining_quizzes_count' => $progress['remaining_quizzes'],
+                    'overall_score' => $progress['weighted_score'],
+                    'weighted_score' => $progress['weighted_score'],
+                    'review' => $this->progressService->buildReview($quiz, $latestAttempt),
                 ] : null,
                 'certificate' => $certificate !== null ? $this->serializeCertificate($certificate, $formation) : null,
                 'available_quizzes' => $availableQuizzes,
@@ -138,6 +170,12 @@ class QuizController extends Controller
             ->orderByDesc('completed_at')
             ->orderByDesc('id')
             ->get();
+
+        if ($previousAttempts->contains('passed', true)) {
+            return response()->json([
+                'message' => 'Vous avez déjà réussi ce quiz. Consultez votre résultat et votre correction.',
+            ], 422);
+        }
 
         if ($quizSettings['max_attempts'] > 0 && $previousAttempts->count() >= $quizSettings['max_attempts']) {
             return response()->json([
@@ -204,12 +242,20 @@ class QuizController extends Controller
         $paymentSummary = $enrollment?->paymentSummary();
         $isFullyPaid = $paymentSummary['is_fully_paid'] ?? false;
 
+        $progress = $this->progressService->evaluate($request->user(), $quiz->formation->id);
         $certSettings = AppSetting::certificateSettings();
-        $certificate = null;
+        $certificate = Certificate::query()
+            ->where('user_id', $request->user()->id)
+            ->where('formation_id', $quiz->formation->id)
+            ->first();
         $certificateBlockedReason = null;
 
-        if ($passed && $certSettings['auto_issue']) {
-            if ($isFullyPaid) {
+        if ($passed && $certSettings['auto_issue'] && $certificate === null) {
+            if (! $progress['all_passed']) {
+                $certificateBlockedReason = 'quiz_incomplets';
+            } elseif (! $isFullyPaid) {
+                $certificateBlockedReason = 'paiement_incomplet';
+            } else {
                 $certificate = Certificate::query()->firstOrCreate(
                     [
                         'user_id' => $request->user()->id,
@@ -223,18 +269,21 @@ class QuizController extends Controller
                 );
 
                 if ($certificate->wasRecentlyCreated) {
+                    $finalScore = $progress['weighted_score'] ?? $score;
                     $dispatcher->notifyUser(
                         $request->user(),
                         'Certificat EDC obtenu !',
-                        "Félicitations ! Vous avez réussi le quiz « {$quiz->title} » avec {$score}% et obtenu votre certificat pour « {$quiz->formation->title} ».",
+                        "Félicitations ! Vous avez validé l’ensemble des quiz de « {$quiz->formation->title} » avec {$finalScore}% et obtenu votre certificat officiel.",
                         'formation',
                         route('certificates.show', ['code' => $certificate->certificate_code]),
                     );
                 }
-            } else {
-                $certificateBlockedReason = 'paiement_incomplet';
             }
         }
+
+        $attemptsUsed = $previousAttempts->count() + 1;
+        $canRetry = ! $passed
+            && ($quizSettings['max_attempts'] === 0 || $attemptsUsed < $quizSettings['max_attempts']);
 
         return response()->json([
             'data' => [
@@ -243,7 +292,14 @@ class QuizController extends Controller
                 'total_questions' => $totalQuestions,
                 'passing_score' => $quiz->passing_score,
                 'passed' => $passed,
+                'can_retry' => $canRetry,
                 'completed_at' => $attempt->completed_at?->toIso8601String(),
+                'passed_quizzes_count' => $progress['passed_quizzes'],
+                'total_quizzes_count' => $progress['total_quizzes'],
+                'remaining_quizzes_count' => $progress['remaining_quizzes'],
+                'overall_score' => $progress['weighted_score'],
+                'weighted_score' => $progress['weighted_score'],
+                'review' => $this->progressService->buildReview($quiz, $attempt),
                 'certificate' => $certificate !== null ? $this->serializeCertificate($certificate, $quiz->formation) : null,
                 'certificate_blocked_reason' => $certificateBlockedReason,
                 'remaining_amount' => $paymentSummary['remaining_amount'] ?? 0,

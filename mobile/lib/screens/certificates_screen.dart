@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/quiz_models.dart';
 import '../services/quiz_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_loading_widget.dart';
+import 'certificate_viewer_screen.dart';
 
 class CertificatesScreen extends StatefulWidget {
   const CertificatesScreen({super.key, required this.api});
@@ -57,16 +57,16 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     }
   }
 
-  Future<void> _openCertificate(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible d’ouvrir le certificat.')),
-      );
-    }
+  Future<void> _openCertificate(CertificateItem cert) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CertificateViewerScreen(
+          printableUrl: cert.printableUrl,
+          certificateCode: cert.certificateCode,
+          formationTitle: cert.formationTitle,
+        ),
+      ),
+    );
   }
 
   @override
@@ -207,10 +207,12 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                           ],
                           const SizedBox(height: 14),
                           ElevatedButton.icon(
-                            onPressed: () =>
-                                _openCertificate(cert.printableUrl),
-                            icon: const Icon(Icons.open_in_new, size: 18),
-                            label: const Text('Ouvrir / Télécharger (PDF)'),
+                            onPressed: () => _openCertificate(cert),
+                            icon: const Icon(
+                              Icons.workspace_premium_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Voir le certificat (Paysage)'),
                           ),
                         ],
                       ),

@@ -5,22 +5,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Certificat · {{ $certificate->certificate_code }} · EDC</title>
     <style>
-        * { box-sizing: border-box; }
-        body {
+        @page {
+            size: A4 landscape;
             margin: 0;
-            padding: 28px 16px;
-            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-            background: #eef3fb;
-            color: #0f172a;
+        }
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: "Georgia", "Times New Roman", serif;
+            background: #0f172a;
+            color: #102a5c;
+        }
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 18px 14px 28px;
+        }
+        body.embedded {
+            padding: 0;
+            background: #0b1220;
+            overflow: hidden;
         }
         .toolbar {
-            max-width: 960px;
-            margin: 0 auto 16px;
+            width: min(1123px, 100%);
+            margin: 0 auto 14px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 12px;
             flex-wrap: wrap;
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            color: #e2e8f0;
+        }
+        body.embedded .toolbar {
+            display: none;
+        }
+        .toolbar-info {
+            font-size: .92rem;
+            font-weight: 600;
         }
         .btn {
             display: inline-flex;
@@ -34,173 +60,288 @@
             font-weight: 700;
             cursor: pointer;
             text-decoration: none;
-            font-size: .95rem;
+            font-size: .92rem;
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
         }
-        .btn:hover { background: #0b3ba8; }
-        .certificate {
-            max-width: 960px;
-            margin: 0 auto;
-            background: #ffffff;
-            border-radius: 18px;
-            border: 8px solid #0e4fd6;
-            box-shadow: 0 18px 48px rgba(11, 42, 107, 0.14);
-            padding: 44px 48px;
+        .btn:hover { background: #1d4ed8; }
+
+        /* Conteneur responsive maintenant exactement le ratio A4 paysage (297 / 210) */
+        .stage {
+            width: min(1123px, 100vw - 28px);
+            aspect-ratio: 297 / 210;
             position: relative;
+            box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+            background: #ffffff;
             overflow: hidden;
         }
-        .certificate::before {
-            content: "";
+        body.embedded .stage {
+            width: min(100vw, calc(100vh * 297 / 210));
+            height: auto;
+            max-height: 100vh;
+            box-shadow: none;
+        }
+
+        /* Feuille A4 paysage interne à coordonnées fixes (1123 × 794) redimensionnée par CSS container/scale */
+        .sheet {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: #ffffff url("{{ asset('images/certificate-bg.png') }}") center / 100% 100% no-repeat;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .layer {
             position: absolute;
-            inset: 10px;
-            border: 2px solid #facc15;
-            border-radius: 10px;
-            pointer-events: none;
+            left: 0;
+            right: 0;
+            text-align: center;
         }
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 16px;
-            margin-bottom: 28px;
+
+        /* Haut : organisation + titre au-dessus de l'ornement */
+        .top-block {
+            top: 9.5%;
+            padding: 0 18%;
         }
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        .mark {
-            width: 54px;
-            height: 54px;
-            border-radius: 14px;
-            background: linear-gradient(135deg, #1976f3, #0b3ba8);
-            color: #fff;
-            font-weight: 900;
-            font-size: 1.25rem;
-            display: grid;
-            place-items: center;
-        }
-        .brand-title { font-size: 1.25rem; font-weight: 800; color: #0b2a6b; line-height: 1.15; }
-        .brand-sub { font-size: .85rem; color: #0e4fd6; font-weight: 700; }
-        .verified-pill {
-            padding: 6px 14px;
-            border-radius: 999px;
-            background: #dcfce7;
-            color: #166534;
-            font-weight: 700;
-            font-size: .85rem;
-        }
-        .center { text-align: center; padding: 12px 0 24px; }
-        .eyebrow {
+        .org-name {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(10px, 1.35vw, 15px);
+            font-weight: 800;
+            letter-spacing: .22em;
             text-transform: uppercase;
-            letter-spacing: .16em;
-            color: #0e4fd6;
+            color: #163a7a;
+            margin-bottom: 4px;
+        }
+        .cert-title {
+            font-size: clamp(18px, 3.2vw, 38px);
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: #0b2458;
+            margin: 0;
+            line-height: 1.1;
+        }
+        .cert-subtitle {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(9px, 1.1vw, 13px);
+            font-weight: 600;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: #b48a2c;
+            margin-top: 4px;
+        }
+
+        /* Zone centrale : décerné à + nom au-dessus du trait central */
+        .learner-block {
+            top: 37%;
+            padding: 0 24%;
+        }
+        .presented {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(9px, 1.15vw, 14px);
+            color: #475569;
+            margin: 0 0 6px;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+        .learner-name {
+            font-size: clamp(18px, 3.1vw, 36px);
+            font-weight: 700;
+            color: #0b2458;
+            margin: 0;
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Sous le trait central : formation + module + score */
+        .formation-block {
+            top: 56.5%;
+            padding: 0 20%;
+        }
+        .formation-intro {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(9px, 1.15vw, 13.5px);
+            color: #334155;
+            margin: 0 0 4px;
+        }
+        .formation-title {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(13px, 1.9vw, 22px);
             font-weight: 800;
-            font-size: .85rem;
-            margin-bottom: 10px;
-        }
-        h1 {
-            margin: 0 0 18px;
-            font-size: clamp(1.7rem, 4vw, 2.5rem);
-            color: #0b2a6b;
-        }
-        .presented { color: #475569; margin: 0 0 10px; font-size: 1rem; }
-        .learner {
-            font-size: clamp(1.5rem, 3.4vw, 2.2rem);
-            font-weight: 900;
-            color: #0f172a;
-            margin: 0 0 18px;
-            border-bottom: 3px solid #facc15;
-            display: inline-block;
-            padding: 0 18px 6px;
-        }
-        .formation {
-            font-size: 1.25rem;
-            font-weight: 800;
             color: #0e4fd6;
-            margin: 8px 0 6px;
+            margin: 0 0 4px;
+            line-height: 1.2;
         }
-        .meta { color: #475569; font-size: .95rem; margin: 0; }
-        .footer {
-            margin-top: 34px;
-            padding-top: 22px;
-            border-top: 1px solid #e2e8f0;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            gap: 20px;
-            flex-wrap: wrap;
+        .formation-meta {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(8.5px, 1.05vw, 12.5px);
+            color: #475569;
+            margin: 0;
         }
-        .code-box { font-size: .88rem; color: #475569; line-height: 1.6; }
-        .code-box strong { color: #0b2a6b; }
-        .qr-box { text-align: center; font-size: .78rem; color: #64748b; }
-        .qr-box img { display: block; width: 96px; height: 96px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px; background: #fff; margin: 0 auto 4px; }
+        .formation-meta strong {
+            color: #0b2458;
+        }
+
+        /* Bas gauche : Date & Code alignés sur le 1er trait du bas */
+        .footer-left {
+            position: absolute;
+            left: 19%;
+            width: 23%;
+            top: 76.5%;
+            text-align: center;
+            font-family: "Segoe UI", system-ui, sans-serif;
+        }
+        .footer-right {
+            position: absolute;
+            left: 58.5%;
+            width: 23%;
+            top: 76.5%;
+            text-align: center;
+            font-family: "Segoe UI", system-ui, sans-serif;
+        }
+        .sig-value {
+            font-size: clamp(9px, 1.15vw, 13.5px);
+            font-weight: 800;
+            color: #0b2458;
+            margin-bottom: 10%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sig-label {
+            font-size: clamp(7.5px, 0.9vw, 11px);
+            color: #475569;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+
+        /* QR code discret dans le coin inférieur droit à l'intérieur du cadre */
+        .qr-corner {
+            position: absolute;
+            right: 8.5%;
+            bottom: 9.5%;
+            text-align: center;
+            font-family: "Segoe UI", system-ui, sans-serif;
+        }
+        .qr-corner img {
+            display: block;
+            width: clamp(42px, 6.2vw, 72px);
+            height: clamp(42px, 6.2vw, 72px);
+            background: #ffffff;
+            padding: 3px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            margin: 0 auto 2px;
+        }
+        .qr-corner span {
+            display: block;
+            font-size: clamp(6.5px, 0.72vw, 9px);
+            color: #475569;
+            font-weight: 700;
+        }
+
         @media print {
-            body { background: #fff; padding: 0; }
-            .toolbar { display: none; }
-            .certificate { box-shadow: none; max-width: none; }
+            html, body {
+                width: 297mm;
+                height: 210mm;
+                background: #ffffff;
+                padding: 0;
+                margin: 0;
+                display: block;
+            }
+            .toolbar {
+                display: none !important;
+            }
+            .stage {
+                width: 297mm;
+                height: 210mm;
+                box-shadow: none;
+                margin: 0;
+            }
+            .org-name { font-size: 14px; }
+            .cert-title { font-size: 36px; }
+            .cert-subtitle { font-size: 12px; }
+            .presented { font-size: 13px; }
+            .learner-name { font-size: 34px; }
+            .formation-intro { font-size: 13px; }
+            .formation-title { font-size: 21px; }
+            .formation-meta { font-size: 12px; }
+            .sig-value { font-size: 13px; }
+            .sig-label { font-size: 10.5px; }
+            .qr-corner img { width: 68px; height: 68px; }
+            .qr-corner span { font-size: 8.5px; }
         }
     </style>
 </head>
-<body>
+<body class="{{ request()->boolean('embed') ? 'embedded' : '' }}">
     <div class="toolbar">
-        <span style="color: #475569; font-weight: 600;">Certificat authentifié · {{ $settings['organization_name'] }}</span>
-        <button id="print-certificate-btn" class="btn" type="button">Imprimer / Enregistrer en PDF</button>
+        <span class="toolbar-info">
+            Certificat officiel A4 Paysage · {{ $settings['organization_name'] }} · {{ $certificate->certificate_code }}
+        </span>
+        <button id="print-certificate-btn" class="btn" type="button">
+            Imprimer / Enregistrer en PDF (A4 Paysage)
+        </button>
     </div>
 
-    <article class="certificate">
-        <header class="header">
-            <div class="brand">
-                <div class="mark">{{ $settings['code_prefix'] }}</div>
-                <div>
-                    <div class="brand-title">{{ $settings['organization_name'] }}</div>
-                    <div class="brand-sub">{{ $settings['tagline'] }}</div>
-                </div>
-            </div>
-            <span class="verified-pill">Certificat vérifié ✓</span>
-        </header>
+    <div class="stage">
+        <article class="sheet">
+            <header class="layer top-block">
+                <div class="org-name">{{ $settings['organization_name'] }}</div>
+                <h1 class="cert-title">{{ $settings['title'] }}</h1>
+                <div class="cert-subtitle">{{ $settings['eyebrow'] }}</div>
+            </header>
 
-        <section class="center">
-            <div class="eyebrow">{{ $settings['eyebrow'] }}</div>
-            <h1>{{ $settings['title'] }}</h1>
-            <p class="presented">Décerné à</p>
-            <div class="learner">{{ $certificate->user?->name }}</div>
-            <p class="presented">Pour avoir suivi et validé avec succès la formation</p>
-            <div class="formation">{{ $certificate->formation?->title }}</div>
-            <p class="meta">
-                @if ($certificate->formation?->module?->name)
-                    Niveau / Module : <strong>{{ $certificate->formation->module->name }}</strong>
-                @endif
-                @if ($settings['show_score'] && $certificate->quizAttempt?->score !== null)
-                    · Score obtenu : <strong>{{ $certificate->quizAttempt->score }}%</strong>
-                @endif
-            </p>
-        </section>
+            <section class="layer learner-block">
+                <p class="presented">Décerné à</p>
+                <div class="learner-name">{{ $certificate->user?->name }}</div>
+            </section>
 
-        <footer class="footer">
-            <div class="code-box">
-                <div>Code unique : <strong>{{ $certificate->certificate_code }}</strong></div>
-                <div>
-                    Délivré le : <strong>{{ $certificate->issued_at?->format('d/m/Y') }}</strong>
+            <section class="layer formation-block">
+                <p class="formation-intro">Pour avoir suivi et validé avec succès la formation</p>
+                <div class="formation-title">{{ $certificate->formation?->title }}</div>
+                <p class="formation-meta">
+                    @if ($certificate->formation?->module?->name)
+                        Module : <strong>{{ $certificate->formation->module->name }}</strong>
+                    @endif
+                    @if ($settings['show_score'] && ($displayScore ?? $certificate->quizAttempt?->score) !== null)
+                        @if ($certificate->formation?->module?->name) · @endif
+                        Score global : <strong>{{ $displayScore ?? $certificate->quizAttempt->score }}%</strong>
+                    @endif
+                </p>
+            </section>
+
+            <div class="footer-left">
+                <div class="sig-value">
+                    {{ $certificate->issued_at?->format('d/m/Y') }}
                     @if ($settings['city'])
                         · {{ $settings['city'] }}
                     @endif
                 </div>
-                <div>
-                    <strong>{{ $settings['signatory_name'] }}</strong>
-                    @if ($settings['signatory_role'])
-                        — {{ $settings['signatory_role'] }}
-                    @endif
+                <div class="sig-label">
+                    Date de délivrance<br>
+                    <strong>{{ $certificate->certificate_code }}</strong>
                 </div>
             </div>
-            <div class="qr-box">
+
+            <div class="footer-right">
+                <div class="sig-value">{{ $settings['signatory_name'] }}</div>
+                <div class="sig-label">
+                    {{ $settings['signatory_role'] ?: 'Direction pédagogique' }}
+                </div>
+            </div>
+
+            <div class="qr-corner">
                 <img
                     src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&amp;data={{ urlencode($verifyUrl) }}"
-                    alt="QR code de vérification du certificat {{ $certificate->certificate_code }}"
+                    alt="QR code de vérification {{ $certificate->certificate_code }}"
                 >
-                <span>Scanner pour vérifier</span>
+                <span>Vérifier</span>
             </div>
-        </footer>
-    </article>
+        </article>
+    </div>
+
     <script nonce="{{ $cspNonce ?? '' }}">
         document.getElementById('print-certificate-btn')?.addEventListener('click', function () {
             window.print();

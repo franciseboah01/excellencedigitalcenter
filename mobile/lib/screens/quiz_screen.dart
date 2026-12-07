@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/quiz_models.dart';
 import '../services/quiz_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_loading_widget.dart';
+import 'certificate_viewer_screen.dart';
 
 class QuizScreen extends StatefulWidget {
   const QuizScreen({
@@ -34,6 +34,7 @@ class _QuizScreenState extends State<QuizScreen> {
   bool _isLoading = true;
   bool _isSubmitting = false;
   bool _showingQuizPicker = false;
+  bool _showCorrection = false;
   int? _selectedQuizId;
   int _currentIndex = 0;
   final Map<int, int> _answers = {};
@@ -58,6 +59,7 @@ class _QuizScreenState extends State<QuizScreen> {
       _isLoading = true;
       _errorMessage = null;
       _result = null;
+      _showCorrection = false;
       _currentIndex = 0;
       _answers.clear();
     });
@@ -70,14 +72,19 @@ class _QuizScreenState extends State<QuizScreen> {
       if (!mounted) return;
       final shouldShowPicker =
           (forcePicker || quizId == null) && quiz.availableQuizzes.length > 1;
+      final shouldOpenSavedResult =
+          !shouldShowPicker &&
+          (quiz.passed || !quiz.canRetry) &&
+          quiz.latestAttempt != null;
       setState(() {
         _quiz = quiz;
         _selectedQuizId = quiz.id;
         _showingQuizPicker = shouldShowPicker;
+        _result = shouldOpenSavedResult ? quiz.latestAttempt : null;
         _remainingSeconds = quiz.durationMinutes * 60;
         _isLoading = false;
       });
-      if (!shouldShowPicker) {
+      if (!shouldShowPicker && !shouldOpenSavedResult) {
         _startTimer();
       }
     } on QuizApiException catch (error) {
@@ -142,16 +149,16 @@ class _QuizScreenState extends State<QuizScreen> {
     }
   }
 
-  Future<void> _openCertificate(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible d’ouvrir le certificat.')),
-      );
-    }
+  Future<void> _openCertificate(CertificateItem cert) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CertificateViewerScreen(
+          printableUrl: cert.printableUrl,
+          certificateCode: cert.certificateCode,
+          formationTitle: cert.formationTitle,
+        ),
+      ),
+    );
   }
 
   @override
@@ -260,6 +267,39 @@ class _QuizScreenState extends State<QuizScreen> {
           'Sélectionnez le quiz de la formation « ${widget.formationTitle} » que vous souhaitez passer.',
           style: const TextStyle(color: EdcColors.textMuted, height: 1.4),
         ),
+        if (quiz.totalQuizzesCount > 1) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: EdcColors.primaryBlue.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: EdcColors.primaryBlue.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.workspace_premium_outlined,
+                  color: EdcColors.primaryBlue,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Progression certificat : ${quiz.passedQuizzesCount}/${quiz.totalQuizzesCount} quiz validé${quiz.passedQuizzesCount > 1 ? 's' : ''}',
+                    style: const TextStyle(
+                      color: EdcColors.deepBlue,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         for (final item in quiz.availableQuizzes) ...[
           Card(
@@ -336,9 +376,18 @@ class _QuizScreenState extends State<QuizScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                      icon: Icon(
+                        (item.passed || !item.canRetry)
+                            ? Icons.fact_check_outlined
+                            : Icons.play_arrow_rounded,
+                        size: 20,
+                      ),
                       label: Text(
-                        item.passed ? 'Refaire ce quiz' : 'Commencer le quiz',
+                        (item.passed || !item.canRetry)
+                            ? 'Voir mon résultat'
+                            : item.attemptsCount > 0
+                            ? 'Réessayer ce quiz'
+                            : 'Commencer le quiz',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -547,9 +596,31 @@ class _QuizScreenState extends State<QuizScreen> {
                   const SizedBox(height: 14),
                   ElevatedButton.icon(
                     key: const Key('open-certificate-button'),
-                    onPressed: () => _openCertificate(cert.printableUrl),
+                    onPressed: () => _openCertificate(cert),
                     icon: const Icon(Icons.workspace_premium_rounded),
                     label: const Text('Voir / Télécharger le certificat'),
+                  ),
+                ] else if (result.passed &&
+                    (result.certificateBlockedReason == 'quiz_incomplets' ||
+                        result.remainingQuizzesCount > 0)) ...[
+                  const Divider(height: 30),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: EdcColors.primaryBlue.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: EdcColors.primaryBlue.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    child: Text(
+                      'Quiz validé ! Réussissez les ${result.remainingQuizzesCount} autre(s) quiz de cette formation (${result.passedQuizzesCount}/${result.totalQuizzesCount}) pour débloquer votre certificat officiel.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: EdcColors.deepBlue,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ] else if (result.passed &&
                     result.certificateBlockedReason ==
@@ -571,15 +642,39 @@ class _QuizScreenState extends State<QuizScreen> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  onPressed: () => _loadQuiz(quizId: _selectedQuizId),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(46),
+                if (result.review.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    key: const Key('toggle-quiz-correction-button'),
+                    onPressed: () =>
+                        setState(() => _showCorrection = !_showCorrection),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46),
+                    ),
+                    icon: Icon(
+                      _showCorrection
+                          ? Icons.visibility_off_outlined
+                          : Icons.fact_check_outlined,
+                    ),
+                    label: Text(
+                      _showCorrection
+                          ? 'Masquer la correction'
+                          : 'Voir la correction',
+                    ),
                   ),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Recommencer le quiz'),
-                ),
+                ],
+                if (!result.passed && result.canRetry) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const Key('retry-quiz-button'),
+                    onPressed: () => _loadQuiz(quizId: _selectedQuizId),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46),
+                    ),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Réessayer le quiz'),
+                  ),
+                ],
                 if ((_quiz?.availableQuizzes.length ?? 0) > 1) ...[
                   const SizedBox(height: 10),
                   TextButton.icon(
@@ -592,7 +687,156 @@ class _QuizScreenState extends State<QuizScreen> {
             ),
           ),
         ),
+        if (_showCorrection && result.review.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          const Text(
+            'Correction détaillée',
+            style: TextStyle(
+              color: EdcColors.deepBlue,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (var idx = 0; idx < result.review.length; idx++) ...[
+            _QuizReviewCard(index: idx, item: result.review[idx]),
+            const SizedBox(height: 12),
+          ],
+        ],
       ],
+    );
+  }
+}
+
+class _QuizReviewCard extends StatelessWidget {
+  const _QuizReviewCard({required this.index, required this.item});
+
+  final int index;
+  final QuizReviewItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeColor = item.isCorrect ? EdcColors.success : EdcColors.danger;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Q${index + 1}. ${item.question}',
+                    style: const TextStyle(
+                      color: EdcColors.deepBlue,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    item.isCorrect ? '✓ Correct' : '✗ Incorrect',
+                    style: TextStyle(
+                      color: badgeColor,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (var i = 0; i < item.options.length; i++) ...[
+              _buildOptionRow(i),
+              if (i < item.options.length - 1) const SizedBox(height: 8),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOptionRow(int optionIndex) {
+    final isCorrectOption = optionIndex == item.correctOptionIndex;
+    final isSelectedOption = optionIndex == item.selectedOptionIndex;
+    final isWrongSelected = isSelectedOption && !isCorrectOption;
+
+    Color bgColor = const Color(0xFFF8FAFC);
+    Color borderColor = EdcColors.border;
+    Color textColor = EdcColors.textPrimary;
+    IconData icon = Icons.radio_button_unchecked;
+    Color iconColor = EdcColors.textMuted;
+    String? tag;
+
+    if (isCorrectOption) {
+      bgColor = EdcColors.success.withValues(alpha: 0.12);
+      borderColor = EdcColors.success;
+      textColor = const Color(0xFF14532D);
+      icon = Icons.check_circle_rounded;
+      iconColor = EdcColors.success;
+      tag = isSelectedOption ? 'Votre réponse' : 'Bonne réponse';
+    } else if (isWrongSelected) {
+      bgColor = EdcColors.danger.withValues(alpha: 0.12);
+      borderColor = EdcColors.danger;
+      textColor = const Color(0xFF991B1B);
+      icon = Icons.cancel_rounded;
+      iconColor = EdcColors.danger;
+      tag = 'Votre réponse';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: borderColor,
+          width: (isCorrectOption || isWrongSelected) ? 1.5 : 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: iconColor, size: 19),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              item.options[optionIndex],
+              style: TextStyle(
+                color: textColor,
+                fontWeight: (isCorrectOption || isWrongSelected)
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+          if (tag != null) ...[
+            const SizedBox(width: 8),
+            Text(
+              tag,
+              style: TextStyle(
+                color: iconColor,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
