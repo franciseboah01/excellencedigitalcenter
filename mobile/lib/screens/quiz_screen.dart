@@ -575,6 +575,27 @@ class _QuizScreenState extends State<QuizScreen> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: EdcColors.textMuted),
                 ),
+                if (result.review.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    key: const Key('toggle-quiz-correction-button'),
+                    onPressed: () =>
+                        setState(() => _showCorrection = !_showCorrection),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(46),
+                    ),
+                    icon: Icon(
+                      _showCorrection
+                          ? Icons.visibility_off_outlined
+                          : Icons.fact_check_outlined,
+                    ),
+                    label: Text(
+                      _showCorrection
+                          ? 'Masquer la correction'
+                          : 'Voir la correction',
+                    ),
+                  ),
+                ],
                 if (result.certificate case final cert?) ...[
                   const Divider(height: 30),
                   const Text(
@@ -639,27 +660,6 @@ class _QuizScreenState extends State<QuizScreen> {
                         color: EdcColors.deepBlue,
                         fontWeight: FontWeight.w700,
                       ),
-                    ),
-                  ),
-                ],
-                if (result.review.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    key: const Key('toggle-quiz-correction-button'),
-                    onPressed: () =>
-                        setState(() => _showCorrection = !_showCorrection),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(46),
-                    ),
-                    icon: Icon(
-                      _showCorrection
-                          ? Icons.visibility_off_outlined
-                          : Icons.fact_check_outlined,
-                    ),
-                    label: Text(
-                      _showCorrection
-                          ? 'Masquer la correction'
-                          : 'Voir la correction',
                     ),
                   ),
                 ],
