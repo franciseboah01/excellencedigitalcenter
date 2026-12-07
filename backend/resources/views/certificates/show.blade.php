@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Certificat · {{ $certificate->certificate_code }} · EDC</title>
     <style>
+        @font-face {
+            font-family: 'Alex Brush';
+            src: url("{{ asset('fonts/AlexBrush-Regular.ttf') }}") format('truetype');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
         @page {
             size: A4 landscape;
             margin: 0;
@@ -145,11 +152,12 @@
             text-transform: uppercase;
         }
         .learner-name {
-            font-size: clamp(18px, 3.1vw, 36px);
-            font-weight: 700;
-            color: #0b2458;
+            font-family: 'Alex Brush', "Brush Script MT", cursive;
+            font-size: clamp(24px, 4.5vw, 54px);
+            font-weight: 400;
+            color: #a0712d;
             margin: 0;
-            line-height: 1.15;
+            line-height: 1.1;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -269,7 +277,7 @@
             .cert-title { font-size: 36px; }
             .cert-subtitle { font-size: 12px; }
             .presented { font-size: 13px; }
-            .learner-name { font-size: 34px; }
+            .learner-name { font-size: 52px; }
             .formation-intro { font-size: 13px; }
             .formation-title { font-size: 21px; }
             .formation-meta { font-size: 12px; }

@@ -9,6 +9,13 @@
     </div>
 
     <style>
+        @font-face {
+            font-family: 'Alex Brush';
+            src: url("{{ asset('fonts/AlexBrush-Regular.ttf') }}") format('truetype');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
         .cert-preview-stage {
             width: 100%;
             max-width: 920px;
@@ -75,11 +82,12 @@
             text-transform: uppercase;
         }
         .cert-preview-learner {
-            font-size: clamp(14px, 2.5vw, 30px);
-            font-weight: 700;
-            color: #0b2458;
+            font-family: 'Alex Brush', "Brush Script MT", cursive;
+            font-size: clamp(20px, 3.8vw, 46px);
+            font-weight: 400;
+            color: #a0712d;
             margin: 0;
-            line-height: 1.15;
+            line-height: 1.1;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
