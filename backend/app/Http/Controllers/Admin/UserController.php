@@ -42,7 +42,8 @@ class UserController extends Controller
             ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
             ->when($verified === 'yes', fn ($q) => $q->whereNotNull('email_verified_at'))
             ->when($verified === 'no', fn ($q) => $q->whereNull('email_verified_at'))
-            ->orderBy('name')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 
