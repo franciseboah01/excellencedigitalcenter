@@ -10,24 +10,24 @@
             <p>
                 Formations certifiantes accessibles sur mobile, séances en visioconférence, accompagnement sur mesure et services numériques professionnels.
             </p>
-            <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <div class="hero-actions">
                 <a class="btn yellow" href="{{ route('site.download') }}">Télécharger l’application mobile</a>
                 <a class="btn outline" href="{{ route('site.formations') }}">Découvrir les formations</a>
                 <a class="btn outline" href="{{ route('site.services') }}">Voir nos services</a>
             </div>
 
-            <div class="grid" style="margin-top:34px;">
+            <div class="stats-grid">
                 <div class="card" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff;">
-                    <div style="font-size:1.9rem;font-weight:900;">{{ $stats['formations'] }}</div>
-                    <div style="color:#dbeafe;">Formations actives</div>
+                    <div style="font-size:clamp(1.4rem,4vw,1.9rem);font-weight:900;">{{ $stats['formations'] }}</div>
+                    <div style="color:#dbeafe;font-size:.9rem;">Formations actives</div>
                 </div>
                 <div class="card" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff;">
-                    <div style="font-size:1.9rem;font-weight:900;">{{ $stats['services'] }}</div>
-                    <div style="color:#dbeafe;">Services numériques</div>
+                    <div style="font-size:clamp(1.4rem,4vw,1.9rem);font-weight:900;">{{ $stats['services'] }}</div>
+                    <div style="color:#dbeafe;font-size:.9rem;">Services numériques</div>
                 </div>
                 <div class="card" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff;">
-                    <div style="font-size:1.9rem;font-weight:900;">{{ $stats['clients'] }}</div>
-                    <div style="color:#dbeafe;">Membres inscrits</div>
+                    <div style="font-size:clamp(1.4rem,4vw,1.9rem);font-weight:900;">{{ $stats['clients'] }}</div>
+                    <div style="color:#dbeafe;font-size:.9rem;">Membres inscrits</div>
                 </div>
             </div>
         </div>

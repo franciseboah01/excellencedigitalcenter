@@ -6,7 +6,7 @@
     <title>@yield('title', 'Excellence Digital Center · Former • Créer • Réussir')</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <meta name="description" content="@yield('meta_description', 'Excellence Digital Center (EDC) — Formations pratiques, services numériques et accompagnement digital en Côte d’Ivoire.')">
-    <style>
+    <style nonce="{{ $cspNonce ?? '' }}">
         :root {
             --blue: #0052cc;
             --deep: #003380;
@@ -18,21 +18,32 @@
             font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         * { box-sizing: border-box; }
+        html, body { max-width: 100%; overflow-x: clip; }
         body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.6; }
+        img, video, iframe { max-width: 100%; height: auto; }
+        h1, h2, h3, p, a, span { overflow-wrap: break-word; }
         a { color: var(--blue); text-decoration: none; }
         a:hover { text-decoration: underline; }
-        .container { width: min(1140px, calc(100% - 32px)); margin: 0 auto; }
+        .container { width: min(1140px, calc(100% - 28px)); margin: 0 auto; }
         header.site-header {
             position: sticky; top: 0; z-index: 50;
             background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px);
             border-bottom: 1px solid var(--border);
         }
-        .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; flex-wrap: wrap; }
-        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--deep); font-size: 1.05rem; }
+        .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; flex-wrap: nowrap; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--deep); font-size: 1.05rem; min-width: 0; }
         .brand:hover { text-decoration: none; }
         .brand-badge {
-            width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--blue), var(--deep));
+            width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; background: linear-gradient(135deg, var(--blue), var(--deep));
             color: #fff; display: grid; place-items: center; font-weight: 900; font-size: .85rem; letter-spacing: .04em;
+        }
+        .nav-toggle {
+            display: none;
+            align-items: center; justify-content: center; gap: 6px;
+            padding: 8px 12px; border-radius: 10px;
+            background: #eff6ff; color: var(--deep);
+            border: 1px solid #bfdbfe; font-weight: 700; font-size: .92rem;
+            cursor: pointer; flex-shrink: 0;
         }
         nav.site-nav { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
         nav.site-nav a { color: var(--text); font-weight: 600; font-size: .95rem; }
@@ -40,7 +51,7 @@
         .btn {
             display: inline-flex; align-items: center; justify-content: center; gap: 8px;
             padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: .94rem;
-            background: var(--blue); color: #fff; border: 0; cursor: pointer;
+            background: var(--blue); color: #fff; border: 0; cursor: pointer; text-align: center;
         }
         .btn:hover { background: var(--deep); text-decoration: none; color: #fff; }
         .btn.yellow { background: var(--yellow); color: var(--deep); }
@@ -51,22 +62,24 @@
             background: linear-gradient(135deg, var(--blue) 0%, var(--deep) 100%);
             color: #fff; padding: 64px 0 58px;
         }
-        .hero h1 { margin: 0 0 14px; font-size: clamp(1.9rem, 3.6vw, 2.85rem); line-height: 1.18; }
-        .hero p { margin: 0 0 24px; color: #dbeafe; font-size: 1.08rem; max-width: 680px; }
+        .hero h1 { margin: 0 0 14px; font-size: clamp(1.65rem, 4.2vw, 2.85rem); line-height: 1.18; }
+        .hero p { margin: 0 0 24px; color: #dbeafe; font-size: clamp(.98rem, 2.2vw, 1.08rem); max-width: 680px; }
+        .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
         .pill {
             display: inline-block; padding: 5px 12px; border-radius: 999px;
             background: var(--yellow); color: var(--deep); font-weight: 800; font-size: .8rem; margin-bottom: 14px;
         }
         section.section { padding: 52px 0; }
         .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
-        .section-head h2 { margin: 0; font-size: 1.65rem; color: var(--deep); }
+        .section-head h2 { margin: 0; font-size: clamp(1.3rem, 3.2vw, 1.65rem); color: var(--deep); }
         .muted { color: var(--muted); }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 20px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 32px; }
         .card {
             background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 22px;
-            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); min-width: 0;
         }
-        .card h3 { margin: 8px 0 8px; color: var(--deep); font-size: 1.15rem; }
+        .card h3 { margin: 8px 0 8px; color: var(--deep); font-size: 1.12rem; }
         .tag {
             display: inline-block; padding: 4px 10px; border-radius: 999px;
             background: #eff6ff; color: var(--blue); font-weight: 700; font-size: .78rem;
@@ -75,7 +88,7 @@
         .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
         .chip {
             padding: 8px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--border);
-            color: var(--text); font-weight: 600; font-size: .9rem;
+            color: var(--text); font-weight: 600; font-size: .9rem; white-space: nowrap;
         }
         .chip.active, .chip:hover { background: var(--blue); border-color: var(--blue); color: #fff; text-decoration: none; }
         details.faq-item {
@@ -88,7 +101,7 @@
         }
         footer.site-footer a { color: #cbd5e1; }
         footer.site-footer a:hover { color: var(--yellow); }
-        .footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 28px; margin-bottom: 28px; }
+        .footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 28px; margin-bottom: 28px; }
         .footer-bottom { border-top: 1px solid #1e293b; padding-top: 18px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; font-size: .88rem; color: #94a3b8; }
         .edc-pagination {
             display: flex; align-items: center; justify-content: space-between;
@@ -112,6 +125,60 @@
         .edc-page-item.disabled .edc-page-link { opacity: .45; cursor: not-allowed; pointer-events: none; }
         .edc-page-item.dots .edc-page-link { border-color: transparent; background: transparent; color: var(--muted); }
         nav svg { max-width: 20px; max-height: 20px; }
+
+        @media (max-width: 960px) {
+            .header-inner { flex-wrap: wrap; }
+            .nav-toggle { display: inline-flex; }
+            nav.site-nav {
+                display: none;
+                width: 100%;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 6px;
+                padding: 12px 0 6px;
+                border-top: 1px solid var(--border);
+            }
+            nav.site-nav.open { display: flex; }
+            nav.site-nav a:not(.btn) {
+                padding: 10px 12px;
+                border-radius: 10px;
+            }
+            nav.site-nav a.active:not(.btn), nav.site-nav a:hover:not(.btn) {
+                background: #eff6ff;
+            }
+            nav.site-nav .btn {
+                margin-top: 6px;
+                width: 100%;
+                padding: 12px 16px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .container { width: calc(100% - 24px); }
+            .hero { padding: 38px 0 34px; }
+            .hero-actions { flex-direction: column; }
+            .hero-actions .btn { width: 100%; }
+            .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
+            .stats-grid .card { padding: 12px 10px; text-align: center; }
+            section.section { padding: 34px 0; }
+            .section-head { align-items: stretch; margin-bottom: 18px; }
+            .section-head .btn { width: 100%; }
+            .grid { grid-template-columns: 1fr; gap: 14px; }
+            .card { padding: 16px; border-radius: 14px; }
+            .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+            details.faq-item { padding: 14px 16px; }
+            footer.site-footer { padding: 34px 0 22px; margin-top: 28px; }
+            .footer-grid { grid-template-columns: 1fr; gap: 20px; }
+            .footer-bottom { flex-direction: column; text-align: center; }
+            .edc-pagination { flex-direction: column; align-items: center; text-align: center; }
+            .edc-pagination-list { justify-content: center; }
+        }
+
+        @media (max-width: 390px) {
+            .brand { font-size: .92rem; gap: 8px; }
+            .brand-badge { width: 34px; height: 34px; font-size: .78rem; }
+            .stats-grid { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
@@ -121,7 +188,17 @@
                 <span class="brand-badge">EDC</span>
                 <span>Excellence Digital Center</span>
             </a>
-            <nav class="site-nav" aria-label="Menu principal">
+            <button
+                type="button"
+                class="nav-toggle"
+                id="site-nav-toggle"
+                aria-expanded="false"
+                aria-controls="site-nav-menu"
+                aria-label="Ouvrir le menu"
+            >
+                ☰ Menu
+            </button>
+            <nav class="site-nav" id="site-nav-menu" aria-label="Menu principal">
                 <a class="{{ request()->routeIs('site.home') ? 'active' : '' }}" href="{{ route('site.home') }}">Accueil</a>
                 <a class="{{ request()->routeIs('site.formations') ? 'active' : '' }}" href="{{ route('site.formations') }}">Formations</a>
                 <a class="{{ request()->routeIs('site.services') ? 'active' : '' }}" href="{{ route('site.services') }}">Services</a>
@@ -189,5 +266,27 @@
             </div>
         </div>
     </footer>
+
+    <script nonce="{{ $cspNonce ?? '' }}">
+        (function () {
+            const toggle = document.getElementById('site-nav-toggle');
+            const nav = document.getElementById('site-nav-menu');
+            if (!toggle || !nav) return;
+
+            function setOpen(open) {
+                nav.classList.toggle('open', open);
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                toggle.textContent = open ? '✕ Fermer' : '☰ Menu';
+            }
+
+            toggle.addEventListener('click', () => setOpen(!nav.classList.contains('open')));
+            nav.querySelectorAll('a').forEach((link) => {
+                link.addEventListener('click', () => setOpen(false));
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') setOpen(false);
+            });
+        })();
+    </script>
 </body>
 </html>
