@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Mail\MailjetHttpTransport;
 use App\Models\ClientMessage;
 use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
@@ -11,6 +12,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -29,6 +31,13 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::defaultView('vendor.pagination.edc');
         Paginator::defaultSimpleView('vendor.pagination.edc');
+
+        Mail::extend('mailjet', function (array $config = []): MailjetHttpTransport {
+            return new MailjetHttpTransport(
+                apiKey: (string) ($config['key'] ?? config('mail.mailers.mailjet.key', '')),
+                secretKey: (string) ($config['secret'] ?? config('mail.mailers.mailjet.secret', '')),
+            );
+        });
 
         View::composer('admin.*', function (BladeView $view): void {
             static $cachedRequest = null;

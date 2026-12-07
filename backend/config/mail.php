@@ -49,6 +49,12 @@ return [
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
+        'mailjet' => [
+            'transport' => 'mailjet',
+            'key' => env('MAILJET_API_KEY', env('MAIL_USERNAME')),
+            'secret' => env('MAILJET_SECRET_KEY', env('MAIL_PASSWORD')),
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],
