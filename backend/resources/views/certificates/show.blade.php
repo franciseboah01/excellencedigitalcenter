@@ -105,22 +105,74 @@
             text-align: center;
         }
 
-        /* Haut : organisation + titre au-dessus de l'ornement */
-        .top-block {
-            top: 9.5%;
-            padding: 0 18%;
-        }
-        .org-name {
+        /* Logo EDC en haut à gauche : badge bleu texte blanc | EXCELLENCE / DIGITAL CENTER / slogan */
+        .edc-logo-lockup {
+            position: absolute;
+            top: 8.8%;
+            left: 8.8%;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
             font-family: "Segoe UI", system-ui, sans-serif;
-            font-size: clamp(10px, 1.35vw, 15px);
-            font-weight: 800;
-            letter-spacing: .22em;
+            text-align: left;
+            z-index: 5;
+        }
+        .edc-badge {
+            display: inline-grid;
+            place-items: center;
+            padding: clamp(5px, 0.7vw, 8px) clamp(8px, 1vw, 12px);
+            border-radius: clamp(6px, 0.8vw, 10px);
+            background: linear-gradient(135deg, #1976f3 0%, #0b3ba8 100%);
+            color: #ffffff;
+            font-size: clamp(11px, 1.45vw, 17px);
+            font-weight: 900;
+            letter-spacing: .06em;
+            line-height: 1;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .edc-divider {
+            width: 2px;
+            height: clamp(24px, 3.2vw, 38px);
+            background: linear-gradient(180deg, #a0712d, #d4af37, #a0712d);
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+        .edc-wordmark {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.08;
+        }
+        .edc-wordmark .line-1 {
+            font-size: clamp(9.5px, 1.25vw, 14.5px);
+            font-weight: 900;
+            letter-spacing: .12em;
+            color: #0b2458;
             text-transform: uppercase;
-            color: #163a7a;
-            margin-bottom: 4px;
+        }
+        .edc-wordmark .line-2 {
+            font-size: clamp(7px, 0.9vw, 10.5px);
+            font-weight: 800;
+            letter-spacing: .16em;
+            color: #0e4fd6;
+            text-transform: uppercase;
+            margin-top: 1px;
+        }
+        .edc-wordmark .slogan {
+            font-size: clamp(6px, 0.74vw, 8.5px);
+            font-weight: 700;
+            letter-spacing: .05em;
+            color: #a0712d;
+            margin-top: 2px;
+        }
+
+        /* Haut : titre au-dessus de l'ornement */
+        .top-block {
+            top: 13.5%;
+            padding: 0 24%;
         }
         .cert-title {
-            font-size: clamp(18px, 3.2vw, 38px);
+            font-size: clamp(16px, 2.9vw, 34px);
             font-weight: 700;
             letter-spacing: .08em;
             text-transform: uppercase;
@@ -130,12 +182,12 @@
         }
         .cert-subtitle {
             font-family: "Segoe UI", system-ui, sans-serif;
-            font-size: clamp(9px, 1.1vw, 13px);
-            font-weight: 600;
-            letter-spacing: .12em;
+            font-size: clamp(8px, 1.05vw, 12.5px);
+            font-weight: 700;
+            letter-spacing: .14em;
             text-transform: uppercase;
-            color: #b48a2c;
-            margin-top: 4px;
+            color: #a0712d;
+            margin-top: 5px;
         }
 
         /* Zone centrale : décerné à + nom au-dessus du trait central */
@@ -273,8 +325,12 @@
                 box-shadow: none;
                 margin: 0;
             }
-            .org-name { font-size: 14px; }
-            .cert-title { font-size: 36px; }
+            .edc-badge { font-size: 16px; padding: 7px 11px; border-radius: 9px; }
+            .edc-divider { height: 36px; }
+            .edc-wordmark .line-1 { font-size: 14px; }
+            .edc-wordmark .line-2 { font-size: 10px; }
+            .edc-wordmark .slogan { font-size: 8.5px; }
+            .cert-title { font-size: 33px; }
             .cert-subtitle { font-size: 12px; }
             .presented { font-size: 13px; }
             .learner-name { font-size: 52px; }
@@ -304,8 +360,17 @@
 
     <div class="stage">
         <article class="sheet">
+            <div class="edc-logo-lockup">
+                <div class="edc-badge">{{ $settings['code_prefix'] }}</div>
+                <div class="edc-divider"></div>
+                <div class="edc-wordmark">
+                    <span class="line-1">EXCELLENCE</span>
+                    <span class="line-2">DIGITAL CENTER</span>
+                    <span class="slogan">{{ $settings['tagline'] }}</span>
+                </div>
+            </div>
+
             <header class="layer top-block">
-                <div class="org-name">{{ $settings['organization_name'] }}</div>
                 <h1 class="cert-title">{{ $settings['title'] }}</h1>
                 <div class="cert-subtitle">{{ $settings['eyebrow'] }}</div>
             </header>

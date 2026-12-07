@@ -44,18 +44,66 @@
             right: 0;
             text-align: center;
         }
-        .cert-preview-top { top: 9.5%; padding: 0 18%; }
-        .cert-preview-org {
+        .cert-preview-logo {
+            position: absolute;
+            top: 8.8%;
+            left: 8.8%;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
             font-family: "Segoe UI", system-ui, sans-serif;
-            font-size: clamp(8px, 1.1vw, 13px);
-            font-weight: 800;
-            letter-spacing: .2em;
-            text-transform: uppercase;
-            color: #163a7a;
-            margin-bottom: 3px;
+            text-align: left;
+            z-index: 5;
         }
+        .cert-preview-badge {
+            display: inline-grid;
+            place-items: center;
+            padding: clamp(4px, 0.55vw, 7px) clamp(6px, 0.85vw, 10px);
+            border-radius: clamp(5px, 0.65vw, 8px);
+            background: linear-gradient(135deg, #1976f3 0%, #0b3ba8 100%);
+            color: #ffffff;
+            font-size: clamp(9px, 1.2vw, 14px);
+            font-weight: 900;
+            letter-spacing: .06em;
+            line-height: 1;
+        }
+        .cert-preview-divider {
+            width: 2px;
+            height: clamp(20px, 2.7vw, 32px);
+            background: linear-gradient(180deg, #a0712d, #d4af37, #a0712d);
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+        .cert-preview-wordmark {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.08;
+        }
+        .cert-preview-wordmark .l1 {
+            font-size: clamp(8px, 1.05vw, 12px);
+            font-weight: 900;
+            letter-spacing: .12em;
+            color: #0b2458;
+            text-transform: uppercase;
+        }
+        .cert-preview-wordmark .l2 {
+            font-size: clamp(6px, 0.78vw, 9px);
+            font-weight: 800;
+            letter-spacing: .16em;
+            color: #0e4fd6;
+            text-transform: uppercase;
+            margin-top: 1px;
+        }
+        .cert-preview-wordmark .sl {
+            font-size: clamp(5.5px, 0.64vw, 7.5px);
+            font-weight: 700;
+            letter-spacing: .05em;
+            color: #a0712d;
+            margin-top: 2px;
+        }
+        .cert-preview-top { top: 13.5%; padding: 0 24%; }
         .cert-preview-title {
-            font-size: clamp(14px, 2.5vw, 31px);
+            font-size: clamp(13px, 2.3vw, 28px);
             font-weight: 700;
             letter-spacing: .08em;
             text-transform: uppercase;
@@ -65,12 +113,12 @@
         }
         .cert-preview-sub {
             font-family: "Segoe UI", system-ui, sans-serif;
-            font-size: clamp(7px, 0.9vw, 11px);
-            font-weight: 600;
-            letter-spacing: .12em;
+            font-size: clamp(7px, 0.88vw, 10.5px);
+            font-weight: 700;
+            letter-spacing: .14em;
             text-transform: uppercase;
-            color: #b48a2c;
-            margin-top: 3px;
+            color: #a0712d;
+            margin-top: 4px;
         }
         .cert-preview-learner-block { top: 37%; padding: 0 24%; }
         .cert-preview-presented {
@@ -179,8 +227,17 @@
             class="cert-preview-sheet"
             style="background-image: url('{{ $certificate['background_url'] }}');"
         >
+            <div class="cert-preview-logo">
+                <div id="pv-badge" class="cert-preview-badge">{{ $certificate['code_prefix'] }}</div>
+                <div class="cert-preview-divider"></div>
+                <div class="cert-preview-wordmark">
+                    <span class="l1">EXCELLENCE</span>
+                    <span class="l2">DIGITAL CENTER</span>
+                    <span id="pv-tagline" class="sl">{{ $certificate['tagline'] }}</span>
+                </div>
+            </div>
+
             <div class="cert-preview-layer cert-preview-top">
-                <div id="pv-org" class="cert-preview-org">{{ $certificate['organization_name'] }}</div>
                 <div id="pv-title" class="cert-preview-title">{{ $certificate['title'] }}</div>
                 <div id="pv-eyebrow" class="cert-preview-sub">{{ $certificate['eyebrow'] }}</div>
             </div>
@@ -232,6 +289,7 @@
             const sheet = document.getElementById('cert-preview-sheet');
             const fileInput = document.getElementById('background_image');
             const orgInput = document.getElementById('organization_name');
+            const taglineInput = document.getElementById('tagline');
             const titleInput = document.getElementById('title');
             const eyebrowInput = document.getElementById('eyebrow');
             const prefixInput = document.getElementById('code_prefix');
@@ -266,10 +324,12 @@
             };
 
             bindText(orgInput, 'pv-org');
+            bindText(taglineInput, 'pv-tagline');
             bindText(titleInput, 'pv-title');
             bindText(eyebrowInput, 'pv-eyebrow');
             bindText(sigNameInput, 'pv-sig-name');
             bindText(sigRoleInput, 'pv-sig-role', (v) => v || 'Direction pédagogique');
+            bindText(prefixInput, 'pv-badge', (v) => (v || 'EDC').toUpperCase());
             bindText(prefixInput, 'pv-code', (v) => (v || 'EDC').toUpperCase() + '-' + year + '-APERCU');
             bindText(cityInput, 'pv-date-city', (v) => v ? (today + ' · ' + v) : today);
 
