@@ -1,0 +1,278 @@
+<section class="card" style="margin-top: 18px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+        <div>
+            <h2 style="margin: 0;">Aperçu en direct (A4 Paysage)</h2>
+            <p class="muted" style="margin: 4px 0 0;">
+                Exemple de rendu généré avec le compte Super Admin (<strong>{{ $previewUser?->name ?? 'Super Admin' }}</strong>). Modifiez un champ ou sélectionnez un fond vierge pour voir le rendu instantanément.
+            </p>
+        </div>
+    </div>
+
+    <style>
+        .cert-preview-stage {
+            width: 100%;
+            max-width: 920px;
+            margin: 0 auto;
+            aspect-ratio: 297 / 210;
+            position: relative;
+            background: #ffffff;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+            font-family: "Georgia", "Times New Roman", serif;
+            color: #102a5c;
+        }
+        .cert-preview-sheet {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-color: #ffffff;
+            background-position: center;
+            background-size: 100% 100%;
+            background-repeat: no-repeat;
+        }
+        .cert-preview-layer {
+            position: absolute;
+            left: 0;
+            right: 0;
+            text-align: center;
+        }
+        .cert-preview-top { top: 9.5%; padding: 0 18%; }
+        .cert-preview-org {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(8px, 1.1vw, 13px);
+            font-weight: 800;
+            letter-spacing: .2em;
+            text-transform: uppercase;
+            color: #163a7a;
+            margin-bottom: 3px;
+        }
+        .cert-preview-title {
+            font-size: clamp(14px, 2.5vw, 31px);
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: #0b2458;
+            margin: 0;
+            line-height: 1.1;
+        }
+        .cert-preview-sub {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(7px, 0.9vw, 11px);
+            font-weight: 600;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: #b48a2c;
+            margin-top: 3px;
+        }
+        .cert-preview-learner-block { top: 37%; padding: 0 24%; }
+        .cert-preview-presented {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(7.5px, 0.95vw, 11.5px);
+            color: #475569;
+            margin: 0 0 4px;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+        .cert-preview-learner {
+            font-size: clamp(14px, 2.5vw, 30px);
+            font-weight: 700;
+            color: #0b2458;
+            margin: 0;
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cert-preview-formation-block { top: 56.5%; padding: 0 20%; }
+        .cert-preview-intro {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(7.5px, 0.95vw, 11.5px);
+            color: #334155;
+            margin: 0 0 3px;
+        }
+        .cert-preview-formation {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(10px, 1.55vw, 18px);
+            font-weight: 800;
+            color: #0e4fd6;
+            margin: 0 0 3px;
+            line-height: 1.2;
+        }
+        .cert-preview-meta {
+            font-family: "Segoe UI", system-ui, sans-serif;
+            font-size: clamp(7px, 0.88vw, 10.5px);
+            color: #475569;
+            margin: 0;
+        }
+        .cert-preview-sig-top-left,
+        .cert-preview-sig-bottom-left {
+            position: absolute;
+            left: 19.3%;
+            width: 22%;
+            text-align: center;
+            font-family: "Segoe UI", system-ui, sans-serif;
+        }
+        .cert-preview-sig-top-right,
+        .cert-preview-sig-bottom-right {
+            position: absolute;
+            left: 59.2%;
+            width: 22%;
+            text-align: center;
+            font-family: "Segoe UI", system-ui, sans-serif;
+        }
+        .cert-preview-sig-top-left,
+        .cert-preview-sig-top-right { bottom: 19%; }
+        .cert-preview-sig-bottom-left,
+        .cert-preview-sig-bottom-right { top: 83.6%; }
+        .cert-preview-sig-val {
+            font-size: clamp(7px, 0.88vw, 10.5px);
+            font-weight: 800;
+            color: #0b2458;
+            line-height: 1.25;
+        }
+        .cert-preview-sig-lbl {
+            font-size: clamp(6.5px, 0.75vw, 9px);
+            color: #475569;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+        .cert-preview-qr {
+            position: absolute;
+            right: 9.6%;
+            bottom: 13.8%;
+            text-align: center;
+            font-family: "Segoe UI", system-ui, sans-serif;
+        }
+        .cert-preview-qr-box {
+            width: clamp(30px, 4.4vw, 50px);
+            height: clamp(30px, 4.4vw, 50px);
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            background: #ffffff;
+            display: grid;
+            place-items: center;
+            font-size: 9px;
+            font-weight: 800;
+            color: #0b2458;
+            margin: 0 auto 2px;
+        }
+        .cert-preview-qr span {
+            display: block;
+            font-size: clamp(5.5px, 0.62vw, 7.5px);
+            color: #475569;
+            font-weight: 700;
+        }
+    </style>
+
+    <div class="cert-preview-stage">
+        <div
+            id="cert-preview-sheet"
+            class="cert-preview-sheet"
+            style="background-image: url('{{ $certificate['background_url'] }}');"
+        >
+            <div class="cert-preview-layer cert-preview-top">
+                <div id="pv-org" class="cert-preview-org">{{ $certificate['organization_name'] }}</div>
+                <div id="pv-title" class="cert-preview-title">{{ $certificate['title'] }}</div>
+                <div id="pv-eyebrow" class="cert-preview-sub">{{ $certificate['eyebrow'] }}</div>
+            </div>
+
+            <div class="cert-preview-layer cert-preview-learner-block">
+                <div class="cert-preview-presented">Décerné à</div>
+                <div class="cert-preview-learner">{{ $previewUser?->name ?? 'Super Admin' }}</div>
+            </div>
+
+            <div class="cert-preview-layer cert-preview-formation-block">
+                <div class="cert-preview-intro">Pour avoir suivi et validé avec succès la formation</div>
+                <div class="cert-preview-formation">Bureautique — Niveau Débutant (Word, Excel et PowerPoint)</div>
+                <div class="cert-preview-meta">
+                    Module : <strong>Bureautique</strong>
+                    <span id="pv-score-wrap" @if (! $certificate['show_score']) style="display:none;" @endif>
+                        · Score global : <strong>85%</strong>
+                    </span>
+                </div>
+            </div>
+
+            <div class="cert-preview-sig-top-left">
+                <div id="pv-date-city" class="cert-preview-sig-val">
+                    {{ date('d/m/Y') }}@if (! empty($certificate['city'])) · {{ $certificate['city'] }}@endif
+                </div>
+            </div>
+            <div class="cert-preview-sig-bottom-left">
+                <div class="cert-preview-sig-lbl">
+                    Date de délivrance<br>
+                    <strong id="pv-code">{{ $certificate['code_prefix'] }}-{{ date('Y') }}-APERCU</strong>
+                </div>
+            </div>
+
+            <div class="cert-preview-sig-top-right">
+                <div id="pv-sig-name" class="cert-preview-sig-val">{{ $certificate['signatory_name'] }}</div>
+            </div>
+            <div class="cert-preview-sig-bottom-right">
+                <div id="pv-sig-role" class="cert-preview-sig-lbl">{{ $certificate['signatory_role'] ?: 'Direction pédagogique' }}</div>
+            </div>
+
+            <div class="cert-preview-qr">
+                <div class="cert-preview-qr-box">QR</div>
+                <span>Vérifier</span>
+            </div>
+        </div>
+    </div>
+
+    <script nonce="{{ $cspNonce ?? '' }}">
+        (function () {
+            const sheet = document.getElementById('cert-preview-sheet');
+            const fileInput = document.getElementById('background_image');
+            const orgInput = document.getElementById('organization_name');
+            const titleInput = document.getElementById('title');
+            const eyebrowInput = document.getElementById('eyebrow');
+            const prefixInput = document.getElementById('code_prefix');
+            const sigNameInput = document.getElementById('signatory_name');
+            const sigRoleInput = document.getElementById('signatory_role');
+            const cityInput = document.getElementById('city');
+            const showScoreInput = document.querySelector('input[type="checkbox"][name="show_score"]');
+            const today = "{{ date('d/m/Y') }}";
+            const year = "{{ date('Y') }}";
+
+            if (fileInput && sheet) {
+                fileInput.addEventListener('change', function () {
+                    const file = fileInput.files && fileInput.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = function (e) {
+                        if (e.target && typeof e.target.result === 'string') {
+                            sheet.style.backgroundImage = 'url("' + e.target.result + '")';
+                        }
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            const bindText = (input, targetId, transform) => {
+                const target = document.getElementById(targetId);
+                if (!input || !target) return;
+                input.addEventListener('input', function () {
+                    const val = input.value.trim();
+                    target.textContent = transform ? transform(val) : val;
+                });
+            };
+
+            bindText(orgInput, 'pv-org');
+            bindText(titleInput, 'pv-title');
+            bindText(eyebrowInput, 'pv-eyebrow');
+            bindText(sigNameInput, 'pv-sig-name');
+            bindText(sigRoleInput, 'pv-sig-role', (v) => v || 'Direction pédagogique');
+            bindText(prefixInput, 'pv-code', (v) => (v || 'EDC').toUpperCase() + '-' + year + '-APERCU');
+            bindText(cityInput, 'pv-date-city', (v) => v ? (today + ' · ' + v) : today);
+
+            if (showScoreInput) {
+                const scoreWrap = document.getElementById('pv-score-wrap');
+                showScoreInput.addEventListener('change', function () {
+                    if (scoreWrap) {
+                        scoreWrap.style.display = showScoreInput.checked ? '' : 'none';
+                    }
+                });
+            }
+        })();
+    </script>
+</section>

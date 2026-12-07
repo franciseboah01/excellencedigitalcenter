@@ -11,8 +11,10 @@ use App\Models\ClientMessage;
 use App\Models\ClientNotification;
 use App\Models\CourseResourceProgress;
 use App\Models\DeviceToken;
+use App\Models\Formation;
 use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
+use App\Models\Module;
 use App\Models\QuizAttempt;
 use App\Models\ServiceRequest;
 use App\Models\User;
@@ -20,6 +22,7 @@ use App\Support\SessionInvalidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -42,6 +45,11 @@ class ConfigurationController extends Controller
                 ->get(['id', 'name', 'email', 'is_active', 'anonymized_at', 'created_at'])
             : collect();
 
+        $previewUser = User::query()
+            ->where('role', User::ROLE_SUPER_ADMIN)
+            ->orderBy('id')
+            ->first() ?? $request->user();
+
         return view('admin.configuration.index', [
             'activeTab' => $activeTab,
             'contact' => AppSetting::contactSettings(),
@@ -50,6 +58,7 @@ class ConfigurationController extends Controller
             'certificate' => AppSetting::certificateSettings(),
             'auth' => AppSetting::authSettings(),
             'clientAccounts' => $clientAccounts,
+            'previewUser' => $previewUser,
         ]);
     }
 
@@ -362,13 +371,35 @@ class ConfigurationController extends Controller
             'city' => ['nullable', 'string', 'max:150'],
             'auto_issue' => ['required', 'boolean'],
             'show_score' => ['required', 'boolean'],
+            'background_image' => ['nullable', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
+            'remove_background_image' => ['nullable', 'boolean'],
         ], [
             'code_prefix.required' => 'Indiquez le préfixe des codes certificats.',
             'code_prefix.regex' => 'Le préfixe ne doit contenir que des lettres, chiffres ou tirets.',
             'organization_name.required' => 'Le nom de l’organisme est obligatoire.',
             'title.required' => 'Le titre du certificat est obligatoire.',
             'signatory_name.required' => 'Le nom du signataire est obligatoire.',
+            'background_image.image' => 'Le modèle vierge doit être une image valide (PNG, JPG ou WebP).',
+            'background_image.mimes' => 'Formats acceptés pour le modèle vierge : PNG, JPG, JPEG ou WebP.',
+            'background_image.max' => 'L’image du modèle vierge ne doit pas dépasser 5 Mo.',
         ]);
+
+        $currentBackgroundPath = AppSetting::certificateSettings()['background_path'];
+        $nextBackgroundPath = $currentBackgroundPath;
+
+        if ($request->boolean('remove_background_image')) {
+            if ($currentBackgroundPath !== null) {
+                Storage::disk('public')->delete($currentBackgroundPath);
+            }
+            $nextBackgroundPath = null;
+        }
+
+        if ($request->hasFile('background_image')) {
+            if ($currentBackgroundPath !== null) {
+                Storage::disk('public')->delete($currentBackgroundPath);
+            }
+            $nextBackgroundPath = $request->file('background_image')->store('certificates', 'public');
+        }
 
         AppSetting::putMany([
             AppSetting::KEY_CERT_CODE_PREFIX => Str::upper(trim($validated['code_prefix'])),
@@ -381,6 +412,7 @@ class ConfigurationController extends Controller
             AppSetting::KEY_CERT_CITY => $validated['city'] ?? null,
             AppSetting::KEY_CERT_AUTO_ISSUE => $validated['auto_issue'] ? '1' : '0',
             AppSetting::KEY_CERT_SHOW_SCORE => $validated['show_score'] ? '1' : '0',
+            AppSetting::KEY_CERT_BACKGROUND_PATH => $nextBackgroundPath,
         ]);
 
         AuditLog::record(
@@ -393,5 +425,38 @@ class ConfigurationController extends Controller
         return redirect()
             ->route('admin.configuration.index', ['tab' => 'certificat'])
             ->with('success', 'Les paramètres des certificats ont été enregistrés.');
+    }
+
+    public function previewCertificate(Request $request): View
+    {
+        $settings = AppSetting::certificateSettings();
+        $superAdmin = User::query()
+            ->where('role', User::ROLE_SUPER_ADMIN)
+            ->orderBy('id')
+            ->first() ?? $request->user();
+
+        $sampleModule = new Module(['name' => 'Bureautique']);
+        $sampleFormation = new Formation([
+            'title' => 'Bureautique — Niveau Débutant (Word, Excel et PowerPoint)',
+        ]);
+        $sampleFormation->setRelation('module', $sampleModule);
+
+        $sampleAttempt = new QuizAttempt(['score' => 85]);
+
+        $sampleCertificate = new Certificate([
+            'certificate_code' => $settings['code_prefix'].'-'.date('Y').'-APERCU',
+            'issued_at' => now(),
+        ]);
+        $sampleCertificate->setRelation('user', $superAdmin);
+        $sampleCertificate->setRelation('formation', $sampleFormation);
+        $sampleCertificate->setRelation('quizAttempt', $sampleAttempt);
+
+        return view('certificates.show', [
+            'certificate' => $sampleCertificate,
+            'settings' => $settings,
+            'verifyUrl' => url('/'),
+            'displayScore' => 85,
+            'isPreview' => true,
+        ]);
     }
 }

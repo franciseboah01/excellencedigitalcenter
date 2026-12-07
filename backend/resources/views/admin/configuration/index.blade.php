@@ -277,7 +277,7 @@
                 Personnalisez les mentions officielles, le préfixe de numérotation, le signataire et les règles de délivrance des certificats EDC.
             </p>
 
-            <form method="post" action="{{ route('admin.configuration.certificate.update') }}">
+            <form method="post" action="{{ route('admin.configuration.certificate.update') }}" enctype="multipart/form-data">
                 @csrf
                 @method('PUT')
 
@@ -390,6 +390,33 @@
                 </div>
 
                 <div class="field">
+                    <label for="background_image">Modèle de certificat vierge (image A4 paysage — PNG, JPG ou WebP, max 5 Mo)</label>
+                    <input
+                        id="background_image"
+                        name="background_image"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                    >
+                    <div class="muted" style="font-size: .85rem; margin-top: 6px;">
+                        Format recommandé : <strong>A4 paysage</strong> (ratio 297 × 210 mm, ex. 1754 × 1240 px).
+                        @if (! empty($certificate['background_path']))
+                            Un modèle personnalisé est actuellement actif.
+                        @else
+                            Modèle EDC par défaut actuellement actif.
+                        @endif
+                    </div>
+                    @error('background_image')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                    @if (! empty($certificate['background_path']))
+                        <label style="margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; font-weight: 500;">
+                            <input type="checkbox" name="remove_background_image" value="1">
+                            Supprimer le modèle personnalisé et revenir au modèle EDC par défaut
+                        </label>
+                    @endif
+                </div>
+
+                <div class="field">
                     <input type="hidden" name="auto_issue" value="0">
                     <label>
                         <input type="checkbox" name="auto_issue" value="1" @checked((bool) old('auto_issue', $certificate['auto_issue']))>
@@ -405,11 +432,21 @@
                     </label>
                 </div>
 
-                <div class="actions">
+                <div class="actions" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
                     <button type="submit">Enregistrer</button>
+                    <a
+                        href="{{ route('admin.configuration.certificate.preview') }}"
+                        target="_blank"
+                        rel="noopener"
+                        class="btn secondary"
+                    >
+                        Ouvrir l’aperçu plein écran / PDF
+                    </a>
                 </div>
             </form>
         </section>
+
+        @include('admin.configuration._certificate_preview')
     @elseif ($activeTab === 'securite')
         <section class="card">
             <h2 style="margin-top: 0;">Validation des inscriptions (avec ou sans code)</h2>

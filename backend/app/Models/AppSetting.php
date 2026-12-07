@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['key', 'value'])]
 class AppSetting extends Model
@@ -43,6 +44,8 @@ class AppSetting extends Model
     public const KEY_CERT_AUTO_ISSUE = 'certificate_auto_issue';
 
     public const KEY_CERT_SHOW_SCORE = 'certificate_show_score';
+
+    public const KEY_CERT_BACKGROUND_PATH = 'certificate_background_path';
 
     public const KEY_PAYMENT_PROVIDER_NAME = 'payment_provider_name';
 
@@ -161,8 +164,14 @@ class AppSetting extends Model
                 self::KEY_CERT_CITY,
                 self::KEY_CERT_AUTO_ISSUE,
                 self::KEY_CERT_SHOW_SCORE,
+                self::KEY_CERT_BACKGROUND_PATH,
             ])
             ->pluck('value', 'key');
+
+        $backgroundPath = self::normalizeValue($rows->get(self::KEY_CERT_BACKGROUND_PATH));
+        $backgroundUrl = ($backgroundPath !== null && Storage::disk('public')->exists($backgroundPath))
+            ? Storage::disk('public')->url($backgroundPath)
+            : asset('images/certificate-bg.png');
 
         return [
             'code_prefix' => self::normalizeValue($rows->get(self::KEY_CERT_CODE_PREFIX)) ?? 'EDC',
@@ -175,6 +184,8 @@ class AppSetting extends Model
             'city' => self::normalizeValue($rows->get(self::KEY_CERT_CITY)),
             'auto_issue' => self::boolSetting($rows->get(self::KEY_CERT_AUTO_ISSUE), true),
             'show_score' => self::boolSetting($rows->get(self::KEY_CERT_SHOW_SCORE), true),
+            'background_path' => $backgroundPath,
+            'background_url' => $backgroundUrl,
         ];
     }
 

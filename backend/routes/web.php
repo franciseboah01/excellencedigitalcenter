@@ -197,6 +197,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('configuration.quiz.update');
         Route::put('/configuration/certificat', [ConfigurationController::class, 'updateCertificate'])
             ->name('configuration.certificate.update');
+        Route::get('/configuration/certificat/apercu', [ConfigurationController::class, 'previewCertificate'])
+            ->name('configuration.certificate.preview');
         Route::put('/configuration/securite', [ConfigurationController::class, 'updateSecurity'])
             ->name('configuration.security.update');
         Route::post('/configuration/maintenance/purge-accounts', [ConfigurationController::class, 'purgeTestAccounts'])

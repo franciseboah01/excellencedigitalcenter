@@ -86,7 +86,7 @@
             position: relative;
             width: 100%;
             height: 100%;
-            background: #ffffff url("{{ asset('images/certificate-bg.png') }}") center / 100% 100% no-repeat;
+            background: #ffffff url("{{ $settings['background_url'] ?? asset('images/certificate-bg.png') }}") center / 100% 100% no-repeat;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
@@ -283,7 +283,11 @@
 <body class="{{ request()->boolean('embed') ? 'embedded' : '' }}">
     <div class="toolbar">
         <span class="toolbar-info">
-            Certificat officiel A4 Paysage · {{ $settings['organization_name'] }} · {{ $certificate->certificate_code }}
+            @if (! empty($isPreview))
+                Aperçu certificat A4 Paysage (Super Admin) · {{ $settings['organization_name'] }}
+            @else
+                Certificat officiel A4 Paysage · {{ $settings['organization_name'] }} · {{ $certificate->certificate_code }}
+            @endif
         </span>
         <button id="print-certificate-btn" class="btn" type="button">
             Imprimer / Enregistrer en PDF (A4 Paysage)
