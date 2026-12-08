@@ -137,7 +137,7 @@
             font-family: "Segoe UI", system-ui, sans-serif;
             font-size: clamp(7.5px, 0.95vw, 11.5px);
             color: #475569;
-            margin: 0 0 4px;
+            margin: 0 0 14px;
             letter-spacing: .06em;
             text-transform: uppercase;
         }
