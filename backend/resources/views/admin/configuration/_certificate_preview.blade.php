@@ -46,7 +46,7 @@
         }
         .cert-preview-logo {
             position: absolute;
-            top: 23%;
+            top: 9.6%;
             left: 8.6%;
             display: inline-flex;
             align-items: center;
@@ -104,7 +104,7 @@
             color: #a0712d;
             margin-top: 2px;
         }
-        .cert-preview-top { top: 13.5%; padding: 0 8%; }
+        .cert-preview-top { top: 18.6%; padding: 0 8%; }
         .cert-preview-title {
             font-size: clamp(13px, 2.3vw, 28px);
             font-weight: 700;

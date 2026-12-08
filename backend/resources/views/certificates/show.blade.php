@@ -111,10 +111,10 @@
             text-align: center;
         }
 
-        /* Logo EDC à gauche (descendu de 3 cm, face à la médaille) : carré arrondi bleu texte blanc | EXCELLENCE / DIGITAL CENTER / slogan */
+        /* Logo EDC en haut à gauche : carré arrondi bleu texte blanc | EXCELLENCE / DIGITAL CENTER / slogan */
         .edc-logo-lockup {
             position: absolute;
-            top: 183px;
+            top: 76px;
             left: 96px;
             display: inline-flex;
             align-items: center;
@@ -175,9 +175,9 @@
             margin-top: 3px;
         }
 
-        /* Haut : titre sur une seule ligne au-dessus de l'ornement */
+        /* Haut : titre sur une seule ligne descendu juste au-dessus de l'ornement */
         .top-block {
-            top: 108px;
+            top: 148px;
             padding: 0 90px;
         }
         .cert-title {
