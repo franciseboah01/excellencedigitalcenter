@@ -254,14 +254,14 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
             style: FilledButton.styleFrom(
               backgroundColor: !_showPaidTab
                   ? EdcColors.accentYellow
-                  : Colors.white,
+                  : EdcColors.danger,
               foregroundColor: !_showPaidTab
                   ? EdcColors.deepBlue
-                  : EdcColors.textPrimary,
+                  : Colors.white,
               side: BorderSide(
                 color: !_showPaidTab
                     ? EdcColors.accentYellow
-                    : EdcColors.border,
+                    : EdcColors.danger,
               ),
               minimumSize: const Size(0, 46),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
