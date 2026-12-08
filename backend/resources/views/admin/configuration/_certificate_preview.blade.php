@@ -191,11 +191,20 @@
             color: #0b2458;
             line-height: 1.25;
         }
+        .cert-preview-sig-code {
+            font-size: clamp(8.5px, 1.2vw, 13.5px);
+            font-weight: 900;
+            letter-spacing: .05em;
+            color: #0b2458;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
         .cert-preview-sig-lbl {
-            font-size: clamp(6.5px, 0.75vw, 9px);
+            font-size: clamp(6.5px, 0.8vw, 9.5px);
             color: #475569;
             font-weight: 600;
             line-height: 1.3;
+            white-space: nowrap;
         }
         .cert-preview-qr {
             position: absolute;
@@ -263,14 +272,11 @@
             </div>
 
             <div class="cert-preview-sig-top-left">
-                <div id="pv-date-city" class="cert-preview-sig-val">
-                    {{ date('d/m/Y') }}@if (! empty($certificate['city'])) · {{ $certificate['city'] }}@endif
-                </div>
+                <div id="pv-code" class="cert-preview-sig-code">{{ $certificate['code_prefix'] }}-{{ date('Y') }}-APERCU</div>
             </div>
             <div class="cert-preview-sig-bottom-left">
-                <div class="cert-preview-sig-lbl">
-                    Date de délivrance<br>
-                    <strong id="pv-code">{{ $certificate['code_prefix'] }}-{{ date('Y') }}-APERCU</strong>
+                <div id="pv-date-city" class="cert-preview-sig-lbl">
+                    {{ date('d/m/Y') }}@if (! empty($certificate['city'])) · {{ $certificate['city'] }}@endif
                 </div>
             </div>
 

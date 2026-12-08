@@ -285,11 +285,20 @@
             color: #0b2458;
             line-height: 1.25;
         }
+        .sig-code {
+            font-size: 15.5px;
+            font-weight: 900;
+            letter-spacing: .05em;
+            color: #0b2458;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
         .sig-label {
-            font-size: 10.5px;
+            font-size: 11px;
             color: #475569;
             font-weight: 600;
             line-height: 1.3;
+            white-space: nowrap;
         }
 
         /* QR code discret dans l'espace blanc au-dessus de l'ornement inférieur droit */
@@ -406,17 +415,11 @@
             </section>
 
             <div class="sig-top-left">
-                <div class="sig-value">
-                    {{ $certificate->issued_at?->format('d/m/Y') }}
-                    @if ($settings['city'])
-                        · {{ $settings['city'] }}
-                    @endif
-                </div>
+                <div class="sig-code">{{ $certificate->certificate_code }}</div>
             </div>
             <div class="sig-bottom-left">
                 <div class="sig-label">
-                    Date de délivrance<br>
-                    <strong>{{ $certificate->certificate_code }}</strong>
+                    {{ $certificate->issued_at?->format('d/m/Y') }}@if ($settings['city']) · {{ $settings['city'] }}@endif
                 </div>
             </div>
 
