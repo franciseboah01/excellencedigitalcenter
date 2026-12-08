@@ -6,6 +6,7 @@ class PaymentConfig {
     this.instructions,
     this.chariowEnabled = false,
     this.chariowFlexibleUrl,
+    this.chariowMinAmount = 0,
   });
 
   final String providerName;
@@ -14,6 +15,7 @@ class PaymentConfig {
   final String? instructions;
   final bool chariowEnabled;
   final String? chariowFlexibleUrl;
+  final int chariowMinAmount;
 
   bool get isConfigured => baseUrl != null && baseUrl!.trim().isNotEmpty;
 
@@ -71,6 +73,8 @@ class PaymentConfig {
       instructions: clean(json['instructions']),
       chariowEnabled: json['chariow_enabled'] == true,
       chariowFlexibleUrl: clean(json['chariow_flexible_url']),
+      chariowMinAmount: ((json['chariow_min_amount'] as num?)?.toInt() ?? 0)
+          .clamp(0, 1000000),
     );
   }
 }

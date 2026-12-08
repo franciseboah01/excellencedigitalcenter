@@ -3,10 +3,12 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Models\AppSetting;
+use App\Models\Category;
 use App\Models\Formation;
 use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
 use App\Models\Module;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
@@ -307,5 +309,116 @@ class ChariowPaymentTest extends TestCase
         $this->assertSame(30000, $summaryAfterSecond['paid_amount']);
         $this->assertSame(0, $summaryAfterSecond['remaining_amount']);
         $this->assertTrue($summaryAfterSecond['is_fully_paid']);
+    }
+
+    public function test_chariow_min_amount_blocks_small_amounts_and_webhook_flags_overpayment(): void
+    {
+        config([
+            'services.chariow.enabled' => true,
+            'services.chariow.webhook_secret' => 'whsec_threshold_secret',
+        ]);
+
+        AppSetting::putMany([
+            AppSetting::KEY_PAYMENT_PROVIDER_NAME => 'Wave',
+            AppSetting::KEY_PAYMENT_CHARIOW_ENABLED => '1',
+            AppSetting::KEY_PAYMENT_CHARIOW_FLEXIBLE_URL => 'https://edc.mychariow.shop/paiement-libre',
+            AppSetting::KEY_PAYMENT_CHARIOW_MIN_AMOUNT => '5000',
+        ]);
+
+        // La configuration publique expose bien le seuil minimum
+        $this->getJson('/api/v1/config')
+            ->assertOk()
+            ->assertJsonPath('data.payment.chariow_min_amount', 5000);
+
+        $category = Category::create([
+            'name' => 'Bureautique',
+            'slug' => 'bureautique-chw',
+            'is_active' => true,
+        ]);
+
+        $service = Service::create([
+            'category_id' => $category->id,
+            'title' => 'Mise en page CV',
+            'slug' => 'mise-en-page-cv',
+            'description' => 'Service rapide',
+            'price' => 2000,
+            'is_active' => true,
+        ]);
+
+        $module = Module::create(['name' => 'Avancé', 'slug' => 'avance-chw', 'is_active' => true]);
+        $formation = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Excel Pro',
+            'slug' => 'excel-pro-chw',
+            'description' => 'Tableaux dynamiques',
+            'price' => 30000,
+            'min_payment_amount' => 10000,
+            'duration' => '4 semaines',
+            'is_active' => true,
+        ]);
+
+        $client = User::factory()->create([
+            'email' => 'fatou.ndiaye@example.com',
+            'role' => User::ROLE_CLIENT,
+        ]);
+
+        $serviceRequest = $client->serviceRequests()->create([
+            'service_id' => $service->id,
+            'description' => 'Besoin CV pro',
+        ]);
+        $enrollment = $client->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+
+        Sanctum::actingAs($client);
+
+        // 1. Un service à 2 000 FCFA est refusé sur Chariow (< seuil 5 000 FCFA) -> bascule Wave
+        $this->postJson('/api/v1/paiements/chariow/initier', [
+            'target_type' => 'service',
+            'target_id' => $serviceRequest->id,
+        ])->assertStatus(422)
+            ->assertJsonFragment(['message' => 'Le paiement Chariow est disponible à partir de 5000 FCFA. Utilisez Wave pour ce montant.']);
+
+        // 2. Formation à 30 000 FCFA acceptée sur Chariow
+        $init = $this->postJson('/api/v1/paiements/chariow/initier', [
+            'target_type' => 'formation',
+            'target_id' => $enrollment->id,
+        ])->assertOk();
+
+        $paymentId = (int) $init->json('data.payment_id');
+
+        // 3. Si le client saisit 35 000 FCFA pour une formation à 30 000 FCFA, le trop-perçu est signalé
+        $pulseOverpaid = json_encode([
+            'event' => 'successful_sale',
+            'data' => [
+                'sale' => [
+                    'id' => 'sal_overpay_001',
+                    'amount' => ['value' => 35000, 'currency' => 'XOF'],
+                ],
+                'customer' => ['email' => 'fatou.ndiaye@example.com'],
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $this->call(
+            'POST',
+            '/api/v1/webhooks/chariow',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_CHARIOW_SIGNATURE' => $this->signPayload($pulseOverpaid, 'whsec_threshold_secret'),
+                'HTTP_X_PULSE_DELIVERY_ID' => 'dlv_overpay_1',
+                'HTTP_X_PULSE_EVENT' => 'successful_sale',
+            ],
+            $pulseOverpaid,
+        )->assertOk();
+
+        $payment = FormationPayment::query()->findOrFail($paymentId);
+        $this->assertSame(35000, $payment->amount);
+        $this->assertStringContainsString('Trop-perçu de 5000 FCFA', (string) $payment->admin_note);
+        $this->assertTrue($enrollment->fresh()->paymentSummary()['is_fully_paid']);
+        $this->assertSame(0, $enrollment->fresh()->paymentSummary()['remaining_amount']);
     }
 }

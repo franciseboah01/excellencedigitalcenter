@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Formation;
 use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
+use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Services\ChariowClient;
 use App\Services\NotificationDispatcher;
@@ -122,6 +123,15 @@ class ChariowPaymentController extends Controller
         if ($isPartialRequested && $minPaymentAmount !== null && $minPaymentAmount > 0 && $requestedAmount < $minPaymentAmount) {
             return response()->json([
                 'message' => "Le montant minimum pour un paiement partiel est de {$minPaymentAmount} FCFA.",
+            ], 422);
+        }
+
+        $chariowMinAmount = (int) ($paymentSettings['chariow_min_amount'] ?? 0);
+        if ($chariowMinAmount > 0 && $requestedAmount !== null && $requestedAmount < $chariowMinAmount) {
+            $providerLabel = $paymentSettings['provider_name'] ?: 'Wave';
+
+            return response()->json([
+                'message' => "Le paiement Chariow est disponible à partir de {$chariowMinAmount} FCFA. Utilisez {$providerLabel} pour ce montant.",
             ], 422);
         }
 
@@ -289,6 +299,10 @@ class ChariowPaymentController extends Controller
 
                 $finalAmount = $paidAmount > 0 ? $paidAmount : (int) $payment->amount;
                 $finalType = $this->computePaymentType($payment, $finalAmount);
+                $overpaymentAmount = $this->computeOverpaymentAmount($payment, $finalAmount);
+                $adminNote = $overpaymentAmount > 0
+                    ? "Validé automatiquement via Chariow Pulse — Trop-perçu de {$overpaymentAmount} FCFA à vérifier"
+                    : 'Validé automatiquement via Chariow Pulse';
 
                 $payment->forceFill([
                     'provider' => 'chariow',
@@ -302,7 +316,7 @@ class ChariowPaymentController extends Controller
                     'status' => FormationPayment::STATUS_PAID,
                     'paid_at' => now(),
                     'validated_at' => now(),
-                    'admin_note' => 'Validé automatiquement via Chariow Pulse',
+                    'admin_note' => $adminNote,
                 ])->save();
 
                 if ($payment->formation_enrollment_id !== null) {
@@ -545,6 +559,45 @@ class ChariowPaymentController extends Controller
         }
 
         return $payment->type ?: FormationPayment::TYPE_PARTIAL;
+    }
+
+    private function computeOverpaymentAmount(FormationPayment $payment, int $paidAmount): int
+    {
+        if ($payment->formation_enrollment_id !== null) {
+            $enrollment = FormationEnrollment::query()
+                ->with('formation:id,price')
+                ->find($payment->formation_enrollment_id);
+
+            if ($enrollment !== null && $enrollment->formation !== null) {
+                $expectedPrice = (int) $enrollment->paymentSummary()['total_price'];
+                $alreadyPaid = (int) $enrollment->payments()
+                    ->where('id', '!=', $payment->id)
+                    ->where('status', FormationPayment::STATUS_PAID)
+                    ->sum('amount');
+
+                return max(0, ($alreadyPaid + $paidAmount) - $expectedPrice);
+            }
+        }
+
+        if ($payment->service_request_id !== null) {
+            $serviceRequest = ServiceRequest::query()
+                ->with('service:id,price')
+                ->find($payment->service_request_id);
+
+            if ($serviceRequest !== null) {
+                $expectedPrice = $serviceRequest->paymentSummary()['total_price'];
+                if ($expectedPrice !== null && $expectedPrice > 0) {
+                    $alreadyPaid = (int) $serviceRequest->payments()
+                        ->where('id', '!=', $payment->id)
+                        ->where('status', FormationPayment::STATUS_PAID)
+                        ->sum('amount');
+
+                    return max(0, ($alreadyPaid + $paidAmount) - (int) $expectedPrice);
+                }
+            }
+        }
+
+        return 0;
     }
 
     /**

@@ -174,13 +174,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
       });
 
       if (res.mode == 'flexible' && res.reminderEmail != null) {
+        final suggestedAmountLine = _enteredNetAmount > 0
+            ? 'Montant à saisir : ${_formatMoney(_enteredNetAmount)} FCFA\n'
+            : '';
         final proceed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Paiement Chariow (Prix libre)'),
             content: Text(
               'Vous allez être redirigé vers Chariow.\n\n'
-              'Saisissez le montant souhaité et utilisez impérativement votre adresse e-mail EDC '
+              '$suggestedAmountLine'
+              'Utilisez impérativement votre adresse e-mail EDC '
               '(${res.reminderEmail}) afin que votre paiement soit validé automatiquement.',
             ),
             actions: [
@@ -496,6 +500,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final remaining = _payableRemaining;
     final minAllowed = _effectiveMinPayment;
     final pending = _pendingPayment;
+    final chariowMin = _config.chariowMinAmount;
+    final showChariowCard =
+        _config.chariowEnabled &&
+        !_hasPendingWithoutProof &&
+        (chariowMin <= 0 || remaining == null || remaining >= chariowMin);
+    final amountMeetsChariowMin =
+        chariowMin <= 0 ||
+        _enteredNetAmount <= 0 ||
+        _enteredNetAmount >= chariowMin;
 
     return PopScope(
       canPop: false,
@@ -562,7 +575,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  if (_config.chariowEnabled && !_hasPendingWithoutProof) ...[
+                  if (showChariowCard) ...[
                     Card(
                       color: const Color(0xFFEFF6FF),
                       shape: RoundedRectangleBorder(
@@ -617,18 +630,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               ],
                             ),
                             const SizedBox(height: 8),
-                            const Text(
-                              'Mobile Money (Wave, Orange, MTN, Moov) ou Carte bancaire. Paiement intégral ou partiel (prix libre) : vos cours se débloquent automatiquement sans capture d’écran.',
-                              style: TextStyle(
+                            Text(
+                              chariowMin > 0
+                                  ? 'Mobile Money (Wave, Orange, MTN, Moov) ou Carte bancaire à partir de ${_formatMoney(chariowMin)} FCFA. Vos cours se débloquent automatiquement sans capture d’écran.'
+                                  : 'Mobile Money (Wave, Orange, MTN, Moov) ou Carte bancaire. Paiement intégral ou partiel (prix libre) : vos cours se débloquent automatiquement sans capture d’écran.',
+                              style: const TextStyle(
                                 color: EdcColors.textPrimary,
                                 fontSize: 13,
                                 height: 1.4,
                               ),
                             ),
+                            if (!amountMeetsChariowMin) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                'Disponible à partir de ${_formatMoney(chariowMin)} FCFA — utilisez ${_config.providerName} ci-dessous pour ce montant.',
+                                key: const Key('chariow-min-hint'),
+                                style: const TextStyle(
+                                  color: Color(0xFFB45309),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 12),
                             FilledButton.icon(
                               key: const Key('pay-chariow-button'),
-                              onPressed: _isInitiatingChariow
+                              onPressed:
+                                  (_isInitiatingChariow ||
+                                      !amountMeetsChariowMin)
                                   ? null
                                   : _launchChariowPayment,
                               style: FilledButton.styleFrom(

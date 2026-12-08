@@ -226,6 +226,24 @@
                     </div>
                 </div>
 
+                <div class="field">
+                    <label for="chariow_min_amount">Montant minimum Chariow (FCFA — en dessous, bascule automatique sur Wave)</label>
+                    <input
+                        id="chariow_min_amount"
+                        name="chariow_min_amount"
+                        type="number"
+                        min="0"
+                        max="1000000"
+                        value="{{ old('chariow_min_amount', $payment['chariow_min_amount']) }}"
+                    >
+                    <div class="muted" style="font-size: .82rem; margin-top: 4px;">
+                        Ex. <strong>5000</strong> : pour tout service ou solde restant inférieur à 5 000 FCFA, l’application masque Chariow et propose directement Wave. (0 = aucun seuil).
+                    </div>
+                    @error('chariow_min_amount')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
                 <div style="padding: 12px 14px; border-radius: 10px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); margin-bottom: 18px; font-size: .88rem; line-height: 1.6;">
                     <div>
                         Clé API serveur (<code>CHARIOW_API_KEY</code>) :
