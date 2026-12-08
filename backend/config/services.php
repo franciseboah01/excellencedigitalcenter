@@ -39,4 +39,11 @@ return [
         'credentials_path' => env('FIREBASE_CREDENTIALS_PATH', ''),
     ],
 
+    'chariow' => [
+        'enabled' => (bool) env('CHARIOW_ENABLED', false),
+        'api_key' => (string) env('CHARIOW_API_KEY', ''),
+        'webhook_secret' => (string) env('CHARIOW_WEBHOOK_SECRET', ''),
+        'base_url' => rtrim((string) env('CHARIOW_BASE_URL', 'https://api.chariow.com/v1'), '/'),
+    ],
+
 ];

@@ -174,6 +174,7 @@ class FormationController extends Controller
                 ['name' => 'description', 'label' => 'Description', 'type' => 'textarea', 'required' => true],
                 ['name' => 'price', 'label' => 'Tarif indicatif (FCFA)', 'type' => 'number', 'min' => 0, 'required' => true],
                 ['name' => 'min_payment_amount', 'label' => 'Montant minimum à payer en cas de paiement partiel (FCFA, facultatif)', 'type' => 'number', 'min' => 0],
+                ['name' => 'chariow_product_id', 'label' => 'ID produit Chariow à prix fixe (facultatif, ex. prd_...)', 'placeholder' => 'prd_...'],
                 ['name' => 'duration', 'label' => 'Durée', 'required' => true],
                 [
                     'name' => 'image',
@@ -202,6 +203,7 @@ class FormationController extends Controller
             'description' => ['required', 'string'],
             'price' => ['required', 'integer', 'min:0'],
             'min_payment_amount' => ['nullable', 'integer', 'min:0', 'lte:price'],
+            'chariow_product_id' => ['nullable', 'string', 'max:64'],
             'duration' => ['required', 'string', 'max:120'],
             'image_path' => ['nullable', 'string', 'max:2048'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:4096'],

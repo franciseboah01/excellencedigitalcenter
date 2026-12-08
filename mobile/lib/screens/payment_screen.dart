@@ -41,6 +41,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _isLoadingConfig = true;
   bool _payFull = true;
   bool _isInitiating = false;
+  bool _isInitiatingChariow = false;
   bool _isSubmitting = false;
   bool _hasChanges = false;
   PendingPaymentInfo? _pendingPayment;
@@ -146,6 +147,75 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   bool get _hasPendingWithoutProof =>
       _pendingPayment != null && !_pendingPayment!.hasProof;
+
+  Future<void> _launchChariowPayment() async {
+    if (_isInitiatingChariow || _isInitiating || _isSubmitting) return;
+    if (_amountValidationError != null) {
+      setState(() => _errorMessage = _amountValidationError);
+      return;
+    }
+
+    setState(() {
+      _isInitiatingChariow = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final res = await widget.api.initiateChariowPayment(
+        targetType: widget.targetType,
+        targetId: widget.targetId,
+        amount: _enteredNetAmount >= 5 ? _enteredNetAmount : null,
+        mode: _payFull ? 'auto' : 'flexible',
+      );
+      if (!mounted) return;
+      setState(() {
+        _isInitiatingChariow = false;
+        _hasChanges = true;
+      });
+
+      if (res.mode == 'flexible' && res.reminderEmail != null) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Paiement Chariow (Prix libre)'),
+            content: Text(
+              'Vous allez être redirigé vers Chariow.\n\n'
+              'Saisissez le montant souhaité et utilisez impérativement votre adresse e-mail EDC '
+              '(${res.reminderEmail}) afin que votre paiement soit validé automatiquement.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Continuer vers Chariow'),
+              ),
+            ],
+          ),
+        );
+        if (proceed != true || !mounted) return;
+      }
+
+      final uri = Uri.tryParse(res.checkoutUrl);
+      if (uri != null) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } on PaymentApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isInitiatingChariow = false;
+        _errorMessage = error.message;
+      });
+    } on TokenStorageException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isInitiatingChariow = false;
+        _errorMessage = error.toString();
+      });
+    }
+  }
 
   Future<void> _confirmAndLaunchPayment() async {
     final net = _enteredNetAmount;
@@ -492,6 +562,104 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
+                  if (_config.chariowEnabled && !_hasPendingWithoutProof) ...[
+                    Card(
+                      color: const Color(0xFFEFF6FF),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: BorderSide(
+                          color: EdcColors.primaryBlue.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.bolt_rounded,
+                                  color: EdcColors.primaryBlue,
+                                  size: 22,
+                                ),
+                                const SizedBox(width: 8),
+                                const Expanded(
+                                  child: Text(
+                                    'Paiement en ligne Chariow',
+                                    style: TextStyle(
+                                      color: EdcColors.deepBlue,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15.5,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: EdcColors.success.withValues(
+                                      alpha: 0.14,
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Text(
+                                    'Validation auto',
+                                    style: TextStyle(
+                                      color: EdcColors.success,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Mobile Money (Wave, Orange, MTN, Moov) ou Carte bancaire. Paiement intégral ou partiel (prix libre) : vos cours se débloquent automatiquement sans capture d’écran.',
+                              style: TextStyle(
+                                color: EdcColors.textPrimary,
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              key: const Key('pay-chariow-button'),
+                              onPressed: _isInitiatingChariow
+                                  ? null
+                                  : _launchChariowPayment,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: EdcColors.primaryBlue,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size.fromHeight(46),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: _isInitiatingChariow
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.payment_rounded, size: 19),
+                              label: const Text(
+                                'Payer en ligne avec Chariow',
+                                style: TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   if (_hasPendingWithoutProof && pending != null) ...[
                     // Paiement déjà initié sur Wave : on affiche le récap + la section preuve
                     Card(

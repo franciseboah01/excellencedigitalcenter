@@ -4,12 +4,16 @@ class PaymentConfig {
     this.baseUrl,
     this.feePercent = 0,
     this.instructions,
+    this.chariowEnabled = false,
+    this.chariowFlexibleUrl,
   });
 
   final String providerName;
   final String? baseUrl;
   final double feePercent;
   final String? instructions;
+  final bool chariowEnabled;
+  final String? chariowFlexibleUrl;
 
   bool get isConfigured => baseUrl != null && baseUrl!.trim().isNotEmpty;
 
@@ -65,6 +69,8 @@ class PaymentConfig {
       baseUrl: clean(json['base_url']),
       feePercent: fee < 0 ? 0.0 : fee,
       instructions: clean(json['instructions']),
+      chariowEnabled: json['chariow_enabled'] == true,
+      chariowFlexibleUrl: clean(json['chariow_flexible_url']),
     );
   }
 }

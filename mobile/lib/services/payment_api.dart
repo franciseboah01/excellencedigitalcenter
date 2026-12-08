@@ -100,6 +100,79 @@ class PaymentApi {
         .toList();
   }
 
+  /// Initie un paiement en ligne Chariow (Checkout API prix fixe ou lien Prix libre pour paiement partiel).
+  Future<
+    ({
+      String mode,
+      int paymentId,
+      String checkoutUrl,
+      String? reminderEmail,
+    })
+  >
+  initiateChariowPayment({
+    required String targetType,
+    required int targetId,
+    int? amount,
+    String mode = 'auto',
+  }) async {
+    final token = await _readToken();
+
+    late final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/paiements/chariow/initier'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'target_type': targetType,
+              'target_id': targetId,
+              'mode': mode,
+              if (amount != null && amount >= 5) 'amount': amount,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      throw const PaymentApiException('Vérifiez votre connexion internet.');
+    } on http.ClientException {
+      throw const PaymentApiException('Vérifiez votre connexion internet.');
+    }
+
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded['message'];
+      throw PaymentApiException(
+        message is String
+            ? message
+            : 'Impossible d’initier le paiement Chariow.',
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const PaymentApiException('Réponse Chariow invalide.');
+    }
+
+    final url = data['checkout_url'];
+    if (url is! String || url.trim().isEmpty) {
+      throw const PaymentApiException('Lien de paiement Chariow indisponible.');
+    }
+
+    final rawEmail = data['reminder_email'];
+
+    return (
+      mode: (data['mode'] as String?) ?? 'flexible',
+      paymentId: (data['payment_id'] as num?)?.toInt() ?? 0,
+      checkoutUrl: url.trim(),
+      reminderEmail: rawEmail is String && rawEmail.trim().isNotEmpty
+          ? rawEmail.trim()
+          : null,
+    );
+  }
+
   /// Enregistre les informations du paiement (dont le numéro Wave) avant la redirection.
   Future<PendingPaymentInfo> initiatePayment({
     required String targetType,

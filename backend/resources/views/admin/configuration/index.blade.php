@@ -183,6 +183,68 @@
                     @enderror
                 </div>
 
+                <hr style="border: 0; border-top: 1px solid var(--border); margin: 22px 0;">
+                <h3 style="margin: 0 0 8px;">Paiement en ligne automatique — Chariow (Mobile Money &amp; Carte)</h3>
+                <p class="muted" style="margin: 0 0 14px; font-size: .9rem;">
+                    Permet la validation automatique des paiements via Pulse (webhook HMAC-SHA256) :
+                    paiements intégraux via l’API Checkout (<code>chariow_product_id</code> sur chaque formation) <strong>et</strong> paiements partiels libres via un lien produit Chariow « Prix libre ».
+                </p>
+
+                <div class="field">
+                    <input type="hidden" name="chariow_enabled" value="0">
+                    <label>
+                        <input type="checkbox" name="chariow_enabled" value="1" @checked((bool) old('chariow_enabled', $payment['chariow_enabled']))>
+                        Activer le paiement en ligne Chariow dans l’application mobile
+                    </label>
+                </div>
+
+                <div class="grid" style="margin-bottom: 16px;">
+                    <div>
+                        <label for="chariow_flexible_url">Lien produit Chariow « Prix libre » (paiements partiels &amp; services)</label>
+                        <input
+                            id="chariow_flexible_url"
+                            name="chariow_flexible_url"
+                            type="url"
+                            value="{{ old('chariow_flexible_url', $payment['chariow_flexible_url']) }}"
+                            placeholder="https://votre-boutique.mychariow.shop/paiement-edc"
+                        >
+                        @error('chariow_flexible_url')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="chariow_flexible_product_id">ID produit Chariow « Prix libre » (facultatif)</label>
+                        <input
+                            id="chariow_flexible_product_id"
+                            name="chariow_flexible_product_id"
+                            value="{{ old('chariow_flexible_product_id', $payment['chariow_flexible_product_id']) }}"
+                            placeholder="Ex. prd_..."
+                        >
+                        @error('chariow_flexible_product_id')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div style="padding: 12px 14px; border-radius: 10px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); margin-bottom: 18px; font-size: .88rem; line-height: 1.6;">
+                    <div>
+                        Clé API serveur (<code>CHARIOW_API_KEY</code>) :
+                        <strong style="color: {{ $chariowEnv['has_api_key'] ? '#4ade80' : '#f87171' }};">
+                            {{ $chariowEnv['has_api_key'] ? 'Configurée ✓' : 'Non configurée (.env)' }}
+                        </strong>
+                    </div>
+                    <div>
+                        Secret Webhook Pulse (<code>CHARIOW_WEBHOOK_SECRET</code>) :
+                        <strong style="color: {{ $chariowEnv['has_webhook_secret'] ? '#4ade80' : '#f87171' }};">
+                            {{ $chariowEnv['has_webhook_secret'] ? 'Configuré ✓' : 'Non configuré (.env)' }}
+                        </strong>
+                    </div>
+                    <div>
+                        URL Pulse à renseigner dans Chariow (événement <em>Successful Sale</em>) :
+                        <code>{{ $chariowEnv['webhook_url'] }}</code>
+                    </div>
+                </div>
+
                 <div class="actions">
                     <button type="submit">Enregistrer</button>
                 </div>

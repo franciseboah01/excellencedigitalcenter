@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'description',
     'price',
     'min_payment_amount',
+    'chariow_product_id',
     'duration',
     'image_path',
     'is_active',

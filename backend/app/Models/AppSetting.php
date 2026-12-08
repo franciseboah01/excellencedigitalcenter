@@ -63,6 +63,12 @@ class AppSetting extends Model
 
     public const KEY_PAYMENT_INSTRUCTIONS = 'payment_instructions';
 
+    public const KEY_PAYMENT_CHARIOW_ENABLED = 'payment_chariow_enabled';
+
+    public const KEY_PAYMENT_CHARIOW_FLEXIBLE_URL = 'payment_chariow_flexible_url';
+
+    public const KEY_PAYMENT_CHARIOW_FLEXIBLE_PRODUCT_ID = 'payment_chariow_flexible_product_id';
+
     public const KEY_AUTH_REQUIRE_EMAIL_VERIFICATION = 'auth_require_email_verification';
 
     public const KEY_MOBILE_MIN_APP_VERSION = 'mobile_min_app_version';
@@ -217,7 +223,15 @@ class AppSetting extends Model
     }
 
     /**
-     * @return array{provider_name: string, base_url: ?string, fee_percent: float, instructions: ?string}
+     * @return array{
+     *     provider_name: string,
+     *     base_url: ?string,
+     *     fee_percent: float,
+     *     instructions: ?string,
+     *     chariow_enabled: bool,
+     *     chariow_flexible_url: ?string,
+     *     chariow_flexible_product_id: ?string
+     * }
      */
     public static function paymentSettings(): array
     {
@@ -227,17 +241,29 @@ class AppSetting extends Model
                 self::KEY_PAYMENT_BASE_URL,
                 self::KEY_PAYMENT_FEE_PERCENT,
                 self::KEY_PAYMENT_INSTRUCTIONS,
+                self::KEY_PAYMENT_CHARIOW_ENABLED,
+                self::KEY_PAYMENT_CHARIOW_FLEXIBLE_URL,
+                self::KEY_PAYMENT_CHARIOW_FLEXIBLE_PRODUCT_ID,
             ])
             ->pluck('value', 'key');
 
         $rawFee = $rows->get(self::KEY_PAYMENT_FEE_PERCENT);
         $feePercent = is_numeric($rawFee) ? max(0.0, min(50.0, (float) $rawFee)) : 0.0;
+        $chariowFlexibleUrl = self::normalizeValue($rows->get(self::KEY_PAYMENT_CHARIOW_FLEXIBLE_URL));
+        $chariowToggle = self::boolSetting(
+            $rows->get(self::KEY_PAYMENT_CHARIOW_ENABLED),
+            (bool) config('services.chariow.enabled', false),
+        );
+        $hasChariowChannel = trim((string) config('services.chariow.api_key', '')) !== '' || $chariowFlexibleUrl !== null;
 
         return [
             'provider_name' => self::normalizeValue($rows->get(self::KEY_PAYMENT_PROVIDER_NAME)) ?? 'Wave',
             'base_url' => self::normalizeValue($rows->get(self::KEY_PAYMENT_BASE_URL)),
             'fee_percent' => $feePercent,
             'instructions' => self::normalizeValue($rows->get(self::KEY_PAYMENT_INSTRUCTIONS)),
+            'chariow_enabled' => $chariowToggle && $hasChariowChannel,
+            'chariow_flexible_url' => $chariowFlexibleUrl,
+            'chariow_flexible_product_id' => self::normalizeValue($rows->get(self::KEY_PAYMENT_CHARIOW_FLEXIBLE_PRODUCT_ID)),
         ];
     }
 

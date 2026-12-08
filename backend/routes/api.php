@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BannerController;
 use App\Http\Controllers\Api\V1\CertificateController;
+use App\Http\Controllers\Api\V1\ChariowPaymentController;
 use App\Http\Controllers\Api\V1\ConfigController;
 use App\Http\Controllers\Api\V1\CourseContentController;
 use App\Http\Controllers\Api\V1\FormationController;
@@ -32,6 +33,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/services', [ServiceController::class, 'index']);
         Route::get('/formations', [FormationController::class, 'index']);
     });
+
+    Route::post('/webhooks/chariow', [ChariowPaymentController::class, 'webhook'])
+        ->middleware('throttle:120,1')
+        ->name('api.webhooks.chariow');
 
     Route::prefix('auth')->middleware('throttle:5,1')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register']);
@@ -74,6 +79,8 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/paiements', [PaymentController::class, 'store'])
                 ->middleware(['throttle:daily-payment-proofs', 'idempotent']);
             Route::post('/paiements/initier', [PaymentController::class, 'initiate'])
+                ->middleware('throttle:daily-payment-proofs');
+            Route::post('/paiements/chariow/initier', [ChariowPaymentController::class, 'initiate'])
                 ->middleware('throttle:daily-payment-proofs');
             Route::post('/paiements/{payment}/preuve', [PaymentController::class, 'attachProof'])
                 ->middleware('throttle:daily-payment-proofs');

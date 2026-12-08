@@ -59,6 +59,11 @@ class ConfigurationController extends Controller
             'auth' => AppSetting::authSettings(),
             'clientAccounts' => $clientAccounts,
             'previewUser' => $previewUser,
+            'chariowEnv' => [
+                'has_api_key' => trim((string) config('services.chariow.api_key', '')) !== '',
+                'has_webhook_secret' => trim((string) config('services.chariow.webhook_secret', '')) !== '',
+                'webhook_url' => route('api.webhooks.chariow'),
+            ],
         ]);
     }
 
@@ -102,17 +107,35 @@ class ConfigurationController extends Controller
             'base_url' => ['nullable', 'url:http,https', 'max:2048'],
             'fee_percent' => ['required', 'numeric', 'min:0', 'max:50'],
             'instructions' => ['nullable', 'string', 'max:1000'],
+            'chariow_enabled' => ['nullable', 'boolean'],
+            'chariow_flexible_url' => ['nullable', 'url:https', 'max:2048'],
+            'chariow_flexible_product_id' => ['nullable', 'string', 'max:64'],
         ], [
             'provider_name.required' => 'Indiquez le nom du moyen de paiement (ex. Wave).',
             'base_url.url' => 'Saisissez un lien de paiement valide commençant par https://.',
             'fee_percent.required' => 'Indiquez le taux des frais de transaction (0 pour aucun frais).',
+            'chariow_flexible_url.url' => 'Le lien Chariow « Prix libre » doit commencer par https://.',
         ]);
+
+        $currentPayment = AppSetting::paymentSettings();
+        $chariowEnabled = array_key_exists('chariow_enabled', $validated) && $validated['chariow_enabled'] !== null
+            ? (bool) $validated['chariow_enabled']
+            : $currentPayment['chariow_enabled'];
+        $chariowFlexibleUrl = array_key_exists('chariow_flexible_url', $validated)
+            ? ($validated['chariow_flexible_url'] ?? null)
+            : $currentPayment['chariow_flexible_url'];
+        $chariowFlexibleProductId = array_key_exists('chariow_flexible_product_id', $validated)
+            ? ($validated['chariow_flexible_product_id'] ?? null)
+            : $currentPayment['chariow_flexible_product_id'];
 
         AppSetting::putMany([
             AppSetting::KEY_PAYMENT_PROVIDER_NAME => $validated['provider_name'],
             AppSetting::KEY_PAYMENT_BASE_URL => $validated['base_url'] ?? null,
             AppSetting::KEY_PAYMENT_FEE_PERCENT => (string) $validated['fee_percent'],
             AppSetting::KEY_PAYMENT_INSTRUCTIONS => $validated['instructions'] ?? null,
+            AppSetting::KEY_PAYMENT_CHARIOW_ENABLED => $chariowEnabled ? '1' : '0',
+            AppSetting::KEY_PAYMENT_CHARIOW_FLEXIBLE_URL => $chariowFlexibleUrl,
+            AppSetting::KEY_PAYMENT_CHARIOW_FLEXIBLE_PRODUCT_ID => $chariowFlexibleProductId,
         ]);
 
         AuditLog::record(

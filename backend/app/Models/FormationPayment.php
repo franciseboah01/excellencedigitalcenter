@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\URL;
     'currency',
     'provider',
     'provider_transaction_id',
+    'webhook_delivery_id',
     'payer_phone',
     'status',
     'proof_path',
