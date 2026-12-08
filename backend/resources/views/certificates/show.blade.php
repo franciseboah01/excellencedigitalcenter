@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=3">
     <title>Certificat · {{ $certificate->certificate_code }} · EDC</title>
     <style>
         @font-face {
@@ -20,6 +20,8 @@
         html, body {
             margin: 0;
             padding: 0;
+            width: 100%;
+            min-height: 100%;
             font-family: "Georgia", "Times New Roman", serif;
             background: #0f172a;
             color: #102a5c;
@@ -30,10 +32,13 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 18px 14px 28px;
+            padding: 16px 12px 24px;
+            overflow-x: hidden;
         }
         body.embedded {
-            padding: 0;
+            height: 100vh;
+            min-height: 100vh;
+            padding: 6px;
             background: #0b1220;
             overflow: hidden;
         }
@@ -72,27 +77,28 @@
         }
         .btn:hover { background: #1d4ed8; }
 
-        /* Conteneur responsive maintenant exactement le ratio A4 paysage (297 / 210) */
+        /* Conteneur redimensionné exactement au ratio A4 paysage (1123 × 794) */
         .stage {
-            width: min(1123px, 100vw - 28px);
-            aspect-ratio: 297 / 210;
             position: relative;
+            width: 1123px;
+            height: 794px;
             box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
             background: #ffffff;
             overflow: hidden;
+            flex-shrink: 0;
         }
         body.embedded .stage {
-            width: min(100vw, calc(100vh * 297 / 210));
-            height: auto;
-            max-height: 100vh;
             box-shadow: none;
         }
 
-        /* Feuille A4 paysage interne à coordonnées fixes (1123 × 794) redimensionnée par CSS container/scale */
+        /* Feuille canonique A4 paysage 1123 × 794 : proportions identiques sur mobile, PC et PDF */
         .sheet {
-            position: relative;
-            width: 100%;
-            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 1123px;
+            height: 794px;
+            transform-origin: top left;
             background: #ffffff url("{{ $settings['background_url'] ?? asset('images/certificate-bg.png') }}") center / 100% 100% no-repeat;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
@@ -108,11 +114,11 @@
         /* Logo EDC en haut à gauche : badge bleu texte blanc | EXCELLENCE / DIGITAL CENTER / slogan */
         .edc-logo-lockup {
             position: absolute;
-            top: 8.8%;
-            left: 8.8%;
+            top: 70px;
+            left: 98px;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 10px;
             font-family: "Segoe UI", system-ui, sans-serif;
             text-align: left;
             z-index: 5;
@@ -120,11 +126,11 @@
         .edc-badge {
             display: inline-grid;
             place-items: center;
-            padding: clamp(5px, 0.7vw, 8px) clamp(8px, 1vw, 12px);
-            border-radius: clamp(6px, 0.8vw, 10px);
+            padding: 8px 12px;
+            border-radius: 9px;
             background: linear-gradient(135deg, #1976f3 0%, #0b3ba8 100%);
             color: #ffffff;
-            font-size: clamp(11px, 1.45vw, 17px);
+            font-size: 16px;
             font-weight: 900;
             letter-spacing: .06em;
             line-height: 1;
@@ -133,7 +139,7 @@
         }
         .edc-divider {
             width: 2px;
-            height: clamp(24px, 3.2vw, 38px);
+            height: 38px;
             background: linear-gradient(180deg, #a0712d, #d4af37, #a0712d);
             border-radius: 2px;
             flex-shrink: 0;
@@ -144,35 +150,35 @@
             line-height: 1.08;
         }
         .edc-wordmark .line-1 {
-            font-size: clamp(9.5px, 1.25vw, 14.5px);
+            font-size: 14.5px;
             font-weight: 900;
             letter-spacing: .12em;
             color: #0b2458;
             text-transform: uppercase;
         }
         .edc-wordmark .line-2 {
-            font-size: clamp(7px, 0.9vw, 10.5px);
+            font-size: 10.5px;
             font-weight: 800;
             letter-spacing: .16em;
             color: #0e4fd6;
             text-transform: uppercase;
-            margin-top: 1px;
+            margin-top: 2px;
         }
         .edc-wordmark .slogan {
-            font-size: clamp(6px, 0.74vw, 8.5px);
+            font-size: 8.5px;
             font-weight: 700;
             letter-spacing: .05em;
             color: #a0712d;
-            margin-top: 2px;
+            margin-top: 3px;
         }
 
         /* Haut : titre au-dessus de l'ornement */
         .top-block {
-            top: 13.5%;
-            padding: 0 24%;
+            top: 112px;
+            padding: 0 260px;
         }
         .cert-title {
-            font-size: clamp(16px, 2.9vw, 34px);
+            font-size: 33px;
             font-weight: 700;
             letter-spacing: .08em;
             text-transform: uppercase;
@@ -182,30 +188,30 @@
         }
         .cert-subtitle {
             font-family: "Segoe UI", system-ui, sans-serif;
-            font-size: clamp(8px, 1.05vw, 12.5px);
+            font-size: 12px;
             font-weight: 700;
             letter-spacing: .14em;
             text-transform: uppercase;
             color: #a0712d;
-            margin-top: 5px;
+            margin-top: 6px;
         }
 
         /* Zone centrale : décerné à + nom au-dessus du trait central */
         .learner-block {
-            top: 37%;
-            padding: 0 24%;
+            top: 294px;
+            padding: 0 260px;
         }
         .presented {
             font-family: "Segoe UI", system-ui, sans-serif;
-            font-size: clamp(9px, 1.15vw, 14px);
+            font-size: 13px;
             color: #475569;
             margin: 0 0 6px;
-            letter-spacing: .06em;
+            letter-spacing: .08em;
             text-transform: uppercase;
         }
         .learner-name {
             font-family: 'Alex Brush', "Brush Script MT", cursive;
-            font-size: clamp(24px, 4.5vw, 54px);
+            font-size: 54px;
             font-weight: 400;
             color: #a0712d;
             margin: 0;
@@ -217,26 +223,26 @@
 
         /* Sous le trait central : formation + module + score */
         .formation-block {
-            top: 56.5%;
-            padding: 0 20%;
+            top: 448px;
+            padding: 0 220px;
         }
         .formation-intro {
             font-family: "Segoe UI", system-ui, sans-serif;
-            font-size: clamp(9px, 1.15vw, 13.5px);
+            font-size: 13.5px;
             color: #334155;
-            margin: 0 0 4px;
+            margin: 0 0 5px;
         }
         .formation-title {
             font-family: "Segoe UI", system-ui, sans-serif;
-            font-size: clamp(13px, 1.9vw, 22px);
+            font-size: 21px;
             font-weight: 800;
             color: #0e4fd6;
-            margin: 0 0 4px;
+            margin: 0 0 5px;
             line-height: 1.2;
         }
         .formation-meta {
             font-family: "Segoe UI", system-ui, sans-serif;
-            font-size: clamp(8.5px, 1.05vw, 12.5px);
+            font-size: 12.5px;
             color: #475569;
             margin: 0;
         }
@@ -244,39 +250,39 @@
             color: #0b2458;
         }
 
-        /* Bas gauche & droite : valeur juste AU-DESSUS du trait (82.3%), libellé juste EN DESSOUS (83.6%) */
+        /* Bas gauche & droite : valeur juste AU-DESSUS du trait (653px), libellé juste EN DESSOUS (664px) */
         .sig-top-left,
         .sig-bottom-left {
             position: absolute;
-            left: 19.3%;
-            width: 22%;
+            left: 216px;
+            width: 248px;
             text-align: center;
             font-family: "Segoe UI", system-ui, sans-serif;
         }
         .sig-top-right,
         .sig-bottom-right {
             position: absolute;
-            left: 59.2%;
-            width: 22%;
+            left: 664px;
+            width: 248px;
             text-align: center;
             font-family: "Segoe UI", system-ui, sans-serif;
         }
         .sig-top-left,
         .sig-top-right {
-            bottom: 19%;
+            bottom: 150px;
         }
         .sig-bottom-left,
         .sig-bottom-right {
-            top: 83.6%;
+            top: 664px;
         }
         .sig-value {
-            font-size: clamp(8.5px, 1.05vw, 12.5px);
+            font-size: 12px;
             font-weight: 800;
             color: #0b2458;
             line-height: 1.25;
         }
         .sig-label {
-            font-size: clamp(7.5px, 0.88vw, 10.5px);
+            font-size: 10.5px;
             color: #475569;
             font-weight: 600;
             line-height: 1.3;
@@ -285,15 +291,15 @@
         /* QR code discret dans l'espace blanc au-dessus de l'ornement inférieur droit */
         .qr-corner {
             position: absolute;
-            right: 9.6%;
-            bottom: 13.8%;
+            right: 108px;
+            bottom: 110px;
             text-align: center;
             font-family: "Segoe UI", system-ui, sans-serif;
         }
         .qr-corner img {
             display: block;
-            width: clamp(38px, 5.2vw, 58px);
-            height: clamp(38px, 5.2vw, 58px);
+            width: 58px;
+            height: 58px;
             background: #ffffff;
             padding: 3px;
             border: 1px solid #cbd5e1;
@@ -302,45 +308,46 @@
         }
         .qr-corner span {
             display: block;
-            font-size: clamp(6.5px, 0.72vw, 8.5px);
+            font-size: 8.5px;
             color: #475569;
             font-weight: 700;
         }
 
+        /* Impression / PDF : verrouillé strictement sur 1 seule page A4 Paysage (zéro page blanche) */
         @media print {
             html, body {
-                width: 297mm;
-                height: 210mm;
-                background: #ffffff;
-                padding: 0;
-                margin: 0;
-                display: block;
+                width: 297mm !important;
+                height: 209mm !important;
+                min-height: 0 !important;
+                max-height: 209mm !important;
+                overflow: hidden !important;
+                background: #ffffff !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                display: block !important;
             }
             .toolbar {
                 display: none !important;
             }
             .stage {
-                width: 297mm;
-                height: 210mm;
-                box-shadow: none;
-                margin: 0;
+                width: 297mm !important;
+                height: 209mm !important;
+                max-width: 297mm !important;
+                max-height: 209mm !important;
+                box-shadow: none !important;
+                margin: 0 !important;
+                overflow: hidden !important;
+                page-break-before: avoid !important;
+                page-break-after: avoid !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
             }
-            .edc-badge { font-size: 16px; padding: 7px 11px; border-radius: 9px; }
-            .edc-divider { height: 36px; }
-            .edc-wordmark .line-1 { font-size: 14px; }
-            .edc-wordmark .line-2 { font-size: 10px; }
-            .edc-wordmark .slogan { font-size: 8.5px; }
-            .cert-title { font-size: 33px; }
-            .cert-subtitle { font-size: 12px; }
-            .presented { font-size: 13px; }
-            .learner-name { font-size: 52px; }
-            .formation-intro { font-size: 13px; }
-            .formation-title { font-size: 21px; }
-            .formation-meta { font-size: 12px; }
-            .sig-value { font-size: 11.5px; }
-            .sig-label { font-size: 10px; }
-            .qr-corner img { width: 56px; height: 56px; }
-            .qr-corner span { font-size: 8px; }
+            .sheet {
+                width: 1123px !important;
+                height: 794px !important;
+                transform: scale(0.996) !important;
+                transform-origin: top left !important;
+            }
         }
     </style>
 </head>
@@ -358,8 +365,8 @@
         </button>
     </div>
 
-    <div class="stage">
-        <article class="sheet">
+    <div id="cert-stage" class="stage">
+        <article id="cert-sheet" class="sheet">
             <div class="edc-logo-lockup">
                 <div class="edc-badge">{{ $settings['code_prefix'] }}</div>
                 <div class="edc-divider"></div>
@@ -429,9 +436,44 @@
     </div>
 
     <script nonce="{{ $cspNonce ?? '' }}">
-        document.getElementById('print-certificate-btn')?.addEventListener('click', function () {
-            window.print();
-        });
+        (function () {
+            const BASE_W = 1123;
+            const BASE_H = 794;
+            const stage = document.getElementById('cert-stage');
+            const sheet = document.getElementById('cert-sheet');
+            const isEmbedded = document.body.classList.contains('embedded');
+
+            function fitCertificate() {
+                if (!stage || !sheet) return;
+                const availW = Math.max(240, window.innerWidth - (isEmbedded ? 12 : 24));
+                const availH = isEmbedded
+                    ? Math.max(180, window.innerHeight - 12)
+                    : Math.max(220, window.innerHeight - 96);
+
+                const scale = Math.min(1, availW / BASE_W, availH / BASE_H);
+                stage.style.width = Math.floor(BASE_W * scale) + 'px';
+                stage.style.height = Math.floor(BASE_H * scale) + 'px';
+                sheet.style.transform = 'scale(' + scale + ')';
+            }
+
+            window.addEventListener('resize', fitCertificate);
+            window.addEventListener('orientationchange', function () {
+                setTimeout(fitCertificate, 150);
+            });
+            window.addEventListener('beforeprint', function () {
+                if (stage && sheet) {
+                    stage.style.width = '';
+                    stage.style.height = '';
+                    sheet.style.transform = '';
+                }
+            });
+            window.addEventListener('afterprint', fitCertificate);
+            fitCertificate();
+
+            document.getElementById('print-certificate-btn')?.addEventListener('click', function () {
+                window.print();
+            });
+        })();
     </script>
 </body>
 </html>
