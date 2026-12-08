@@ -124,7 +124,15 @@
             color: #a0712d;
             margin-top: 4px;
         }
-        .cert-preview-learner-block { top: 37%; padding: 0 24%; }
+        .cert-preview-learner-block {
+            top: 34.5%;
+            height: 18.8%;
+            padding: 0 20%;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+        }
         .cert-preview-presented {
             font-family: "Segoe UI", system-ui, sans-serif;
             font-size: clamp(7.5px, 0.95vw, 11.5px);
@@ -135,14 +143,23 @@
         }
         .cert-preview-learner {
             font-family: 'Alex Brush', "Brush Script MT", cursive;
-            font-size: clamp(20px, 3.8vw, 46px);
+            font-size: clamp(18px, 3.6vw, 44px);
             font-weight: 400;
             color: #a0712d;
             margin: 0;
-            line-height: 1.1;
-            white-space: nowrap;
+            line-height: 1.04;
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: break-word;
+            text-wrap: balance;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
             overflow: hidden;
-            text-overflow: ellipsis;
+        }
+        .cert-preview-learner--long {
+            font-size: clamp(15px, 2.8vw, 34px);
+            line-height: 1.06;
         }
         .cert-preview-formation-block { top: 56.5%; padding: 0 20%; }
         .cert-preview-intro {
@@ -257,7 +274,8 @@
 
             <div class="cert-preview-layer cert-preview-learner-block">
                 <div class="cert-preview-presented">Décerné à</div>
-                <div class="cert-preview-learner">{{ $previewUser?->name ?? 'Super Admin' }}</div>
+                @php($previewLearnerName = trim((string) ($previewUser?->name ?? 'Super Admin')))
+                <div class="cert-preview-learner {{ mb_strlen($previewLearnerName) > 22 ? 'cert-preview-learner--long' : '' }}">{{ $previewLearnerName }}</div>
             </div>
 
             <div class="cert-preview-layer cert-preview-formation-block">

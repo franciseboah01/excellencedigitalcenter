@@ -200,10 +200,15 @@
             margin-top: 6px;
         }
 
-        /* Zone centrale : décerné à + nom au-dessus du trait central */
+        /* Zone centrale : décerné à + nom (1 ou 2 lignes) ancré juste au-dessus du trait central */
         .learner-block {
-            top: 294px;
-            padding: 0 260px;
+            top: 274px;
+            height: 150px;
+            padding: 0 220px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
         }
         .presented {
             font-family: "Segoe UI", system-ui, sans-serif;
@@ -215,14 +220,23 @@
         }
         .learner-name {
             font-family: 'Alex Brush', "Brush Script MT", cursive;
-            font-size: 54px;
+            font-size: 52px;
             font-weight: 400;
             color: #a0712d;
             margin: 0;
-            line-height: 1.1;
-            white-space: nowrap;
+            line-height: 1.04;
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: break-word;
+            text-wrap: balance;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
             overflow: hidden;
-            text-overflow: ellipsis;
+        }
+        .learner-name--long {
+            font-size: 40px;
+            line-height: 1.06;
         }
 
         /* Sous le trait central : formation + module + score */
@@ -397,7 +411,8 @@
 
             <section class="layer learner-block">
                 <p class="presented">Décerné à</p>
-                <div class="learner-name">{{ $certificate->user?->name }}</div>
+                @php($learnerName = trim((string) ($certificate->user?->name ?? '')))
+                <div class="learner-name {{ mb_strlen($learnerName) > 22 ? 'learner-name--long' : '' }}">{{ $learnerName }}</div>
             </section>
 
             <section class="layer formation-block">
