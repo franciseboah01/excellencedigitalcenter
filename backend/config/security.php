@@ -29,9 +29,9 @@ return [
     |--------------------------------------------------------------------------
     | OTP de connexion par e-mail (code à 6 chiffres) pour /admin & Formateurs
     |--------------------------------------------------------------------------
-    | Activé par défaut en production (mettre ADMIN_LOGIN_OTP_ENABLED=false pour désactiver).
+    | Désactivé par défaut (mettre ADMIN_LOGIN_OTP_ENABLED=true pour activer).
     */
-    'admin_login_otp_enabled' => (bool) env('ADMIN_LOGIN_OTP_ENABLED', true),
+    'admin_login_otp_enabled' => (bool) env('ADMIN_LOGIN_OTP_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------
