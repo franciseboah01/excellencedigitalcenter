@@ -111,11 +111,11 @@
             text-align: center;
         }
 
-        /* Logo EDC en haut à gauche : badge bleu texte blanc | EXCELLENCE / DIGITAL CENTER / slogan */
+        /* Logo EDC à gauche (descendu de 3 cm, face à la médaille) : carré arrondi bleu texte blanc | EXCELLENCE / DIGITAL CENTER / slogan */
         .edc-logo-lockup {
             position: absolute;
-            top: 70px;
-            left: 98px;
+            top: 183px;
+            left: 96px;
             display: inline-flex;
             align-items: center;
             gap: 10px;
@@ -126,20 +126,23 @@
         .edc-badge {
             display: inline-grid;
             place-items: center;
-            padding: 8px 12px;
-            border-radius: 9px;
+            width: 46px;
+            height: 46px;
+            padding: 0;
+            border-radius: 11px;
             background: linear-gradient(135deg, #1976f3 0%, #0b3ba8 100%);
             color: #ffffff;
             font-size: 16px;
             font-weight: 900;
-            letter-spacing: .06em;
+            letter-spacing: .04em;
             line-height: 1;
+            flex-shrink: 0;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
         .edc-divider {
             width: 2px;
-            height: 38px;
+            height: 44px;
             background: linear-gradient(180deg, #a0712d, #d4af37, #a0712d);
             border-radius: 2px;
             flex-shrink: 0;
@@ -172,10 +175,10 @@
             margin-top: 3px;
         }
 
-        /* Haut : titre au-dessus de l'ornement */
+        /* Haut : titre sur une seule ligne au-dessus de l'ornement */
         .top-block {
-            top: 112px;
-            padding: 0 260px;
+            top: 108px;
+            padding: 0 90px;
         }
         .cert-title {
             font-size: 33px;
@@ -185,6 +188,7 @@
             color: #0b2458;
             margin: 0;
             line-height: 1.1;
+            white-space: nowrap;
         }
         .cert-subtitle {
             font-family: "Segoe UI", system-ui, sans-serif;

@@ -46,8 +46,8 @@
         }
         .cert-preview-logo {
             position: absolute;
-            top: 8.8%;
-            left: 8.8%;
+            top: 23%;
+            left: 8.6%;
             display: inline-flex;
             align-items: center;
             gap: 7px;
@@ -58,18 +58,21 @@
         .cert-preview-badge {
             display: inline-grid;
             place-items: center;
-            padding: clamp(4px, 0.55vw, 7px) clamp(6px, 0.85vw, 10px);
-            border-radius: clamp(5px, 0.65vw, 8px);
+            width: clamp(28px, 3.8vw, 40px);
+            height: clamp(28px, 3.8vw, 40px);
+            padding: 0;
+            border-radius: clamp(6px, 0.8vw, 10px);
             background: linear-gradient(135deg, #1976f3 0%, #0b3ba8 100%);
             color: #ffffff;
-            font-size: clamp(9px, 1.2vw, 14px);
+            font-size: clamp(9px, 1.25vw, 14px);
             font-weight: 900;
-            letter-spacing: .06em;
+            letter-spacing: .04em;
             line-height: 1;
+            flex-shrink: 0;
         }
         .cert-preview-divider {
             width: 2px;
-            height: clamp(20px, 2.7vw, 32px);
+            height: clamp(24px, 3.2vw, 36px);
             background: linear-gradient(180deg, #a0712d, #d4af37, #a0712d);
             border-radius: 2px;
             flex-shrink: 0;
@@ -101,7 +104,7 @@
             color: #a0712d;
             margin-top: 2px;
         }
-        .cert-preview-top { top: 13.5%; padding: 0 24%; }
+        .cert-preview-top { top: 13.5%; padding: 0 8%; }
         .cert-preview-title {
             font-size: clamp(13px, 2.3vw, 28px);
             font-weight: 700;
@@ -110,6 +113,7 @@
             color: #0b2458;
             margin: 0;
             line-height: 1.1;
+            white-space: nowrap;
         }
         .cert-preview-sub {
             font-family: "Segoe UI", system-ui, sans-serif;
