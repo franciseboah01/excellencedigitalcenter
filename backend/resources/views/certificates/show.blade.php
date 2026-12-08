@@ -114,7 +114,7 @@
         /* Logo EDC en haut à gauche : carré arrondi bleu texte blanc | EXCELLENCE / DIGITAL CENTER / slogan */
         .edc-logo-lockup {
             position: absolute;
-            top: 76px;
+            top: 95px;
             left: 96px;
             display: inline-flex;
             align-items: center;
@@ -177,7 +177,7 @@
 
         /* Haut : titre sur une seule ligne descendu juste au-dessus de l'ornement */
         .top-block {
-            top: 148px;
+            top: 167px;
             padding: 0 90px;
         }
         .cert-title {
