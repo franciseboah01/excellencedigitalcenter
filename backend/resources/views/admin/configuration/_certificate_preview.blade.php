@@ -274,7 +274,7 @@
 
             <div class="cert-preview-layer cert-preview-learner-block">
                 <div class="cert-preview-presented">Décerné à</div>
-                @php($previewLearnerName = trim((string) ($previewUser?->name ?? 'Super Admin')))
+                @php($previewLearnerName = mb_convert_case((string) preg_replace('/\s+/', ' ', trim((string) ($previewUser?->name ?? 'Super Admin'))), MB_CASE_TITLE, 'UTF-8'))
                 <div class="cert-preview-learner {{ mb_strlen($previewLearnerName) > 22 ? 'cert-preview-learner--long' : '' }}">{{ $previewLearnerName }}</div>
             </div>
 

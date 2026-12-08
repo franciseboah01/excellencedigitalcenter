@@ -411,7 +411,7 @@
 
             <section class="layer learner-block">
                 <p class="presented">Décerné à</p>
-                @php($learnerName = trim((string) ($certificate->user?->name ?? '')))
+                @php($learnerName = mb_convert_case((string) preg_replace('/\s+/', ' ', trim((string) ($certificate->user?->name ?? ''))), MB_CASE_TITLE, 'UTF-8'))
                 <div class="learner-name {{ mb_strlen($learnerName) > 22 ? 'learner-name--long' : '' }}">{{ $learnerName }}</div>
             </section>
 
