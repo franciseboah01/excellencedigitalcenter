@@ -200,21 +200,25 @@
             margin-top: 6px;
         }
 
-        /* Zone centrale : décerné à + nom (1 ou 2 lignes) ancré juste au-dessus du trait central */
+        /* Zone centrale : "Décerné à" remonté de 1,5 cm (juste sous l'ornement) + nom ancré au-dessus du trait central */
+        .presented-block {
+            top: 282px;
+            padding: 0 220px;
+        }
         .learner-block {
-            top: 274px;
-            height: 150px;
+            top: 302px;
+            height: 112px;
             padding: 0 220px;
             display: flex;
             flex-direction: column;
-            justify-content: flex-end;
+            justify-content: center;
             align-items: center;
         }
         .presented {
             font-family: "Segoe UI", system-ui, sans-serif;
             font-size: 13px;
             color: #475569;
-            margin: 0 0 17px;
+            margin: 0;
             letter-spacing: .08em;
             text-transform: uppercase;
         }
@@ -409,8 +413,10 @@
                 <div class="cert-subtitle">{{ $settings['eyebrow'] }}</div>
             </header>
 
-            <section class="layer learner-block">
+            <div class="layer presented-block">
                 <p class="presented">Décerné à</p>
+            </div>
+            <section class="layer learner-block">
                 @php($learnerName = mb_convert_case((string) preg_replace('/\s+/', ' ', trim((string) ($certificate->user?->name ?? ''))), MB_CASE_TITLE, 'UTF-8'))
                 <div class="learner-name {{ mb_strlen($learnerName) > 22 ? 'learner-name--long' : '' }}">{{ $learnerName }}</div>
             </section>

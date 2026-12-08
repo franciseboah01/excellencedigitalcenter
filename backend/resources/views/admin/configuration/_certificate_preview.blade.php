@@ -124,20 +124,24 @@
             color: #a0712d;
             margin-top: 4px;
         }
+        .cert-preview-presented-block {
+            top: 35.5%;
+            padding: 0 20%;
+        }
         .cert-preview-learner-block {
-            top: 34.5%;
-            height: 18.8%;
+            top: 38%;
+            height: 14%;
             padding: 0 20%;
             display: flex;
             flex-direction: column;
-            justify-content: flex-end;
+            justify-content: center;
             align-items: center;
         }
         .cert-preview-presented {
             font-family: "Segoe UI", system-ui, sans-serif;
             font-size: clamp(7.5px, 0.95vw, 11.5px);
             color: #475569;
-            margin: 0 0 14px;
+            margin: 0;
             letter-spacing: .06em;
             text-transform: uppercase;
         }
@@ -272,8 +276,10 @@
                 <div id="pv-eyebrow" class="cert-preview-sub">{{ $certificate['eyebrow'] }}</div>
             </div>
 
-            <div class="cert-preview-layer cert-preview-learner-block">
+            <div class="cert-preview-layer cert-preview-presented-block">
                 <div class="cert-preview-presented">Décerné à</div>
+            </div>
+            <div class="cert-preview-layer cert-preview-learner-block">
                 @php($previewLearnerName = mb_convert_case((string) preg_replace('/\s+/', ' ', trim((string) ($previewUser?->name ?? 'Super Admin'))), MB_CASE_TITLE, 'UTF-8'))
                 <div class="cert-preview-learner {{ mb_strlen($previewLearnerName) > 22 ? 'cert-preview-learner--long' : '' }}">{{ $previewLearnerName }}</div>
             </div>
