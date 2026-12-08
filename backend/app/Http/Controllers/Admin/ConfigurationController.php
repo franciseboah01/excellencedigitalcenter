@@ -332,25 +332,48 @@ class ConfigurationController extends Controller
             'default_passing_score' => ['required', 'integer', 'min:1', 'max:100'],
             'max_attempts' => ['required', 'integer', 'min:0', 'max:100'],
             'cooldown_minutes' => ['required', 'integer', 'min:0', 'max:10080'],
+            'require_course_completion' => ['nullable', 'boolean'],
+            'required_course_scope' => ['nullable', Rule::in(['cours', 'all'])],
+            'min_course_read_seconds' => ['nullable', 'integer', 'min:0', 'max:600'],
+            'sequential_courses' => ['nullable', 'boolean'],
         ], [
             'default_duration_minutes.required' => 'Indiquez la durée par défaut en minutes.',
             'default_passing_score.required' => 'Indiquez le score minimal par défaut (%).',
             'max_attempts.required' => 'Indiquez le nombre maximal de tentatives (0 pour illimité).',
             'cooldown_minutes.required' => 'Indiquez le délai d’attente en minutes (0 pour aucun).',
+            'min_course_read_seconds.min' => 'La durée minimale de lecture doit être supérieure ou égale à 0 seconde.',
+            'min_course_read_seconds.max' => 'La durée minimale de lecture ne peut pas dépasser 600 secondes (10 minutes).',
         ]);
+
+        $currentQuizSettings = AppSetting::quizSettings();
+
+        $requireCourseCompletion = array_key_exists('require_course_completion', $validated) && $validated['require_course_completion'] !== null
+            ? (bool) $validated['require_course_completion']
+            : $currentQuizSettings['require_course_completion'];
+        $requiredCourseScope = $validated['required_course_scope'] ?? $currentQuizSettings['required_course_scope'];
+        $minCourseReadSeconds = array_key_exists('min_course_read_seconds', $validated) && $validated['min_course_read_seconds'] !== null
+            ? (int) $validated['min_course_read_seconds']
+            : $currentQuizSettings['min_course_read_seconds'];
+        $sequentialCourses = array_key_exists('sequential_courses', $validated) && $validated['sequential_courses'] !== null
+            ? (bool) $validated['sequential_courses']
+            : $currentQuizSettings['sequential_courses'];
 
         AppSetting::putMany([
             AppSetting::KEY_QUIZ_DEFAULT_DURATION => (string) $validated['default_duration_minutes'],
             AppSetting::KEY_QUIZ_DEFAULT_PASSING_SCORE => (string) $validated['default_passing_score'],
             AppSetting::KEY_QUIZ_MAX_ATTEMPTS => (string) $validated['max_attempts'],
             AppSetting::KEY_QUIZ_COOLDOWN_MINUTES => (string) $validated['cooldown_minutes'],
+            AppSetting::KEY_QUIZ_REQUIRE_COURSE_COMPLETION => $requireCourseCompletion ? '1' : '0',
+            AppSetting::KEY_QUIZ_REQUIRED_COURSE_SCOPE => $requiredCourseScope,
+            AppSetting::KEY_QUIZ_MIN_COURSE_READ_SECONDS => (string) $minCourseReadSeconds,
+            AppSetting::KEY_QUIZ_SEQUENTIAL_COURSES => $sequentialCourses ? '1' : '0',
         ]);
 
         AuditLog::record(
             $request,
             'config.quiz_updated',
             AuditLog::CATEGORY_CONFIG,
-            "Mise à jour de la configuration des quiz (seuil {$validated['default_passing_score']}%, durée {$validated['default_duration_minutes']} min).",
+            "Mise à jour de la configuration des quiz (seuil {$validated['default_passing_score']}%, durée {$validated['default_duration_minutes']} min, lecture cours {$minCourseReadSeconds}s).",
         );
 
         return redirect()

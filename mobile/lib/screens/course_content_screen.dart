@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -39,6 +41,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
   int _selectedSectionIndex = 0;
   int? _activeVideoResourceId;
   final Set<int> _togglingIds = {};
+  final Map<int, int> _videoRemainingSeconds = {};
+  final Set<int> _startedVideoIds = {};
+  Timer? _videoTimer;
 
   static const _sections = [
     (code: 'cours', label: 'Cours', icon: Icons.menu_book_rounded),
@@ -65,6 +70,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
   @override
   void dispose() {
+    _videoTimer?.cancel();
     _tabsScrollController.dispose();
     super.dispose();
   }
@@ -88,8 +94,8 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     });
   }
 
-  Future<void> _loadCourse() async {
-    if (!_isLoading) {
+  Future<void> _loadCourse({bool silent = false}) async {
+    if (!silent && !_isLoading) {
       setState(() {
         _isLoading = true;
         _errorMessage = null;
@@ -105,13 +111,13 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         _errorMessage = null;
       });
     } on CourseContentApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       setState(() {
         _isLoading = false;
         _errorMessage = error.message;
       });
     } on TokenStorageException catch (error) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       setState(() {
         _isLoading = false;
         _errorMessage = error.toString();
@@ -119,31 +125,120 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     }
   }
 
-  Future<void> _toggleComplete(CourseResourceItem item) async {
-    if (_togglingIds.contains(item.id) || _course == null) return;
+  Future<int?> _startReading(CourseResourceItem item) async {
+    try {
+      final res = await widget.api.startReading(item.id);
+      return res.remainingReadSeconds;
+    } catch (_) {
+      return item.remainingReadSeconds > 0
+          ? item.remainingReadSeconds
+          : item.minReadSeconds;
+    }
+  }
+
+  Future<bool> _toggleComplete(CourseResourceItem item) async {
+    if (_togglingIds.contains(item.id) || _course == null) {
+      return item.completed;
+    }
 
     setState(() => _togglingIds.add(item.id));
     try {
       final completed = await widget.api.toggleComplete(item.id);
-      if (!mounted) return;
-      final updatedList = _course!.resources
-          .map((r) => r.id == item.id ? r.copyWith(completed: completed) : r)
+      if (!mounted) return completed;
+
+      final current = _course!;
+      final hadLocked = current.resources.any((r) => r.isLocked);
+      final updatedList = current.resources
+          .map(
+            (r) => r.id == item.id
+                ? r.copyWith(completed: completed, remainingReadSeconds: 0)
+                : r,
+          )
           .toList();
+
+      final newReqCompleted = updatedList
+          .where((r) => r.isRequired && r.completed)
+          .length;
+      final reqTotal = current.quizGate.requiredTotalCount > 0
+          ? current.quizGate.requiredTotalCount
+          : updatedList.where((r) => r.isRequired).length;
+      final quizNowUnlocked =
+          !current.quizGate.requireCourseCompletion ||
+          reqTotal == 0 ||
+          newReqCompleted >= reqTotal;
+
       setState(() {
         _course = CourseContentData(
-          formationId: _course!.formationId,
-          formationTitle: _course!.formationTitle,
+          formationId: current.formationId,
+          formationTitle: current.formationTitle,
           resources: updatedList,
+          quizGate: CourseQuizGate(
+            requireCourseCompletion: current.quizGate.requireCourseCompletion,
+            requiredScope: current.quizGate.requiredScope,
+            minReadSeconds: current.quizGate.minReadSeconds,
+            sequentialCourses: current.quizGate.sequentialCourses,
+            quizUnlocked: quizNowUnlocked,
+            lockMessage: quizNowUnlocked
+                ? null
+                : 'Terminez tous les cours obligatoires ($newReqCompleted/$reqTotal) avant de passer le quiz.',
+            requiredCompletedCount: newReqCompleted,
+            requiredTotalCount: reqTotal,
+          ),
         );
         _togglingIds.remove(item.id);
       });
+
+      if (completed && hadLocked) {
+        await _loadCourse(silent: true);
+      }
+
+      return completed;
     } on CourseContentApiException catch (error) {
-      if (!mounted) return;
+      if (!mounted) return item.completed;
       setState(() => _togglingIds.remove(item.id));
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(error.message)));
+      rethrow;
     }
+  }
+
+  void _startVideoReadingCountdown(CourseResourceItem item) {
+    _startedVideoIds.add(item.id);
+    if (item.completed || item.minReadSeconds <= 0) return;
+
+    _videoRemainingSeconds.putIfAbsent(
+      item.id,
+      () => item.remainingReadSeconds > 0
+          ? item.remainingReadSeconds
+          : item.minReadSeconds,
+    );
+    _startReading(item).then((remaining) {
+      if (!mounted || remaining == null) return;
+      setState(() {
+        _videoRemainingSeconds[item.id] = remaining;
+      });
+    });
+
+    _videoTimer?.cancel();
+    _videoTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final currentId = _activeVideoResourceId;
+      if (currentId == null) {
+        timer.cancel();
+        return;
+      }
+      final rem = _videoRemainingSeconds[currentId] ?? 0;
+      if (rem <= 1) {
+        setState(() => _videoRemainingSeconds[currentId] = 0);
+        timer.cancel();
+      } else {
+        setState(() => _videoRemainingSeconds[currentId] = rem - 1);
+      }
+    });
   }
 
   Future<void> _openUrl(String rawUrl) async {
@@ -306,32 +401,71 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     ),
                   ),
                 ),
+                if (course.quizGate.requireCourseCompletion &&
+                    course.quizGate.requiredTotalCount > 0 &&
+                    !course.quizGate.quizUnlocked) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Cours obligatoires : ${course.quizGate.requiredCompletedCount}/${course.quizGate.requiredTotalCount} validé(s)',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 FilledButton.icon(
                   key: const Key('open-course-quiz-button'),
                   onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => QuizScreen(
-                          formationId: widget.formationId,
-                          formationTitle: widget.formationTitle,
-                          api: QuizApi(),
+                    if (!course.quizGate.quizUnlocked) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            course.quizGate.lockMessage ??
+                                'Terminez tous les cours obligatoires avant de passer le quiz.',
+                          ),
                         ),
-                      ),
-                    );
+                      );
+                      return;
+                    }
+                    Navigator.of(context)
+                        .push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => QuizScreen(
+                              formationId: widget.formationId,
+                              formationTitle: widget.formationTitle,
+                              api: QuizApi(),
+                            ),
+                          ),
+                        )
+                        .then((_) {
+                          if (mounted) _loadCourse(silent: true);
+                        });
                   },
                   style: FilledButton.styleFrom(
-                    backgroundColor: EdcColors.accentYellow,
-                    foregroundColor: EdcColors.deepBlue,
+                    backgroundColor: course.quizGate.quizUnlocked
+                        ? EdcColors.accentYellow
+                        : Colors.white.withValues(alpha: 0.22),
+                    foregroundColor: course.quizGate.quizUnlocked
+                        ? EdcColors.deepBlue
+                        : Colors.white,
                     minimumSize: const Size.fromHeight(42),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  icon: const Icon(Icons.quiz_rounded, size: 19),
-                  label: const Text(
-                    'Passer le quiz d’évaluation',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  icon: Icon(
+                    course.quizGate.quizUnlocked
+                        ? Icons.quiz_rounded
+                        : Icons.lock_outline_rounded,
+                    size: 19,
+                  ),
+                  label: Text(
+                    course.quizGate.quizUnlocked
+                        ? 'Passer le quiz d’évaluation'
+                        : 'Quiz verrouillé (${course.quizGate.requiredCompletedCount}/${course.quizGate.requiredTotalCount} cours)',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
               ],
@@ -412,6 +546,17 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
       _ => Icons.play_circle_fill_rounded,
     };
 
+    final hasReader = item.contentHtml != null && item.contentHtml!.isNotEmpty;
+    final hasFile = item.fileUrl != null && item.fileUrl!.isNotEmpty;
+    final requiresInAppValidation =
+        hasReader || (item.isRequired && (hasFile || item.minReadSeconds > 0));
+    final videoRemaining =
+        _videoRemainingSeconds[item.id] ?? item.remainingReadSeconds;
+    final canCompleteVideo =
+        !item.isRequired ||
+        item.minReadSeconds == 0 ||
+        (_startedVideoIds.contains(item.id) && videoRemaining <= 0);
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -427,14 +572,22 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                   decoration: BoxDecoration(
                     color: item.completed
                         ? EdcColors.success.withValues(alpha: 0.14)
-                        : EdcColors.primaryBlue.withValues(alpha: 0.1),
+                        : (item.isLocked
+                              ? const Color(0xFFF1F5F9)
+                              : EdcColors.primaryBlue.withValues(alpha: 0.1)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
-                    item.completed ? Icons.check_circle_rounded : sectionIcon,
+                    item.completed
+                        ? Icons.check_circle_rounded
+                        : (item.isLocked
+                              ? Icons.lock_outline_rounded
+                              : sectionIcon),
                     color: item.completed
                         ? EdcColors.success
-                        : EdcColors.primaryBlue,
+                        : (item.isLocked
+                              ? EdcColors.textMuted
+                              : EdcColors.primaryBlue),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -444,8 +597,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     children: [
                       Text(
                         item.title,
-                        style: const TextStyle(
-                          color: EdcColors.textPrimary,
+                        style: TextStyle(
+                          color: item.isLocked
+                              ? EdcColors.textMuted
+                              : EdcColors.textPrimary,
                           fontWeight: FontWeight.w800,
                           fontSize: 15.5,
                         ),
@@ -473,77 +628,212 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
                     ],
                   ),
                 ),
+                if (item.completed)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: EdcColors.success.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      '✓ Terminé',
+                      style: TextStyle(
+                        color: EdcColors.success,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  )
+                else if (item.isLocked)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      'Verrouillé',
+                      style: TextStyle(
+                        color: EdcColors.textMuted,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
               ],
             ),
             if (item.description case final desc?) ...[
               const SizedBox(height: 10),
               Text(
                 desc,
-                style: const TextStyle(
-                  color: EdcColors.textPrimary,
+                style: TextStyle(
+                  color: item.isLocked
+                      ? EdcColors.textMuted
+                      : EdcColors.textPrimary,
                   height: 1.45,
                 ),
               ),
             ],
-            if (activeTabCode == 'lecon' &&
-                item.isYoutubeVideo &&
-                _activeVideoResourceId == item.id) ...[
+            if (item.isLocked) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: EdcColors.border),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 18,
+                      color: EdcColors.textMuted,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        item.lockMessage ??
+                            'Terminez d’abord le cours précédent pour débloquer ce cours.',
+                        style: const TextStyle(
+                          color: EdcColors.textMuted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else ...[
+              if (activeTabCode == 'lecon' &&
+                  item.isYoutubeVideo &&
+                  _activeVideoResourceId == item.id) ...[
+                const SizedBox(height: 14),
+                KeyedSubtree(
+                  key: Key('youtube-player-${item.id}'),
+                  child: widget.youtubePlayerBuilder != null
+                      ? widget.youtubePlayerBuilder!(item.videoId!, item.title)
+                      : EdcYoutubePlayer(videoId: item.videoId!),
+                ),
+              ],
               const SizedBox(height: 14),
-              KeyedSubtree(
-                key: Key('youtube-player-${item.id}'),
-                child: widget.youtubePlayerBuilder != null
-                    ? widget.youtubePlayerBuilder!(item.videoId!, item.title)
-                    : EdcYoutubePlayer(videoId: item.videoId!),
-              ),
+              ..._buildCardActions(item),
+              if (!item.completed && requiresInAppValidation) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.verified_user_outlined,
+                      size: 15,
+                      color: EdcColors.primaryBlue,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        item.minReadSeconds > 0
+                            ? 'Ouvrez ce contenu et lisez jusqu’au bout (min ${_formatDurationShort(item.minReadSeconds)}) pour valider.'
+                            : 'Ouvrez ce contenu et lisez jusqu’en bas pour valider.',
+                        style: const TextStyle(
+                          color: EdcColors.textMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else if (!item.completed) ...[
+                const Divider(
+                  height: 24,
+                  thickness: 1,
+                  color: Color(0xFFE2E8F0),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: Key('toggle-complete-${item.id}'),
+                    onPressed: (isBusy || !canCompleteVideo)
+                        ? null
+                        : () => _toggleComplete(item),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      minimumSize: const Size(0, 36),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(
+                      canCompleteVideo
+                          ? Icons.radio_button_unchecked
+                          : Icons.timer_outlined,
+                      color: canCompleteVideo
+                          ? EdcColors.textMuted
+                          : EdcColors.primaryBlue,
+                      size: 19,
+                    ),
+                    label: Text(
+                      canCompleteVideo
+                          ? 'Marquer comme terminé'
+                          : (_startedVideoIds.contains(item.id)
+                                ? 'Visionnage requis · ${_formatDurationShort(videoRemaining)}'
+                                : 'Lancez la vidéo (${_formatDurationShort(item.minReadSeconds)})'),
+                      style: TextStyle(
+                        color: canCompleteVideo
+                            ? EdcColors.deepBlue
+                            : EdcColors.textMuted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
-            const SizedBox(height: 14),
-            ..._buildCardActions(item),
-            const Divider(height: 24, thickness: 1, color: Color(0xFFE2E8F0)),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: Key('toggle-complete-${item.id}'),
-                onPressed: isBusy ? null : () => _toggleComplete(item),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  minimumSize: const Size(0, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                icon: Icon(
-                  item.completed
-                      ? Icons.check_circle_rounded
-                      : Icons.radio_button_unchecked,
-                  color: item.completed
-                      ? EdcColors.success
-                      : EdcColors.textMuted,
-                  size: 19,
-                ),
-                label: Text(
-                  item.completed ? 'Terminé' : 'Marquer comme terminé',
-                  style: TextStyle(
-                    color: item.completed
-                        ? EdcColors.success
-                        : EdcColors.deepBlue,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  void _openFileInApp(String title, String fileUrl) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => FileViewerScreen(title: title, fileUrl: fileUrl),
-      ),
-    );
+  String _formatDurationShort(int seconds) {
+    final m = (seconds ~/ 60).toString().padLeft(2, '0');
+    final s = (seconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  void _openFileInApp(CourseResourceItem item, String fileUrl) {
+    final canCompleteHere =
+        item.section == 'ressource' ||
+        (item.contentHtml == null || item.contentHtml!.isEmpty);
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => FileViewerScreen(
+              title: item.title,
+              fileUrl: fileUrl,
+              minReadSeconds: item.minReadSeconds,
+              remainingReadSeconds: item.remainingReadSeconds,
+              initiallyCompleted: item.completed,
+              onStartReading: canCompleteHere
+                  ? () => _startReading(item)
+                  : null,
+              onMarkCompleted: canCompleteHere
+                  ? () => _toggleComplete(item)
+                  : null,
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) _loadCourse(silent: true);
+        });
   }
 
   List<Widget> _buildCardActions(CourseResourceItem item) {
@@ -561,13 +851,8 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               MaterialPageRoute<void>(
                 builder: (_) => CourseReaderScreen(
                   resource: item,
-                  onToggleComplete: () async {
-                    await _toggleComplete(item);
-                    final updated = _course?.resources
-                        .where((r) => r.id == item.id)
-                        .firstOrNull;
-                    return updated?.completed ?? !item.completed;
-                  },
+                  onStartReading: () => _startReading(item),
+                  onToggleComplete: () => _toggleComplete(item),
                 ),
               ),
             );
@@ -605,6 +890,9 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
               setState(() {
                 _activeVideoResourceId = isPlaying ? null : item.id;
               });
+              if (!isPlaying) {
+                _startVideoReadingCountdown(item);
+              }
             },
             style: FilledButton.styleFrom(
               backgroundColor: isPlaying
@@ -657,7 +945,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         width: double.infinity,
         child: FilledButton.icon(
           key: Key('read-file-${item.id}'),
-          onPressed: () => _openFileInApp(item.title, fileUrl),
+          onPressed: () => _openFileInApp(item, fileUrl),
           style: FilledButton.styleFrom(
             backgroundColor: EdcColors.primaryBlue,
             foregroundColor: Colors.white,

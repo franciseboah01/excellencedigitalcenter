@@ -64,6 +64,52 @@ class CourseContentApi {
     return CourseContentData.fromJson(data);
   }
 
+  Future<({int remainingReadSeconds, bool completed})> startReading(
+    int resourceId,
+  ) async {
+    final token = await _readToken();
+
+    late final http.Response response;
+    try {
+      response = await _client
+          .post(
+            Uri.parse('${ApiConfig.baseUrl}/cours/$resourceId/start'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw const CourseContentApiException(
+        'Vérifiez votre connexion internet.',
+      );
+    } on http.ClientException {
+      throw const CourseContentApiException(
+        'Vérifiez votre connexion internet.',
+      );
+    }
+
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded['message'];
+      throw CourseContentApiException(
+        message is String ? message : 'Impossible de démarrer la lecture.',
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is Map<String, dynamic>) {
+      return (
+        remainingReadSeconds:
+            (data['remaining_read_seconds'] as num?)?.toInt() ?? 0,
+        completed: data['completed'] == true,
+      );
+    }
+
+    return (remainingReadSeconds: 0, completed: false);
+  }
+
   Future<bool> toggleComplete(int resourceId) async {
     final token = await _readToken();
 

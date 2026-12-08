@@ -25,6 +25,14 @@ class AppSetting extends Model
 
     public const KEY_QUIZ_COOLDOWN_MINUTES = 'quiz_cooldown_minutes';
 
+    public const KEY_QUIZ_REQUIRE_COURSE_COMPLETION = 'quiz_require_course_completion';
+
+    public const KEY_QUIZ_REQUIRED_COURSE_SCOPE = 'quiz_required_course_scope';
+
+    public const KEY_QUIZ_MIN_COURSE_READ_SECONDS = 'quiz_min_course_read_seconds';
+
+    public const KEY_QUIZ_SEQUENTIAL_COURSES = 'quiz_sequential_courses';
+
     public const KEY_CERT_CODE_PREFIX = 'certificate_code_prefix';
 
     public const KEY_CERT_ORG_NAME = 'certificate_organization_name';
@@ -115,7 +123,16 @@ class AppSetting extends Model
     }
 
     /**
-     * @return array{default_duration_minutes: int, default_passing_score: int, max_attempts: int, cooldown_minutes: int}
+     * @return array{
+     *     default_duration_minutes: int,
+     *     default_passing_score: int,
+     *     max_attempts: int,
+     *     cooldown_minutes: int,
+     *     require_course_completion: bool,
+     *     required_course_scope: string,
+     *     min_course_read_seconds: int,
+     *     sequential_courses: bool
+     * }
      */
     public static function quizSettings(): array
     {
@@ -125,14 +142,24 @@ class AppSetting extends Model
                 self::KEY_QUIZ_DEFAULT_PASSING_SCORE,
                 self::KEY_QUIZ_MAX_ATTEMPTS,
                 self::KEY_QUIZ_COOLDOWN_MINUTES,
+                self::KEY_QUIZ_REQUIRE_COURSE_COMPLETION,
+                self::KEY_QUIZ_REQUIRED_COURSE_SCOPE,
+                self::KEY_QUIZ_MIN_COURSE_READ_SECONDS,
+                self::KEY_QUIZ_SEQUENTIAL_COURSES,
             ])
             ->pluck('value', 'key');
+
+        $scope = self::normalizeValue($rows->get(self::KEY_QUIZ_REQUIRED_COURSE_SCOPE));
 
         return [
             'default_duration_minutes' => self::intSetting($rows->get(self::KEY_QUIZ_DEFAULT_DURATION), 15, 1, 180),
             'default_passing_score' => self::intSetting($rows->get(self::KEY_QUIZ_DEFAULT_PASSING_SCORE), 70, 1, 100),
             'max_attempts' => self::intSetting($rows->get(self::KEY_QUIZ_MAX_ATTEMPTS), 0, 0, 100),
             'cooldown_minutes' => self::intSetting($rows->get(self::KEY_QUIZ_COOLDOWN_MINUTES), 0, 0, 10080),
+            'require_course_completion' => self::boolSetting($rows->get(self::KEY_QUIZ_REQUIRE_COURSE_COMPLETION), true),
+            'required_course_scope' => $scope === 'all' ? 'all' : 'cours',
+            'min_course_read_seconds' => self::intSetting($rows->get(self::KEY_QUIZ_MIN_COURSE_READ_SECONDS), 180, 0, 600),
+            'sequential_courses' => self::boolSetting($rows->get(self::KEY_QUIZ_SEQUENTIAL_COURSES), true),
         ];
     }
 

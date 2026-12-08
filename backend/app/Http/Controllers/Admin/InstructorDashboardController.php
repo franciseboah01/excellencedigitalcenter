@@ -109,6 +109,7 @@ class InstructorDashboardController extends Controller
             $progressRows = CourseResourceProgress::query()
                 ->whereIn('user_id', $pageUserIds)
                 ->whereIn('course_resource_id', $allResourceIds)
+                ->whereNotNull('completed_at')
                 ->get(['user_id', 'course_resource_id']);
 
             foreach ($progressRows as $row) {

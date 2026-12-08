@@ -9,6 +9,7 @@ use App\Models\Formation;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\QuizQuestion;
+use App\Services\CourseGateService;
 use App\Services\FormationQuizProgressService;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
@@ -18,6 +19,7 @@ class QuizController extends Controller
 {
     public function __construct(
         private readonly FormationQuizProgressService $progressService,
+        private readonly CourseGateService $courseGateService,
     ) {}
 
     public function showForFormation(Request $request, Formation $formation): JsonResponse
@@ -327,6 +329,16 @@ class QuizController extends Controller
             return response()->json([
                 'message' => 'Accès au quiz réservé aux apprenants ayant une inscription validée et payée.',
                 'access_reason' => $access['reason'],
+            ], 403);
+        }
+
+        $courseGate = $this->courseGateService->evaluate($request->user(), $formation);
+        if (! $courseGate['quiz_unlocked']) {
+            return response()->json([
+                'message' => $courseGate['quiz_lock_message'],
+                'access_reason' => 'cours_incomplets',
+                'required_completed_count' => $courseGate['required_completed_count'],
+                'required_total_count' => $courseGate['required_total_count'],
             ], 403);
         }
 

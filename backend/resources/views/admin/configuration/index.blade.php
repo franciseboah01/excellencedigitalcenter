@@ -265,6 +265,63 @@
                     </div>
                 </div>
 
+                <hr style="border: 0; border-top: 1px solid var(--border); margin: 20px 0;">
+                <h3 style="margin: 0 0 8px;">Lecture obligatoire des cours (Anti-triche)</h3>
+                <p class="muted" style="margin: 0 0 14px; font-size: .9rem;">
+                    Empêche les apprenants de passer le quiz sans avoir lu leurs cours. Une fois terminé, un cours reste toujours accessible librement pour révision.
+                </p>
+
+                <div class="field">
+                    <input type="hidden" name="require_course_completion" value="0">
+                    <label>
+                        <input type="checkbox" name="require_course_completion" value="1" @checked((bool) old('require_course_completion', $quiz['require_course_completion']))>
+                        Exiger la lecture complète des cours avant d’autoriser l’accès au quiz
+                    </label>
+                </div>
+
+                <div class="field">
+                    <input type="hidden" name="sequential_courses" value="0">
+                    <label>
+                        <input type="checkbox" name="sequential_courses" value="1" @checked((bool) old('sequential_courses', $quiz['sequential_courses']))>
+                        Déblocage progressif : chaque cours doit être terminé pour débloquer le suivant
+                    </label>
+                </div>
+
+                <div class="grid" style="margin-bottom: 16px;">
+                    <div>
+                        <label for="required_course_scope">Ressources obligatoires avant le quiz</label>
+                        <select id="required_course_scope" name="required_course_scope">
+                            <option value="cours" @selected(old('required_course_scope', $quiz['required_course_scope']) === 'cours')>
+                                Uniquement les chapitres de l’onglet « Cours » (recommandé)
+                            </option>
+                            <option value="all" @selected(old('required_course_scope', $quiz['required_course_scope']) === 'all')>
+                                Toutes les ressources actives (Cours, Fichiers, Vidéos, Exercices)
+                            </option>
+                        </select>
+                        @error('required_course_scope')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="min_course_read_seconds">Temps minimal de lecture par cours (secondes)</label>
+                        <input
+                            id="min_course_read_seconds"
+                            name="min_course_read_seconds"
+                            type="number"
+                            min="0"
+                            max="600"
+                            value="{{ old('min_course_read_seconds', $quiz['min_course_read_seconds']) }}"
+                            required
+                        >
+                        <div class="muted" style="font-size: .82rem; margin-top: 4px;">
+                            Ex. 60 = 1 min · 120 = 2 min · <strong>180 = 3 min</strong> (0 = pas de chrono, max 600 s).
+                        </div>
+                        @error('min_course_read_seconds')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
                 <div class="actions">
                     <button type="submit">Enregistrer</button>
                 </div>

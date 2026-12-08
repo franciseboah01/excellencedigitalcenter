@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,38 +20,166 @@ class CourseReaderScreen extends StatefulWidget {
     super.key,
     required this.resource,
     required this.onToggleComplete,
+    this.onStartReading,
+    this.enableTimer = true,
   });
 
   final CourseResourceItem resource;
   final Future<bool> Function() onToggleComplete;
+  final Future<int?> Function()? onStartReading;
+  final bool enableTimer;
 
   @override
   State<CourseReaderScreen> createState() => _CourseReaderScreenState();
 }
 
 class _CourseReaderScreenState extends State<CourseReaderScreen> {
+  final ScrollController _scrollController = ScrollController();
+
   late bool _completed;
+  late bool _hasScrolledToBottom;
+  late int _remainingSeconds;
+  double _scrollProgress = 0.0;
   bool _isToggling = false;
+  Timer? _readingTimer;
 
   @override
   void initState() {
     super.initState();
     _completed = widget.resource.completed;
+    _hasScrolledToBottom = _completed;
+    _scrollProgress = _completed ? 1.0 : 0.0;
+    _remainingSeconds = _completed
+        ? 0
+        : (widget.resource.remainingReadSeconds > 0
+              ? widget.resource.remainingReadSeconds
+              : widget.resource.minReadSeconds);
+
+    _scrollController.addListener(_onScroll);
+
+    if (!_completed) {
+      _initReadingSession();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkIfShortContent();
+      });
+    }
   }
 
+  @override
+  void dispose() {
+    _readingTimer?.cancel();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initReadingSession() async {
+    if (widget.onStartReading != null) {
+      try {
+        final serverRemaining = await widget.onStartReading!();
+        if (!mounted || _completed) return;
+        if (serverRemaining != null && serverRemaining >= 0) {
+          setState(() {
+            _remainingSeconds = serverRemaining;
+          });
+        }
+      } catch (_) {
+        // Garde le compteur local initial si hors ligne temporaire
+      }
+    }
+
+    if (!mounted || _completed) return;
+    _startCountdown();
+  }
+
+  void _startCountdown() {
+    if (!widget.enableTimer || _remainingSeconds <= 0 || _completed) return;
+    _readingTimer?.cancel();
+    _readingTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _completed) {
+        timer.cancel();
+        return;
+      }
+      if (_remainingSeconds <= 1) {
+        timer.cancel();
+        setState(() => _remainingSeconds = 0);
+      } else {
+        setState(() => _remainingSeconds--);
+      }
+    });
+  }
+
+  void _checkIfShortContent() {
+    if (!mounted || _completed || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.maxScrollExtent <= 0) {
+      setState(() {
+        _scrollProgress = 1.0;
+        _hasScrolledToBottom = true;
+      });
+    }
+  }
+
+  void _onScroll() {
+    if (!mounted || _completed || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final maxExtent = position.maxScrollExtent;
+
+    if (maxExtent <= 0) {
+      if (!_hasScrolledToBottom || _scrollProgress < 1.0) {
+        setState(() {
+          _scrollProgress = 1.0;
+          _hasScrolledToBottom = true;
+        });
+      }
+      return;
+    }
+
+    final progress = (position.pixels / maxExtent).clamp(0.0, 1.0);
+    final reached = position.pixels >= maxExtent - 24;
+
+    if ((progress - _scrollProgress).abs() >= 0.01 ||
+        (reached && !_hasScrolledToBottom)) {
+      setState(() {
+        _scrollProgress = reached ? 1.0 : progress;
+        if (reached) {
+          _hasScrolledToBottom = true;
+        }
+      });
+    }
+  }
+
+  String _formatCountdown(int seconds) {
+    final m = (seconds ~/ 60).toString().padLeft(2, '0');
+    final s = (seconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  bool get _canCompleteNow =>
+      !_completed && _hasScrolledToBottom && _remainingSeconds <= 0;
+
   Future<void> _handleToggle() async {
-    if (_isToggling) return;
+    if (_isToggling || _completed || !_canCompleteNow) return;
     setState(() => _isToggling = true);
     try {
       final next = await widget.onToggleComplete();
       if (!mounted) return;
+      _readingTimer?.cancel();
       setState(() {
         _completed = next;
+        if (next) {
+          _remainingSeconds = 0;
+          _hasScrolledToBottom = true;
+          _scrollProgress = 1.0;
+        }
         _isToggling = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _isToggling = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -107,11 +237,31 @@ class _CourseReaderScreenState extends State<CourseReaderScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        bottom: _completed
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(4),
+                child: LinearProgressIndicator(
+                  key: const Key('reader-reading-progress'),
+                  value: _hasScrolledToBottom ? 1.0 : _scrollProgress,
+                  minHeight: 4,
+                  backgroundColor: EdcColors.primaryBlue.withValues(
+                    alpha: 0.15,
+                  ),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    _hasScrolledToBottom
+                        ? EdcColors.success
+                        : EdcColors.primaryBlue,
+                  ),
+                ),
+              ),
       ),
       body: Column(
         children: [
           Expanded(
             child: ListView(
+              key: const Key('reader-scroll-view'),
+              controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
               children: [
                 if (resource.duration case final duration?) ...[
@@ -188,38 +338,84 @@ class _CourseReaderScreenState extends State<CourseReaderScreen> {
                 color: Colors.white,
                 border: Border(top: BorderSide(color: EdcColors.border)),
               ),
-              child: FilledButton.icon(
-                key: const Key('reader-toggle-complete-button'),
-                onPressed: _isToggling ? null : _handleToggle,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _completed
-                      ? EdcColors.success
-                      : EdcColors.primaryBlue,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(46),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: _isToggling
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Icon(
-                        _completed
-                            ? Icons.check_circle_rounded
-                            : Icons.check_circle_outline_rounded,
+              child: _completed
+                  ? Container(
+                      key: const Key('reader-completed-badge'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
                       ),
-                label: Text(
-                  _completed ? 'Cours terminé' : 'Marquer comme terminé',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
+                      decoration: BoxDecoration(
+                        color: EdcColors.success.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: EdcColors.success.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            color: EdcColors.success,
+                            size: 20,
+                          ),
+                          SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Cours terminé · Relecture libre',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: EdcColors.success,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : FilledButton.icon(
+                      key: const Key('reader-toggle-complete-button'),
+                      onPressed: (_isToggling || !_canCompleteNow)
+                          ? null
+                          : _handleToggle,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: EdcColors.primaryBlue,
+                        disabledBackgroundColor: const Color(0xFFE2E8F0),
+                        foregroundColor: Colors.white,
+                        disabledForegroundColor: EdcColors.textMuted,
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: _isToggling
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(
+                              _canCompleteNow
+                                  ? Icons.check_circle_outline_rounded
+                                  : (_remainingSeconds > 0
+                                        ? Icons.timer_outlined
+                                        : Icons.vertical_align_bottom_rounded),
+                            ),
+                      label: Text(
+                        _canCompleteNow
+                            ? 'J’ai terminé ce cours'
+                            : (_remainingSeconds > 0
+                                  ? 'Lecture requise · ${_formatCountdown(_remainingSeconds)}'
+                                  : 'Défilez jusqu’en bas pour valider'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
             ),
           ),
         ],

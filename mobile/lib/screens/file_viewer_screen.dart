@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -8,10 +10,22 @@ class FileViewerScreen extends StatefulWidget {
     super.key,
     required this.title,
     required this.fileUrl,
+    this.minReadSeconds = 0,
+    this.remainingReadSeconds = 0,
+    this.initiallyCompleted = false,
+    this.onStartReading,
+    this.onMarkCompleted,
+    this.enableTimer = true,
   });
 
   final String title;
   final String fileUrl;
+  final int minReadSeconds;
+  final int remainingReadSeconds;
+  final bool initiallyCompleted;
+  final Future<int?> Function()? onStartReading;
+  final Future<bool> Function()? onMarkCompleted;
+  final bool enableTimer;
 
   @override
   State<FileViewerScreen> createState() => _FileViewerScreenState();
@@ -21,6 +35,10 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
   late final WebViewController _controller;
   int _progress = 0;
   bool _hasError = false;
+  late bool _completed;
+  late int _remainingSeconds;
+  bool _isSubmitting = false;
+  Timer? _readingTimer;
 
   Uri _buildViewerUri(String rawUrl) {
     final lower = rawUrl.toLowerCase();
@@ -40,6 +58,13 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
   @override
   void initState() {
     super.initState();
+    _completed = widget.initiallyCompleted;
+    _remainingSeconds = _completed
+        ? 0
+        : (widget.remainingReadSeconds > 0
+              ? widget.remainingReadSeconds
+              : widget.minReadSeconds);
+
     final viewerUri = _buildViewerUri(widget.fileUrl);
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -65,6 +90,73 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
         ),
       )
       ..loadRequest(viewerUri);
+
+    if (widget.onMarkCompleted != null && !_completed) {
+      _initReadingSession();
+    }
+  }
+
+  @override
+  void dispose() {
+    _readingTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initReadingSession() async {
+    if (widget.onStartReading != null) {
+      try {
+        final serverRemaining = await widget.onStartReading!();
+        if (!mounted || _completed) return;
+        if (serverRemaining != null && serverRemaining >= 0) {
+          setState(() => _remainingSeconds = serverRemaining);
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted || _completed) return;
+    if (widget.enableTimer && _remainingSeconds > 0) {
+      _readingTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted || _completed) {
+          timer.cancel();
+          return;
+        }
+        if (_remainingSeconds <= 1) {
+          timer.cancel();
+          setState(() => _remainingSeconds = 0);
+        } else {
+          setState(() => _remainingSeconds--);
+        }
+      });
+    }
+  }
+
+  Future<void> _handleComplete() async {
+    final callback = widget.onMarkCompleted;
+    if (callback == null || _isSubmitting || _completed || _remainingSeconds > 0) {
+      return;
+    }
+    setState(() => _isSubmitting = true);
+    try {
+      final done = await callback();
+      if (!mounted) return;
+      _readingTimer?.cancel();
+      setState(() {
+        _completed = done;
+        _isSubmitting = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  String _formatCountdown(int seconds) {
+    final m = (seconds ~/ 60).toString().padLeft(2, '0');
+    final s = (seconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
   }
 
   Future<void> _reload() async {
@@ -144,6 +236,67 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
             ),
         ],
       ),
+      bottomNavigationBar: widget.onMarkCompleted == null
+          ? null
+          : SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: EdcColors.border)),
+                ),
+                child: _completed
+                    ? const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            color: EdcColors.success,
+                            size: 20,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Support terminé · Lecture libre',
+                            style: TextStyle(
+                              color: EdcColors.success,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      )
+                    : FilledButton.icon(
+                        key: const Key('file-viewer-complete-button'),
+                        onPressed: (_isSubmitting || _remainingSeconds > 0)
+                            ? null
+                            : _handleComplete,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: EdcColors.primaryBlue,
+                          disabledBackgroundColor: const Color(0xFFE2E8F0),
+                          foregroundColor: Colors.white,
+                          disabledForegroundColor: EdcColors.textMuted,
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: Icon(
+                          _remainingSeconds > 0
+                              ? Icons.timer_outlined
+                              : Icons.check_circle_outline_rounded,
+                        ),
+                        label: Text(
+                          _remainingSeconds > 0
+                              ? 'Lecture requise · ${_formatCountdown(_remainingSeconds)}'
+                              : 'J’ai terminé ce support',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+              ),
+            ),
     );
   }
 }
