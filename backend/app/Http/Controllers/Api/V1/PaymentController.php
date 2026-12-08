@@ -25,6 +25,11 @@ class PaymentController extends Controller
                     ->orWhereHas('formationEnrollment', fn ($q) => $q->where('user_id', $userId))
                     ->orWhereHas('serviceRequest', fn ($q) => $q->where('user_id', $userId));
             })
+            ->where(function ($query): void {
+                $query->where('provider', '!=', 'chariow')
+                    ->orWhereNull('provider')
+                    ->orWhere('status', '!=', FormationPayment::STATUS_PENDING);
+            })
             ->with([
                 'formationEnrollment.formation:id,title',
                 'serviceRequest.service:id,title',

@@ -22,12 +22,14 @@ class ServiceRequestsScreen extends StatefulWidget {
     required this.api,
     required this.onLogout,
     required this.catalogApi,
+    this.initialShowPaidTab,
   });
 
   final AuthenticatedUser user;
   final ServiceRequestsApi api;
   final VoidCallback onLogout;
   final CatalogApi catalogApi;
+  final bool? initialShowPaidTab;
 
   @override
   State<ServiceRequestsScreen> createState() => _ServiceRequestsScreenState();
@@ -44,6 +46,10 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialShowPaidTab != null) {
+      _showPaidTab = widget.initialShowPaidTab!;
+      _userSelectedTab = true;
+    }
     _loadRequests();
   }
 
@@ -394,6 +400,10 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
       ),
     );
     if (!mounted || submitted != true) return;
+    setState(() {
+      _showPaidTab = false;
+      _userSelectedTab = true;
+    });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Demande de service envoyée avec succès.')),
     );

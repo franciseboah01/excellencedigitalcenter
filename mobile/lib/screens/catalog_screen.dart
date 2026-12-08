@@ -8,6 +8,7 @@ import '../services/service_requests_api.dart';
 import '../theme/edc_theme.dart';
 import 'formation_details_screen.dart';
 import 'service_request_form_screen.dart';
+import 'service_requests_screen.dart';
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({
@@ -300,6 +301,20 @@ class _CatalogScreenState extends State<CatalogScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Votre demande a bien été envoyée.')),
     );
+
+    if (widget.user case final user?) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ServiceRequestsScreen(
+            user: user,
+            api: ServiceRequestsApi(),
+            catalogApi: widget.api,
+            onLogout: widget.onLogout ?? () {},
+            initialShowPaidTab: false,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _openFormationDetails(FormationListing formation) async {

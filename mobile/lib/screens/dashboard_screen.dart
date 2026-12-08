@@ -2575,9 +2575,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Votre demande a bien été envoyée.')),
     );
+    _openServiceRequests(initialShowPaidTab: false);
   }
 
-  void _openServiceRequests() {
+  void _openServiceRequests({bool? initialShowPaidTab}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ServiceRequestsScreen(
@@ -2585,6 +2586,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           api: ServiceRequestsApi(),
           catalogApi: widget.api,
           onLogout: widget.onLogout,
+          initialShowPaidTab: initialShowPaidTab,
         ),
       ),
     );

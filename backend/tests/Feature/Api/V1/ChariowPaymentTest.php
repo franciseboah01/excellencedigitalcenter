@@ -232,6 +232,14 @@ class ChariowPaymentTest extends TestCase
             ->assertJsonPath('data.checkout_url', 'https://edc.mychariow.shop/paiement-libre')
             ->assertJsonPath('data.reminder_email', 'moussa.diallo@example.com');
 
+        // Tant que le client n'a pas payé sur Chariow (abandon), "Mes formations" ne demande
+        // aucune preuve de capture et le solde payable reste intact (30 000 FCFA).
+        $summaryBeforePay = $enrollment->fresh()->paymentSummary();
+        $this->assertSame(0, $summaryBeforePay['pending_amount']);
+        $this->assertNull($summaryBeforePay['latest_pending_payment']);
+        $this->assertSame(30000, $summaryBeforePay['payable_amount']);
+        $this->getJson('/api/v1/paiements')->assertOk()->assertJsonCount(0, 'data');
+
         // 2. Sur Chariow, le client saisit finalement 15 000 FCFA -> Pulse crédite exactement 15 000 FCFA (partiel)
         $pulse1 = json_encode([
             'event' => 'successful_sale',

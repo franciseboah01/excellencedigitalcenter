@@ -134,9 +134,16 @@ class FormationPayment extends Model
     public static function summarizeWorkflowState(Collection $payments): array
     {
         $sorted = $payments->sortByDesc('id')->values();
-        $pendingPayments = $sorted->filter(fn (self $p): bool => $p->status === self::STATUS_PENDING);
+        // Les intentions Chariow en attente (client parti sur Chariow sans payer) ne demandent
+        // jamais de preuve manuelle et ne bloquent pas le solde tant que le Pulse n'a pas validé.
+        $pendingPayments = $sorted->filter(
+            fn (self $p): bool => $p->status === self::STATUS_PENDING
+                && strtolower((string) $p->provider) !== 'chariow',
+        );
         $latestPending = $pendingPayments->first();
-        $latestOverall = $sorted->first();
+        $latestOverall = $sorted
+            ->reject(fn (self $p): bool => $p->status === self::STATUS_PENDING && strtolower((string) $p->provider) === 'chariow')
+            ->first();
 
         return [
             'pending_amount' => (int) $pendingPayments->sum('amount'),
