@@ -41,6 +41,7 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
   bool _isLoading = true;
   bool _showPaidTab = true;
   bool _userSelectedTab = false;
+  final Set<int> _cancellingIds = <int>{};
 
   @override
   void initState() {
@@ -144,6 +145,7 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
                   summary != null &&
                   !summary.isFullyPaid &&
                   (summary.remainingAmount ?? 0) > 0;
+              final canCancel = !_isPaid(enrollment) && enrollment.canCancel;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _EnrollmentCard(
@@ -152,6 +154,10 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
                       ? () => _openCourse(enrollment)
                       : null,
                   onPay: canPay ? () => _openPayment(enrollment, summary) : null,
+                  onCancel: canCancel
+                      ? () => _confirmAndCancelEnrollment(enrollment)
+                      : null,
+                  isCancelling: _cancellingIds.contains(enrollment.id),
                 ),
               );
             }),
@@ -438,6 +444,68 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
     if (!mounted || changed != true) return;
     await _loadEnrollments();
   }
+
+  Future<void> _confirmAndCancelEnrollment(
+    FormationEnrollment enrollment,
+  ) async {
+    if (_cancellingIds.contains(enrollment.id)) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Annuler cette inscription ?'),
+        content: Text(
+          'L’inscription non payée à « ${enrollment.formation.title} » sera retirée de votre liste. '
+          'Vous pourrez vous réinscrire à tout moment depuis le catalogue.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Conserver'),
+          ),
+          FilledButton(
+            key: const Key('confirm-cancel-enrollment-button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: EdcColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Oui, annuler'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _cancellingIds.add(enrollment.id));
+    try {
+      await widget.api.cancel(enrollment.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Inscription annulée. La formation reste disponible dans le catalogue.',
+          ),
+        ),
+      );
+      await _loadEnrollments();
+    } on FormationEnrollmentApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } on TokenStorageException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) {
+        setState(() => _cancellingIds.remove(enrollment.id));
+      }
+    }
+  }
 }
 
 class _UnenrolledFormationCard extends StatelessWidget {
@@ -523,11 +591,15 @@ class _EnrollmentCard extends StatelessWidget {
     required this.enrollment,
     this.onOpenCourse,
     this.onPay,
+    this.onCancel,
+    this.isCancelling = false,
   });
 
   final FormationEnrollment enrollment;
   final VoidCallback? onOpenCourse;
   final VoidCallback? onPay;
+  final VoidCallback? onCancel;
+  final bool isCancelling;
 
   @override
   Widget build(BuildContext context) {
@@ -834,6 +906,37 @@ class _EnrollmentCard extends StatelessWidget {
                     ),
                   ),
                 ),
+            ],
+            if (onCancel != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: Key('cancel-enrollment-${enrollment.id}'),
+                onPressed: isCancelling ? null : onCancel,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: EdcColors.danger,
+                  side: BorderSide(
+                    color: EdcColors.danger.withValues(alpha: 0.45),
+                  ),
+                  minimumSize: const Size.fromHeight(40),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: isCancelling
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: EdcColors.danger,
+                        ),
+                      )
+                    : const Icon(Icons.close_rounded, size: 17),
+                label: const Text(
+                  'Annuler l’inscription',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                ),
+              ),
             ],
           ],
         ),

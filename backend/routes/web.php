@@ -137,6 +137,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('formation-enrollments.bulk-status');
         Route::patch('/inscriptions/{formationEnrollment}/status', [FormationEnrollmentController::class, 'updateStatus'])
             ->name('formation-enrollments.status');
+        Route::delete('/inscriptions/{formationEnrollment}', [FormationEnrollmentController::class, 'destroy'])
+            ->name('formation-enrollments.destroy');
         Route::resource('categories', CategoryController::class)
             ->except('show')
             ->names('categories');

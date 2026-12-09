@@ -71,6 +71,8 @@ class AppSetting extends Model
 
     public const KEY_PAYMENT_CHARIOW_MIN_AMOUNT = 'payment_chariow_min_amount';
 
+    public const KEY_PAYMENT_UNPAID_ENROLLMENT_EXPIRY_DAYS = 'payment_unpaid_enrollment_expiry_days';
+
     public const KEY_AUTH_REQUIRE_EMAIL_VERIFICATION = 'auth_require_email_verification';
 
     public const KEY_MOBILE_MIN_APP_VERSION = 'mobile_min_app_version';
@@ -247,6 +249,7 @@ class AppSetting extends Model
                 self::KEY_PAYMENT_CHARIOW_FLEXIBLE_URL,
                 self::KEY_PAYMENT_CHARIOW_FLEXIBLE_PRODUCT_ID,
                 self::KEY_PAYMENT_CHARIOW_MIN_AMOUNT,
+                self::KEY_PAYMENT_UNPAID_ENROLLMENT_EXPIRY_DAYS,
             ])
             ->pluck('value', 'key');
 
@@ -268,6 +271,7 @@ class AppSetting extends Model
             'chariow_flexible_url' => $chariowFlexibleUrl,
             'chariow_flexible_product_id' => self::normalizeValue($rows->get(self::KEY_PAYMENT_CHARIOW_FLEXIBLE_PRODUCT_ID)),
             'chariow_min_amount' => self::intSetting($rows->get(self::KEY_PAYMENT_CHARIOW_MIN_AMOUNT), 5000, 0, 1000000),
+            'unpaid_enrollment_expiry_days' => self::intSetting($rows->get(self::KEY_PAYMENT_UNPAID_ENROLLMENT_EXPIRY_DAYS), 3, 0, 365),
         ];
     }
 

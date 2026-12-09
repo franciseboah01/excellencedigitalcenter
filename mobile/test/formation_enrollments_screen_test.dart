@@ -170,6 +170,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nos formations'), findsOneWidget);
   });
+
+  testWidgets(
+    'allows the client to cancel an unpaid enrollment after confirmation',
+    (tester) async {
+      var cancelled = false;
+      String? deletePath;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MyFormationsScreen(
+            user: _user,
+            api: FormationEnrollmentsApi(
+              client: MockClient((request) async {
+                if (request.method == 'DELETE') {
+                  deletePath = request.url.path;
+                  cancelled = true;
+                  return http.Response(
+                    jsonEncode({'message': 'Votre inscription a été annulée.'}),
+                    200,
+                    headers: {'content-type': 'application/json; charset=utf-8'},
+                  );
+                }
+                return http.Response(
+                  jsonEncode({
+                    'data': cancelled ? <dynamic>[] : [_enrollmentData],
+                  }),
+                  200,
+                  headers: {'content-type': 'application/json; charset=utf-8'},
+                );
+              }),
+            ),
+            catalogApi: _catalogApi(),
+            onLogout: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('cancel-enrollment-42')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cancel-enrollment-42')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Annuler cette inscription ?'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const Key('confirm-cancel-enrollment-button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(deletePath, endsWith('/inscriptions-formations/42'));
+      expect(
+        find.text('Vous n’avez pas encore demandé d’inscription.'),
+        findsOneWidget,
+      );
+    },
+  );
 }
 
 final _user = AuthenticatedUser(

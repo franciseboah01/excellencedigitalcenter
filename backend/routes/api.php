@@ -99,6 +99,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/inscriptions-formations', [FormationEnrollmentController::class, 'index']);
             Route::post('/inscriptions-formations', [FormationEnrollmentController::class, 'store'])
                 ->middleware('idempotent');
+            Route::delete('/inscriptions-formations/{formationEnrollment}', [FormationEnrollmentController::class, 'destroy']);
         });
     });
 });

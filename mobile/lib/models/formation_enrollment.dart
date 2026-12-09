@@ -9,6 +9,7 @@ class FormationEnrollment {
     required this.formation,
     required this.accessGranted,
     required this.accessReason,
+    this.canCancel = false,
     this.paymentSummary,
   });
 
@@ -18,6 +19,7 @@ class FormationEnrollment {
   final FormationListing formation;
   final bool accessGranted;
   final String? accessReason;
+  final bool canCancel;
   final PaymentSummary? paymentSummary;
 
   factory FormationEnrollment.fromJson(Map<String, dynamic> json) {
@@ -47,6 +49,21 @@ class FormationEnrollment {
 
     final rawSummary = json['payment_summary'];
     final parsedFormation = FormationListing.fromJson(formation);
+    final summary = rawSummary is Map<String, dynamic>
+        ? PaymentSummary.fromJson(rawSummary)
+        : PaymentSummary(
+            totalPrice: parsedFormation.price,
+            paidAmount: access['granted'] == true ? parsedFormation.price : 0,
+            remainingAmount:
+                access['granted'] == true ? 0 : parsedFormation.price,
+            isFullyPaid: access['granted'] == true,
+          );
+    final rawCanCancel = json['can_cancel'];
+    final canCancel = rawCanCancel is bool
+        ? rawCanCancel
+        : (access['granted'] != true &&
+              summary.paidAmount == 0 &&
+              summary.pendingAmount == 0);
 
     return FormationEnrollment(
       id: json['id'] as int,
@@ -55,15 +72,8 @@ class FormationEnrollment {
       formation: parsedFormation,
       accessGranted: access['granted'] as bool,
       accessReason: accessReason as String?,
-      paymentSummary: rawSummary is Map<String, dynamic>
-          ? PaymentSummary.fromJson(rawSummary)
-          : PaymentSummary(
-              totalPrice: parsedFormation.price,
-              paidAmount: access['granted'] == true ? parsedFormation.price : 0,
-              remainingAmount:
-                  access['granted'] == true ? 0 : parsedFormation.price,
-              isFullyPaid: access['granted'] == true,
-            ),
+      canCancel: canCancel,
+      paymentSummary: summary,
     );
   }
 }

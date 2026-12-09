@@ -74,8 +74,13 @@ class FormationEnrollmentsApi {
     }
   }
 
+  Future<void> cancel(int enrollmentId) async {
+    await _request('DELETE', pathSuffix: '/$enrollmentId');
+  }
+
   Future<Map<String, dynamic>> _request(
     String method, {
+    String pathSuffix = '',
     Map<String, Object>? body,
   }) async {
     final token = await _tokenStorage.read();
@@ -91,7 +96,9 @@ class FormationEnrollmentsApi {
       if (method == 'POST') 'Idempotency-Key': IdempotencyKey.generate(),
       if (body != null) 'Content-Type': 'application/json',
     };
-    final uri = Uri.parse('${ApiConfig.baseUrl}/inscriptions-formations');
+    final uri = Uri.parse(
+      '${ApiConfig.baseUrl}/inscriptions-formations$pathSuffix',
+    );
     late final http.Response response;
 
     try {
@@ -103,6 +110,10 @@ class FormationEnrollmentsApi {
         case 'POST':
           response = await _client
               .post(uri, headers: headers, body: jsonEncode(body))
+              .timeout(const Duration(seconds: 15));
+        case 'DELETE':
+          response = await _client
+              .delete(uri, headers: headers)
               .timeout(const Duration(seconds: 15));
         default:
           throw const FormationEnrollmentApiException(

@@ -16,6 +16,7 @@ class FormationEnrollmentResource extends JsonResource
             'id' => $this->id,
             'status' => $this->status,
             'created_at' => $this->created_at?->toISOString(),
+            'can_cancel' => $this->resource->canBeCancelled(),
             'access' => $this->resource->accessAssessment(),
             'payment_summary' => $this->resource->paymentSummary(),
             'formation' => FormationResource::make($this->whenLoaded('formation')),

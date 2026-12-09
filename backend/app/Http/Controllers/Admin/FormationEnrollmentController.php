@@ -43,7 +43,7 @@ class FormationEnrollmentController extends Controller
         return view('admin.operations.index', [
             'title' => 'Inscriptions aux formations',
             'items' => FormationEnrollment::query()
-                ->with(['user:id,name,email', 'formation:id,title'])
+                ->with(['user:id,name,email', 'formation:id,title', 'payments'])
                 ->when($selectedEntityId !== null, fn ($q) => $q->where('formation_id', $selectedEntityId))
                 ->when($selectedStatus !== '', fn ($q) => $q->where('status', $selectedStatus))
                 ->orderByDesc('created_at')
@@ -53,6 +53,7 @@ class FormationEnrollmentController extends Controller
             'statusOptions' => self::STATUS_LABELS,
             'allowedTransitions' => self::ALLOWED_TRANSITIONS,
             'statusRoute' => 'admin.formation-enrollments.status',
+            'destroyRoute' => 'admin.formation-enrollments.destroy',
             'bulkRoute' => 'admin.formation-enrollments.bulk-status',
             'indexRoute' => 'admin.formation-enrollments.index',
             'entityLabel' => 'Formation',
@@ -146,6 +147,43 @@ class FormationEnrollmentController extends Controller
         );
 
         return back()->with('success', "{$count} inscription(s) mise(s) à jour en masse.");
+    }
+
+    public function destroy(
+        Request $request,
+        FormationEnrollment $formationEnrollment,
+        NotificationDispatcher $dispatcher,
+    ): RedirectResponse {
+        if (! $formationEnrollment->canBeCancelled()) {
+            return back()->withErrors([
+                'status' => 'Impossible d’annuler cette inscription : un paiement est déjà validé ou une preuve est en cours de vérification.',
+            ]);
+        }
+
+        $formationEnrollment->loadMissing(['user', 'formation']);
+        $user = $formationEnrollment->user;
+        $formationTitle = $formationEnrollment->formation?->title ?? 'votre formation';
+        $enrollmentId = $formationEnrollment->id;
+
+        $formationEnrollment->cancelAndDelete();
+
+        if ($user !== null) {
+            $dispatcher->notifyUser(
+                $user,
+                'Inscription annulée',
+                "Votre inscription non payée à « {$formationTitle} » a été retirée par l’administration. Vous pouvez vous réinscrire à tout moment.",
+                'inscription',
+            );
+        }
+
+        AuditLog::record(
+            $request,
+            'enrollment.deleted_by_admin',
+            AuditLog::CATEGORY_OPERATION,
+            "Inscription non payée #{$enrollmentId} (« {$formationTitle} ») annulée et retirée par l’administration.",
+        );
+
+        return back()->with('success', 'L’inscription non payée a été annulée et retirée de l’application client.');
     }
 
     private function applyStatus(

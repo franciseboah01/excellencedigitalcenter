@@ -126,20 +126,39 @@
                         <td><span class="badge">{{ $statusOptions[$item->status] ?? $item->status }}</span></td>
                         <td>
                             @php($nextStatuses = $allowedTransitions[$item->status] ?? [])
-                            @if ($nextStatuses === [])
+                            @php($canDestroyEnrollment = $type === 'formation-enrollment' && isset($destroyRoute) && $item->canBeCancelled())
+                            @if ($nextStatuses === [] && ! $canDestroyEnrollment)
                                 <span class="muted">Statut final</span>
                             @else
-                                <form method="post" action="{{ route($statusRoute, $item) }}" class="actions">
-                                    @csrf
-                                    @method('PATCH')
-                                    <select name="status" aria-label="Nouveau statut" required>
-                                        <option value="">---------------</option>
-                                        @foreach ($nextStatuses as $value)
-                                            <option value="{{ $value }}">{{ $statusOptions[$value] ?? $value }}</option>
-                                        @endforeach
-                                    </select>
-                                    <button type="submit">Enregistrer</button>
-                                </form>
+                                <div class="actions" style="flex-wrap: wrap; gap: 6px;">
+                                    @if ($nextStatuses !== [])
+                                        <form method="post" action="{{ route($statusRoute, $item) }}" class="actions">
+                                            @csrf
+                                            @method('PATCH')
+                                            <select name="status" aria-label="Nouveau statut" required>
+                                                <option value="">---------------</option>
+                                                @foreach ($nextStatuses as $value)
+                                                    <option value="{{ $value }}">{{ $statusOptions[$value] ?? $value }}</option>
+                                                @endforeach
+                                            </select>
+                                            <button type="submit">Enregistrer</button>
+                                        </form>
+                                    @endif
+                                    @if ($canDestroyEnrollment)
+                                        <form
+                                            method="post"
+                                            action="{{ route($destroyRoute, $item) }}"
+                                            data-confirm="Annuler et retirer cette inscription non payée de l’application du client ? Il pourra se réinscrire plus tard."
+                                            data-confirm-title="Annuler l’inscription non payée"
+                                            data-confirm-button="Oui, annuler"
+                                            data-confirm-variant="danger"
+                                        >
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="danger">Annuler / Retirer</button>
+                                        </form>
+                                    @endif
+                                </div>
                             @endif
                         </td>
                     </tr>

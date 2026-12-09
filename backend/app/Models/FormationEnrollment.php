@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable(['formation_id', 'status'])]
 class FormationEnrollment extends Model
@@ -154,5 +155,43 @@ class FormationEnrollment extends Model
             'reason' => null,
             'certificate_eligible' => $summary['is_fully_paid'],
         ];
+    }
+
+    /**
+     * Une inscription peut être annulée/supprimée uniquement si aucun paiement n'a été validé
+     * et qu'aucune preuve de paiement n'est en cours de vérification.
+     */
+    public function canBeCancelled(): bool
+    {
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        foreach ($payments as $payment) {
+            if ($payment->status === FormationPayment::STATUS_PAID && (int) $payment->amount > 0) {
+                return false;
+            }
+
+            if (
+                $payment->status === FormationPayment::STATUS_PENDING
+                && is_string($payment->proof_path)
+                && trim($payment->proof_path) !== ''
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Supprime proprement les tentatives non abouties/rejetées liées puis l'inscription.
+     */
+    public function cancelAndDelete(): void
+    {
+        DB::transaction(function (): void {
+            $this->payments()->delete();
+            $this->delete();
+        });
     }
 }

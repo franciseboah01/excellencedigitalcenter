@@ -244,6 +244,27 @@
                     @enderror
                 </div>
 
+                <hr style="border: 0; border-top: 1px solid var(--border); margin: 22px 0;">
+                <h3 style="margin: 0 0 8px;">Expiration automatique des inscriptions non payées</h3>
+
+                <div class="field">
+                    <label for="unpaid_enrollment_expiry_days">Délai avant suppression automatique des inscriptions non payées (jours)</label>
+                    <input
+                        id="unpaid_enrollment_expiry_days"
+                        name="unpaid_enrollment_expiry_days"
+                        type="number"
+                        min="0"
+                        max="365"
+                        value="{{ old('unpaid_enrollment_expiry_days', $payment['unpaid_enrollment_expiry_days']) }}"
+                    >
+                    <div class="muted" style="font-size: .82rem; margin-top: 4px;">
+                        Ex. <strong>3</strong> : toute inscription restée à 0 FCFA (sans paiement validé ni preuve en vérification) est automatiquement retirée après 3 jours. Le client pourra se réinscrire à tout moment. (0 = désactivé).
+                    </div>
+                    @error('unpaid_enrollment_expiry_days')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
                 <div style="padding: 12px 14px; border-radius: 10px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); margin-bottom: 18px; font-size: .88rem; line-height: 1.6;">
                     <div>
                         Clé API serveur (<code>CHARIOW_API_KEY</code>) :

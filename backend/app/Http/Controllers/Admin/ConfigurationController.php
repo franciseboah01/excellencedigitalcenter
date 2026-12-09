@@ -111,6 +111,7 @@ class ConfigurationController extends Controller
             'chariow_flexible_url' => ['nullable', 'url:https', 'max:2048'],
             'chariow_flexible_product_id' => ['nullable', 'string', 'max:64'],
             'chariow_min_amount' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'unpaid_enrollment_expiry_days' => ['nullable', 'integer', 'min:0', 'max:365'],
         ], [
             'provider_name.required' => 'Indiquez le nom du moyen de paiement (ex. Wave).',
             'base_url.url' => 'Saisissez un lien de paiement valide commençant par https://.',
@@ -131,6 +132,9 @@ class ConfigurationController extends Controller
         $chariowMinAmount = array_key_exists('chariow_min_amount', $validated) && $validated['chariow_min_amount'] !== null
             ? (int) $validated['chariow_min_amount']
             : $currentPayment['chariow_min_amount'];
+        $unpaidExpiryDays = array_key_exists('unpaid_enrollment_expiry_days', $validated) && $validated['unpaid_enrollment_expiry_days'] !== null
+            ? (int) $validated['unpaid_enrollment_expiry_days']
+            : $currentPayment['unpaid_enrollment_expiry_days'];
 
         AppSetting::putMany([
             AppSetting::KEY_PAYMENT_PROVIDER_NAME => $validated['provider_name'],
@@ -141,6 +145,7 @@ class ConfigurationController extends Controller
             AppSetting::KEY_PAYMENT_CHARIOW_FLEXIBLE_URL => $chariowFlexibleUrl,
             AppSetting::KEY_PAYMENT_CHARIOW_FLEXIBLE_PRODUCT_ID => $chariowFlexibleProductId,
             AppSetting::KEY_PAYMENT_CHARIOW_MIN_AMOUNT => (string) $chariowMinAmount,
+            AppSetting::KEY_PAYMENT_UNPAID_ENROLLMENT_EXPIRY_DAYS => (string) $unpaidExpiryDays,
         ]);
 
         AuditLog::record(

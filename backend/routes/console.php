@@ -10,5 +10,6 @@ Artisan::command('inspire', function () {
 
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::command('data:purge')->dailyAt('03:00');
+Schedule::command('enrollments:expire-unpaid')->hourly();
 Schedule::command('files:cleanup-orphans')->weeklyOn(0, '04:00');
 Schedule::command('monitor:health')->everyFiveMinutes();
