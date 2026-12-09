@@ -1,7 +1,7 @@
 # Étude & Architecture d'Intégration — Chariow Payments (EDC)
 
-> **Date** : 08/12/2026  
-> **Statut** : Implémenté, testé et en production (`v1.1.6+25` → `v1.1.7+26`)  
+> **Date** : 09/12/2026  
+> **Statut** : Implémenté, testé et en production (`v1.1.6+25` → `v1.1.8+27`)  
 > **Documentation officielle** : https://chariow.dev/en/introduction/overview
 
 ---
@@ -139,11 +139,13 @@ sequenceDiagram
     1. Vérifie `x-chariow-signature` sur le corps brut (`hash_equals`) → `401` + trace `audit_logs` si invalide.
     2. Vérifie l'idempotence sur `x-pulse-delivery-id` (`webhook_delivery_id`) et `provider_transaction_id`.
     3. Résout le paiement cible (`custom_metadata.edc_payment_id`, `sale_id`, intention Chariow en attente par e-mail, `chariow_product_id`, ou dernière inscription non soldée).
-    4. Crédite le montant réel encaissé, détecte un éventuel trop-perçu dans `admin_note`, passe le statut à `paye`, approuve l'inscription en attente, envoie la notification push/app et journalise dans `audit_logs`.
+    4. Crédite le montant réel encaissé, détecte un éventuel trop-perçu dans `admin_note`, passe le statut à `paye`, approuve l'inscription en attente, déclenche l'émission automatique du certificat via `CertificateAutoIssuer` si la formation est soldée et les quiz réussis, envoie la notification push/app et journalise dans `audit_logs`.
 
 ### 4.5 Côté Application Mobile (Flutter)
 - Dans `mobile/lib/models/payment_models.dart` et `mobile/lib/screens/payment_screen.dart` :
-  - Si `chariow_enabled` est actif et que le reste à payer est `>= chariow_min_amount`, affiche la carte **Paiement en ligne Chariow (Validation auto)** au-dessus de **Wave**.
+  - Le choix **Montant à verser** (*Totalité / Payer une partie*) est affiché en premier, au-dessus de Chariow et Wave.
+  - Si `chariow_enabled` est actif et que le reste à payer est `>= chariow_min_amount`, affiche la carte **Paiement en ligne Chariow (Validation auto)** avec texte adapté aux formations ou aux services.
+  - Le lien Chariow s'ouvre **en onglet intégré dans l'application** (`LaunchMode.inAppBrowserView` / Chrome Custom Tabs), avec vérification automatique au retour dans l'app (`AppLifecycleState.resumed`) et bouton manuel *« J’ai payé · Vérifier mon paiement »*.
   - Si le reste à payer est `< chariow_min_amount`, masque automatiquement Chariow pour basculer directement sur Wave.
   - Si le client choisit *Payer une partie* avec un montant `< chariow_min_amount`, désactive le bouton Chariow avec un message l'invitant à utiliser Wave.
   - En mode Prix libre, une fenêtre de confirmation rappelle le **montant exact à saisir** ainsi que l'**adresse e-mail EDC** à utiliser sur Chariow.

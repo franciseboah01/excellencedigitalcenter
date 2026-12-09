@@ -1,6 +1,6 @@
 # Étapes et fonctionnalités déjà réalisées — EDC
 
-## Niveau de version actuel : v1.1.7+26 — Plateforme EDC Complète (Chariow Hybride, Cours Séquentiels, Certificat A4 & Conformité)
+## Niveau de version actuel : v1.1.8+27 — Plateforme EDC Optimisée (Chariow In-App, Expiration 3j, Annulations & Audit Parcours Client)
 
 Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan de durcissement sécurité (Phases 0, 1 et 2) sont livrés, testés et déployés sur Alwaysdata (`https://excellencedc.alwaysdata.net`).
 
@@ -53,12 +53,18 @@ Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan d
   - **Mode hybride** : Checkout API prix fixe pour les formations configurées + lien produit Prix libre pour acomptes/services (rapprochement par e-mail + rappel du montant exact à saisir).
   - **Seuil minimum Chariow configurable** (`payment_chariow_min_amount`, défaut `5 000 FCFA`, `0` = sans limite) dans **Admin → Configuration → Paiement** : si le montant restant est `< seuil`, Chariow est automatiquement masqué côté mobile (et refusé `422` côté API) au profit de **Wave** ; si un montant partiel saisi est `< seuil`, le bouton Chariow est désactivé avec indication vers Wave.
   - **Alerte automatique de trop-perçu** : si le client verse plus que le prix attendu via Prix libre, le solde passe à `0` et `admin_note` signale `Trop-perçu de X FCFA à vérifier`.
-  - **Abandons Chariow & UX paiements mobile** : les intentions Chariow non finalisées ne déclenchent plus « Envoyer la preuve » dans *Mes formations* ; soumettre une demande de service redirige directement vers *Mes demandes* (onglet *Non payées*) ; l'onglet *Non payées* s'affiche en **rouge** par défaut puis passe en **jaune** lorsqu'il est sélectionné (*Mes formations* & *Mes demandes*).
+  - **Abandons Chariow & UX paiements mobile** : les intentions Chariow non finalisées ne déclenchent plus « Envoyer la preuve » dans *Mes formations* ; soumettre une demande de service redirige directement vers *Mes demandes* (onglet *Non payées*) ; l'onglet *Non payées* s'affiche en **rouge** par défaut (uniquement s'il y a au moins 1 élément non payé) puis passe en **jaune** lorsqu'il est sélectionné (*Mes formations* & *Mes demandes*).
+- **Parcours Client Optimisé (`v1.1.8+27` — Chariow In-App, Annulations, Expiration 3j & Audit 3 lots) :**
+  - **Chariow intégré dans l'application** : ouverture dans un onglet intégré (`LaunchMode.inAppBrowserView` / Chrome Custom Tabs + `<queries>` CustomTabsService dans `AndroidManifest.xml`), vérification automatique au retour dans l'app (`AppLifecycleState.resumed`) + bouton manuel *« J’ai payé · Vérifier mon paiement »*.
+  - **Gestion complète des inscriptions & demandes non payées** : annulation côté client (`DELETE /api/v1/inscriptions-formations/{id}` et `DELETE /api/v1/demandes/{id}`), annulation/retrait côté Admin (`DELETE /admin/inscriptions/{id}`), masquage des inscriptions `refusee` et demandes `annule` (avec réinscription débloquée), et **expiration automatique configurable (`3` jours par défaut)** via `enrollments:expire-unpaid` (planifiée chaque heure) + affichage du délai d'expiration (`expires_at`) sur chaque carte non payée.
+  - **Lot 1 (Bugs critiques)** : service partagé `CertificateAutoIssuer` déclenchant l'émission automatique du certificat après un solde Chariow, correction du deadlock vidéos/cours obligatoires sans HTML, messagerie retournant les **100 derniers messages** avec ouverture en bas (`reverse: true`) et rafraîchissement live, blocage API (`422`) sur paiement de services annulés ou sans devis.
+  - **Lot 2 (Parcours Paiement, Formations & Services)** : réorganisation de `PaymentScreen` (montant au-dessus de Chariow/Wave, texte adapté aux services, annulation d'une tentative Wave sans preuve via `DELETE /api/v1/paiements/{id}`), affichage de `service.description` sur le formulaire de demande, `FormationDetailsScreen` intelligent si déjà inscrit (*Accéder aux cours* / *Finaliser le paiement*), et rafraîchissement automatique du Dashboard.
+  - **Lot 3 (Notifications, Historique, Quiz, Certificats & Compte)** : clics notifications fermant la modale + support catégorie `paiement` + *Tout marquer comme lu* + marqueurs isolés par utilisateur ; note Chariow verte + statut `rembourse` + moyen/n° reçu dans l'historique paiements ; cooldown + solde + soumission vide chrono dans `QuizController` + `PopScope` dans `QuizScreen` ; partage/copie du lien certificat et bouton secours navigateur dans `FileViewerScreen` ; export RGPD corrigé (`certificate_code` + score), cache local `verifyEmail`/`updateProfile`, règles mot de passe majuscule/minuscule FR et bouton *Modifier l'e-mail* sur Mot de passe oublié.
 
 ---
 
 ### Vérifications effectuées
-- **Laravel** : **100 tests, 1 001 assertions** réussis ; PHP Pint **PASS** ; `php artisan security:check` **OK** sur Alwaysdata.
-- **Flutter** : **30 tests** réussis ; `flutter analyze` **0 issue**.
+- **Laravel** : **111 tests, 1 066 assertions** réussis ; PHP Pint **PASS** ; `php artisan security:check` **OK** sur Alwaysdata.
+- **Flutter** : **36 tests** réussis ; `flutter analyze` **0 issue**.
 
 Les prochaines étapes (publication Google Play, domaine personnalisé, actions manuelles finales) sont suivies dans [`suivant.md`](./suivant.md).
