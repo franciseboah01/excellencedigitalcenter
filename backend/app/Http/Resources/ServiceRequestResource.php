@@ -19,6 +19,7 @@ class ServiceRequestResource extends JsonResource
             'attachment_name' => $this->attachment_name,
             'status' => $this->status,
             'created_at' => $this->created_at?->toISOString(),
+            'can_cancel' => $this->resource->canBeCancelled(),
             'payment_summary' => $this->resource->paymentSummary(),
             'service' => [
                 'id' => $this->service->id,

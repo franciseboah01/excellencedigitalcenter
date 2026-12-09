@@ -227,6 +227,38 @@ class PaymentApi {
     return PendingPaymentInfo.fromJson(data);
   }
 
+  /// Annule une intention de paiement en attente sans preuve (ex. Wave) pour changer de montant ou de moyen.
+  Future<void> cancelPendingPayment(int paymentId) async {
+    final token = await _readToken();
+
+    late final http.Response response;
+    try {
+      response = await _client
+          .delete(
+            Uri.parse('${ApiConfig.baseUrl}/paiements/$paymentId'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw const PaymentApiException('Vérifiez votre connexion internet.');
+    } on http.ClientException {
+      throw const PaymentApiException('Vérifiez votre connexion internet.');
+    }
+
+    final decoded = _decodeJson(response);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final message = decoded['message'];
+      throw PaymentApiException(
+        message is String
+            ? message
+            : 'Impossible d’annuler cette tentative de paiement.',
+      );
+    }
+  }
+
   /// Attache une capture d'écran de preuve à un paiement déjà initié.
   Future<void> attachPaymentProof({
     required int paymentId,

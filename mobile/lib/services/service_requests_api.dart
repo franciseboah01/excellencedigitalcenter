@@ -88,6 +88,10 @@ class ServiceRequestsApi {
     }
   }
 
+  Future<void> cancel(int requestId) async {
+    await _request('DELETE', '/demandes/$requestId');
+  }
+
   Future<Map<String, dynamic>> _submitMultipart({
     required int serviceId,
     required String description,
@@ -167,6 +171,10 @@ class ServiceRequestsApi {
         case 'POST':
           response = await _client
               .post(uri, headers: headers, body: jsonEncode(body))
+              .timeout(const Duration(seconds: 15));
+        case 'DELETE':
+          response = await _client
+              .delete(uri, headers: headers)
               .timeout(const Duration(seconds: 15));
         default:
           throw const ServiceRequestApiException(

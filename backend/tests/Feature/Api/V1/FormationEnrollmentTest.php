@@ -3,10 +3,13 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Models\AppSetting;
+use App\Models\Category;
 use App\Models\Formation;
 use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
 use App\Models\Module;
+use App\Models\Service;
+use App\Models\ServiceRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -365,6 +368,99 @@ class FormationEnrollmentTest extends TestCase
         $this->assertDatabaseMissing('inscriptions_formation', ['id' => $oldUnpaid->id]);
         $this->assertDatabaseHas('inscriptions_formation', ['id' => $recentUnpaid->id]);
         $this->assertDatabaseHas('inscriptions_formation', ['id' => $oldPaid->id]);
+    }
+
+    public function test_client_can_cancel_unpaid_service_request_and_unproven_wave_payment_and_sees_expires_at(): void
+    {
+        $client = User::factory()->create();
+        $category = Category::create(['name' => 'Design', 'slug' => 'design-lot2', 'is_active' => true]);
+        $service = Service::create([
+            'category_id' => $category->id,
+            'title' => 'Flyer Pro',
+            'slug' => 'flyer-pro-lot2',
+            'description' => 'Design flyer haute qualité',
+            'price' => 10000,
+            'is_active' => true,
+        ]);
+
+        $unpaidReq = $client->serviceRequests()->create([
+            'service_id' => $service->id,
+            'description' => 'Flyer événement',
+            'quoted_price' => 10000,
+            'status' => ServiceRequest::STATUS_PENDING,
+        ]);
+
+        $completedReq = $client->serviceRequests()->create([
+            'service_id' => $service->id,
+            'description' => 'Déjà terminé',
+            'quoted_price' => 10000,
+            'status' => ServiceRequest::STATUS_COMPLETED,
+        ]);
+
+        $formation = $this->createActiveFormation('Excel Lot 2', 'excel-lot2');
+        $enrollment = $client->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+
+        $unprovenWave = FormationPayment::create([
+            'user_id' => $client->id,
+            'formation_enrollment_id' => $enrollment->id,
+            'type' => FormationPayment::TYPE_TOTAL,
+            'amount' => 75000,
+            'total_amount' => 75000,
+            'currency' => 'XOF',
+            'provider' => 'wave',
+            'payer_phone' => '0700000000',
+            'status' => FormationPayment::STATUS_PENDING,
+        ]);
+
+        $proofWave = FormationPayment::create([
+            'user_id' => $client->id,
+            'formation_enrollment_id' => $enrollment->id,
+            'type' => FormationPayment::TYPE_PARTIAL,
+            'amount' => 25000,
+            'total_amount' => 25000,
+            'currency' => 'XOF',
+            'provider' => 'wave',
+            'proof_path' => 'payment-proofs/recu.jpg',
+            'status' => FormationPayment::STATUS_PENDING,
+        ]);
+
+        $token = $client->createToken('test-device')->plainTextToken;
+
+        // 1. Annulation d'une tentative Wave sans preuve OK ; refus 422 si preuve déjà jointe
+        $this->withToken($token)
+            ->deleteJson("/api/v1/paiements/{$unprovenWave->id}")
+            ->assertOk();
+        $this->assertDatabaseMissing('paiements', ['id' => $unprovenWave->id]);
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/paiements/{$proofWave->id}")
+            ->assertUnprocessable();
+        $this->assertDatabaseHas('paiements', ['id' => $proofWave->id]);
+
+        // Nettoyons la preuve pour vérifier expires_at sur l'inscription non payée
+        $proofWave->delete();
+        $this->withToken($token)
+            ->getJson('/api/v1/inscriptions-formations')
+            ->assertOk()
+            ->assertJsonPath('data.0.can_cancel', true);
+        $expiresAt = $this->withToken($token)
+            ->getJson('/api/v1/inscriptions-formations')
+            ->json('data.0.expires_at');
+        $this->assertNotNull($expiresAt);
+
+        // 2. Annulation d'une demande de service non payée OK ; refus 422 si terminée
+        $this->withToken($token)
+            ->deleteJson("/api/v1/demandes/{$unpaidReq->id}")
+            ->assertOk();
+        $this->assertDatabaseMissing('demandes_service', ['id' => $unpaidReq->id]);
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/demandes/{$completedReq->id}")
+            ->assertUnprocessable();
+        $this->assertDatabaseHas('demandes_service', ['id' => $completedReq->id]);
     }
 
     private function createActiveFormation(

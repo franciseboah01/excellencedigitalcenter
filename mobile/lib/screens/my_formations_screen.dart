@@ -260,14 +260,14 @@ class _MyFormationsScreenState extends State<MyFormationsScreen> {
             style: FilledButton.styleFrom(
               backgroundColor: !_showPaidTab
                   ? EdcColors.accentYellow
-                  : EdcColors.danger,
+                  : (unpaidCount > 0 ? EdcColors.danger : Colors.white),
               foregroundColor: !_showPaidTab
                   ? EdcColors.deepBlue
-                  : Colors.white,
+                  : (unpaidCount > 0 ? Colors.white : EdcColors.textPrimary),
               side: BorderSide(
                 color: !_showPaidTab
                     ? EdcColors.accentYellow
-                    : EdcColors.danger,
+                    : (unpaidCount > 0 ? EdcColors.danger : EdcColors.border),
               ),
               minimumSize: const Size(0, 46),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -734,6 +734,46 @@ class _EnrollmentCard extends StatelessWidget {
                   fontSize: 12,
                 ),
               ),
+              if (enrollment.expiresAt case final expiresAt?) ...[
+                const SizedBox(height: 6),
+                Builder(
+                  builder: (context) {
+                    final localExp = expiresAt.toLocal();
+                    final expDate =
+                        '${localExp.day.toString().padLeft(2, '0')}/'
+                        '${localExp.month.toString().padLeft(2, '0')}';
+                    final hoursLeft = expiresAt
+                        .difference(DateTime.now())
+                        .inHours;
+                    final countdownLabel = hoursLeft <= 0
+                        ? 'expire très bientôt'
+                        : hoursLeft < 24
+                        ? 'dans ${hoursLeft}h'
+                        : 'dans ${(hoursLeft / 24).ceil()} j';
+                    return Row(
+                      key: Key('enrollment-expiry-${enrollment.id}'),
+                      children: [
+                        const Icon(
+                          Icons.timer_outlined,
+                          size: 14,
+                          color: Color(0xFFB45309),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            'Non payée : expire le $expDate ($countdownLabel)',
+                            style: const TextStyle(
+                              color: Color(0xFFB45309),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
             ],
             // Bouton principal mis en avant : Accéder aux cours (icône livre, sans icône play)
             if (onOpenCourse != null) ...[

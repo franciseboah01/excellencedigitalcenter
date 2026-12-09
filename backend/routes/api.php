@@ -84,6 +84,7 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('throttle:daily-payment-proofs');
             Route::post('/paiements/{payment}/preuve', [PaymentController::class, 'attachProof'])
                 ->middleware('throttle:daily-payment-proofs');
+            Route::delete('/paiements/{payment}', [PaymentController::class, 'cancelPending']);
             Route::post('/cours/{courseResource}/start', [CourseContentController::class, 'startReading']);
             Route::post('/cours/{courseResource}/complete', [CourseContentController::class, 'toggleComplete']);
             Route::post('/quiz/{quiz}/submit', [QuizController::class, 'submit']);
@@ -96,6 +97,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/demandes', [ServiceRequestController::class, 'index']);
             Route::post('/demandes', [ServiceRequestController::class, 'store'])
                 ->middleware(['throttle:daily-service-requests', 'idempotent']);
+            Route::delete('/demandes/{serviceRequest}', [ServiceRequestController::class, 'destroy']);
             Route::get('/inscriptions-formations', [FormationEnrollmentController::class, 'index']);
             Route::post('/inscriptions-formations', [FormationEnrollmentController::class, 'store'])
                 ->middleware('idempotent');

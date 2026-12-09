@@ -42,6 +42,7 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
   bool _isLoading = true;
   bool _showPaidTab = true;
   bool _userSelectedTab = false;
+  final Set<int> _cancellingIds = <int>{};
 
   @override
   void initState() {
@@ -151,11 +152,16 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
                   request.status != 'annule' &&
                   !summary.isFullyPaid &&
                   hasKnownPrice;
+              final canCancel = !_isPaid(request) && request.canCancel;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _ServiceRequestCard(
                   request: request,
                   onPay: canPay ? () => _openPayment(request, summary) : null,
+                  onCancel: canCancel
+                      ? () => _confirmAndCancelRequest(request)
+                      : null,
+                  isCancelling: _cancellingIds.contains(request.id),
                 ),
               );
             }),
@@ -258,14 +264,14 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
             style: FilledButton.styleFrom(
               backgroundColor: !_showPaidTab
                   ? EdcColors.accentYellow
-                  : EdcColors.danger,
+                  : (unpaidCount > 0 ? EdcColors.danger : Colors.white),
               foregroundColor: !_showPaidTab
                   ? EdcColors.deepBlue
-                  : Colors.white,
+                  : (unpaidCount > 0 ? Colors.white : EdcColors.textPrimary),
               side: BorderSide(
                 color: !_showPaidTab
                     ? EdcColors.accentYellow
-                    : EdcColors.danger,
+                    : (unpaidCount > 0 ? EdcColors.danger : EdcColors.border),
               ),
               minimumSize: const Size(0, 46),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -430,6 +436,62 @@ class _ServiceRequestsScreenState extends State<ServiceRequestsScreen> {
     if (!mounted || submitted != true) return;
     await _loadRequests();
   }
+
+  Future<void> _confirmAndCancelRequest(ServiceRequestEntry request) async {
+    if (_cancellingIds.contains(request.id)) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Annuler cette demande ?'),
+        content: Text(
+          'Votre demande non payée pour « ${request.serviceTitle} » sera retirée. '
+          'Vous pourrez soumettre une nouvelle demande à tout moment.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Conserver'),
+          ),
+          FilledButton(
+            key: const Key('confirm-cancel-service-request-button'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: EdcColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Oui, annuler'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _cancellingIds.add(request.id));
+    try {
+      await widget.api.cancel(request.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Demande de service annulée.')),
+      );
+      await _loadRequests();
+    } on ServiceRequestApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } on TokenStorageException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) {
+        setState(() => _cancellingIds.remove(request.id));
+      }
+    }
+  }
 }
 
 class _AvailableServiceCard extends StatelessWidget {
@@ -510,10 +572,17 @@ class _AvailableServiceCard extends StatelessWidget {
 }
 
 class _ServiceRequestCard extends StatelessWidget {
-  const _ServiceRequestCard({required this.request, this.onPay});
+  const _ServiceRequestCard({
+    required this.request,
+    this.onPay,
+    this.onCancel,
+    this.isCancelling = false,
+  });
 
   final ServiceRequestEntry request;
   final VoidCallback? onPay;
+  final VoidCallback? onCancel;
+  final bool isCancelling;
 
   @override
   Widget build(BuildContext context) {
@@ -656,16 +725,53 @@ class _ServiceRequestCard extends StatelessWidget {
                   final isSendProof = action.kind == PaymentActionKind.sendProof;
                   final isVerifying = action.kind == PaymentActionKind.verifying;
                   final isRetry = action.kind == PaymentActionKind.retry;
+                  final summary = request.paymentSummary;
+                  final payableNow =
+                      summary?.latestPendingPayment?.amount ??
+                      summary?.effectivePayableAmount ??
+                      summary?.remainingAmount;
+                  final buttonLabel = () {
+                    if (isSendProof && payableNow != null && payableNow > 0) {
+                      return 'Envoyer la preuve (${_formatPrice(payableNow)} F)';
+                    }
+                    if ((action.kind == PaymentActionKind.pay ||
+                            action.kind == PaymentActionKind.payBalance) &&
+                        payableNow != null &&
+                        payableNow > 0) {
+                      return '${action.label} (${_formatPrice(payableNow)} F)';
+                    }
+                    return action.label;
+                  }();
+
+                  if (isSendProof) {
+                    return OutlinedButton.icon(
+                      key: Key('pay-service-request-${request.id}'),
+                      onPressed: onPay,
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFFFBEB),
+                        foregroundColor: const Color(0xFF92400E),
+                        side: const BorderSide(color: Color(0xFFFCD34D)),
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      label: Text(
+                        buttonLabel,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    );
+                  }
+
                   return FilledButton.icon(
                     key: Key('pay-service-request-${request.id}'),
                     onPressed: action.clickable ? onPay : null,
                     style: FilledButton.styleFrom(
-                      backgroundColor: isSendProof
-                          ? EdcColors.primaryBlue
-                          : isRetry
+                      backgroundColor: isRetry
                           ? const Color(0xFFDC2626)
                           : EdcColors.accentYellow,
-                      foregroundColor: (isSendProof || isRetry)
+                      foregroundColor: isRetry
                           ? Colors.white
                           : EdcColors.deepBlue,
                       disabledBackgroundColor: const Color(0xFFE2E8F0),
@@ -676,9 +782,7 @@ class _ServiceRequestCard extends StatelessWidget {
                       ),
                     ),
                     icon: Icon(
-                      isSendProof
-                          ? Icons.upload_file_rounded
-                          : isVerifying
+                      isVerifying
                           ? Icons.hourglass_top_rounded
                           : isRetry
                           ? Icons.refresh_rounded
@@ -686,11 +790,42 @@ class _ServiceRequestCard extends StatelessWidget {
                       size: 18,
                     ),
                     label: Text(
-                      action.label,
+                      buttonLabel,
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   );
                 },
+              ),
+            ],
+            if (onCancel != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: Key('cancel-service-request-${request.id}'),
+                onPressed: isCancelling ? null : onCancel,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: EdcColors.danger,
+                  side: BorderSide(
+                    color: EdcColors.danger.withValues(alpha: 0.45),
+                  ),
+                  minimumSize: const Size.fromHeight(40),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: isCancelling
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: EdcColors.danger,
+                        ),
+                      )
+                    : const Icon(Icons.close_rounded, size: 17),
+                label: const Text(
+                  'Annuler la demande',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                ),
               ),
             ],
           ],

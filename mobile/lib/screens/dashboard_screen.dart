@@ -128,6 +128,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String get _readNotificationsKey =>
       '$_readNotificationsKeyPrefix${_currentUser.id}';
 
+  String get _userSeenAnnouncementKey =>
+      '${_seenAnnouncementKey}_${_currentUser.id}';
+
+  String get _userSeenMessageKey => '${_seenMessageKey}_${_currentUser.id}';
+
   Future<void> _loadSeenMarkers() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -138,10 +143,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
           .toSet();
       if (!mounted) return;
       setState(() {
-        _lastSeenAnnouncementId = prefs.getInt(_seenAnnouncementKey) ?? 0;
+        _lastSeenAnnouncementId =
+            prefs.getInt(_userSeenAnnouncementKey) ??
+            prefs.getInt(_seenAnnouncementKey) ??
+            0;
         _readNotificationIds = parsedIds;
-        _lastSeenMessageId = prefs.getInt(_seenMessageKey) ?? 0;
+        _lastSeenMessageId =
+            prefs.getInt(_userSeenMessageKey) ??
+            prefs.getInt(_seenMessageKey) ??
+            0;
       });
+    } catch (_) {
+      // Ignore en cas de stockage indisponible.
+    }
+  }
+
+  Future<void> _markAllNotificationsAsRead() async {
+    if (_notifications.isEmpty) return;
+    final allIds = <int>{
+      ..._readNotificationIds,
+      ..._notifications.map((n) => n.id),
+    };
+    if (mounted) {
+      setState(() => _readNotificationIds = allIds);
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _readNotificationsKey,
+        allIds.map((id) => id.toString()).toList(),
+      );
     } catch (_) {
       // Ignore en cas de stockage indisponible.
     }
@@ -174,7 +205,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             .map((e) => e.id)
             .reduce((a, b) => a > b ? a : b);
         if (maxId > _lastSeenAnnouncementId) {
-          await prefs.setInt(_seenAnnouncementKey, maxId);
+          await prefs.setInt(_userSeenAnnouncementKey, maxId);
           if (mounted) setState(() => _lastSeenAnnouncementId = maxId);
         }
       } else if (subTab == 2) {
@@ -184,7 +215,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               .map((e) => e.id)
               .reduce((a, b) => a > b ? a : b);
           if (maxId > _lastSeenMessageId) {
-            await prefs.setInt(_seenMessageKey, maxId);
+            await prefs.setInt(_userSeenMessageKey, maxId);
             if (mounted) setState(() => _lastSeenMessageId = maxId);
           }
         }
@@ -1426,6 +1457,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             _buildAnnouncementsList()
                           else
                             _buildNotificationsList(
+                              modalContext: pageContext,
                               onAfterTap: () {
                                 if (ctx.mounted) setModalState(() {});
                               },
@@ -1621,7 +1653,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildNotificationsList({VoidCallback? onAfterTap}) {
+  Widget _buildNotificationsList({
+    BuildContext? modalContext,
+    VoidCallback? onAfterTap,
+  }) {
     if (_catalogError != null && _notifications.isEmpty) {
       return EdcOfflineState(
         onRetry: _loadCatalogSummary,
@@ -1671,6 +1706,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Column(
       children: [
+        if (_unreadNotificationsCount > 0) ...[
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const Key('mark-all-notifications-read-button'),
+              onPressed: () async {
+                await _markAllNotificationsAsRead();
+                onAfterTap?.call();
+              },
+              icon: const Icon(Icons.done_all_rounded, size: 17),
+              label: const Text(
+                'Tout marquer comme lu',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+        ],
         for (final notif in _notifications) ...[
           Builder(
             builder: (context) {
@@ -1689,7 +1742,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 child: InkWell(
                   onTap: () {
-                    _handleNotificationTap(notif, url);
+                    _handleNotificationTap(
+                      notif,
+                      url,
+                      modalContext: modalContext,
+                    );
                     onAfterTap?.call();
                   },
                   borderRadius: BorderRadius.circular(16),
@@ -2052,7 +2109,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  void _handleNotificationTap(ClientNotificationItem notif, String? url) {
+  void _handleNotificationTap(
+    ClientNotificationItem notif,
+    String? url, {
+    BuildContext? modalContext,
+  }) {
     unawaited(_markNotificationAsRead(notif.id));
 
     if (url != null) {
@@ -2063,13 +2124,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     switch (notif.category) {
       case 'message':
         _openChatScreen();
+      case 'paiement':
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PaymentHistoryScreen(api: PaymentApi()),
+          ),
+        );
       case 'inscription':
         _openMyFormations();
       case 'demande':
         _openServiceRequests();
       case 'formation':
+        if (modalContext != null && modalContext.mounted) {
+          Navigator.of(modalContext).pop();
+        }
         _selectTab(1);
       case 'service':
+        if (modalContext != null && modalContext.mounted) {
+          Navigator.of(modalContext).pop();
+        }
         _selectTab(2);
       default:
         break;
@@ -2102,6 +2175,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'service' => Icons.work_rounded,
       'inscription' => Icons.check_circle_rounded,
       'demande' => Icons.receipt_long_rounded,
+      'paiement' => Icons.payments_rounded,
       'annonce' => Icons.campaign_rounded,
       'message' => Icons.forum_rounded,
       _ => Icons.notifications_rounded,
@@ -2113,6 +2187,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'formation' => EdcColors.primaryBlue,
       'service' => const Color(0xFFD97706),
       'inscription' => const Color(0xFF059669),
+      'paiement' => EdcColors.success,
       'demande' => EdcColors.brightBlue,
       'annonce' => const Color(0xFF7C3AED),
       'message' => const Color(0xFF0284C7),
@@ -2561,25 +2636,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _openFormationDetails(FormationListing formation) async {
-    final enrolled = await Navigator.of(context).push<bool>(
+    FormationEnrollment? existing;
+    for (final item in _enrollments) {
+      if (item.formation.id == formation.id) {
+        existing = item;
+        break;
+      }
+    }
+
+    final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => FormationDetailsScreen(
           formation: formation,
           api: FormationEnrollmentsApi(),
           isAuthenticated: true,
           initialPhone: _currentUser.phone,
+          existingEnrollment: existing,
           allFormations: _formations,
         ),
       ),
     );
 
-    if (!mounted || enrolled != true) return;
+    if (!mounted || changed != true) return;
+    unawaited(_loadEnrollmentsSafely());
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Inscription enregistrée. Retrouvez-la dans Mes formations.'),
-      ),
-    );
+    if (existing == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Inscription enregistrée. Retrouvez-la dans Mes formations.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _startServiceRequest(ServiceListing service) async {
@@ -2615,8 +2704,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _openMyFormations() {
-    Navigator.of(context).push(
+  Future<void> _openMyFormations() async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MyFormationsScreen(
           user: _currentUser,
@@ -2626,6 +2715,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ),
     );
+    if (mounted) {
+      unawaited(_loadEnrollmentsSafely());
+    }
   }
 
   void _openCertificates() {

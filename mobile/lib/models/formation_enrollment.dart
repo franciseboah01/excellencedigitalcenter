@@ -10,6 +10,7 @@ class FormationEnrollment {
     required this.accessGranted,
     required this.accessReason,
     this.canCancel = false,
+    this.expiresAt,
     this.paymentSummary,
   });
 
@@ -20,6 +21,7 @@ class FormationEnrollment {
   final bool accessGranted;
   final String? accessReason;
   final bool canCancel;
+  final DateTime? expiresAt;
   final PaymentSummary? paymentSummary;
 
   factory FormationEnrollment.fromJson(Map<String, dynamic> json) {
@@ -64,6 +66,10 @@ class FormationEnrollment {
         : (access['granted'] != true &&
               summary.paidAmount == 0 &&
               summary.pendingAmount == 0);
+    final rawExpiresAt = json['expires_at'];
+    final expiresAt = rawExpiresAt is String
+        ? DateTime.tryParse(rawExpiresAt)
+        : null;
 
     return FormationEnrollment(
       id: json['id'] as int,
@@ -73,6 +79,7 @@ class FormationEnrollment {
       accessGranted: access['granted'] as bool,
       accessReason: accessReason as String?,
       canCancel: canCancel,
+      expiresAt: expiresAt,
       paymentSummary: summary,
     );
   }

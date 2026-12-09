@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ServiceRequestResource;
+use App\Models\AuditLog;
 use App\Models\Service;
 use App\Models\ServiceRequest;
 use App\Services\ImageSanitizer;
@@ -84,5 +85,37 @@ class ServiceRequestController extends Controller
         return ServiceRequestResource::make($serviceRequest)
             ->response($request)
             ->setStatusCode(201);
+    }
+
+    public function destroy(Request $request, ServiceRequest $serviceRequest): JsonResponse
+    {
+        if ($serviceRequest->user_id !== $request->user()->id) {
+            return response()->json([
+                'message' => 'Demande de service introuvable.',
+            ], 404);
+        }
+
+        if (! $serviceRequest->canBeCancelled()) {
+            return response()->json([
+                'message' => 'Impossible d’annuler cette demande : un paiement est déjà validé ou en cours de vérification, ou la demande est terminée.',
+            ], 422);
+        }
+
+        $serviceRequest->loadMissing('service:id,title');
+        $requestId = $serviceRequest->id;
+        $serviceTitle = $serviceRequest->service?->title ?? 'service';
+
+        $serviceRequest->cancelAndDelete();
+
+        AuditLog::record(
+            $request,
+            'service_request.cancelled_by_client',
+            AuditLog::CATEGORY_OPERATION,
+            "Demande de service non payée #{$requestId} (« {$serviceTitle} ») annulée par le client.",
+        );
+
+        return response()->json([
+            'message' => 'Votre demande de service a été annulée.',
+        ]);
     }
 }

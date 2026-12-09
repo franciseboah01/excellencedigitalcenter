@@ -10,6 +10,7 @@ class ServiceRequestEntry {
     this.serviceId,
     this.attachmentUrl,
     this.attachmentName,
+    this.canCancel = false,
     this.paymentSummary,
   });
 
@@ -21,6 +22,7 @@ class ServiceRequestEntry {
   final int? serviceId;
   final String? attachmentUrl;
   final String? attachmentName;
+  final bool canCancel;
   final PaymentSummary? paymentSummary;
 
   factory ServiceRequestEntry.fromJson(Map<String, dynamic> json) {
@@ -60,15 +62,25 @@ class ServiceRequestEntry {
       );
     }
 
+    final rawCanCancel = json['can_cancel'];
+    final status = json['status'] as String;
+    final canCancel = rawCanCancel is bool
+        ? rawCanCancel
+        : (status != 'termine' &&
+              status != 'annule' &&
+              (effectiveSummary?.paidAmount ?? 0) == 0 &&
+              (effectiveSummary?.pendingAmount ?? 0) == 0);
+
     return ServiceRequestEntry(
       id: json['id'] as int,
       description: json['description'] as String,
-      status: json['status'] as String,
+      status: status,
       createdAt: createdAt,
       serviceTitle: service['title'] as String,
       serviceId: (service['id'] as num?)?.toInt(),
       attachmentUrl: json['attachment_url'] as String?,
       attachmentName: json['attachment_name'] as String?,
+      canCancel: canCancel,
       paymentSummary: effectiveSummary,
     );
   }

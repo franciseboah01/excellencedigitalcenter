@@ -7,6 +7,7 @@ class PaymentConfig {
     this.chariowEnabled = false,
     this.chariowFlexibleUrl,
     this.chariowMinAmount = 0,
+    this.unpaidEnrollmentExpiryDays = 3,
   });
 
   final String providerName;
@@ -16,6 +17,7 @@ class PaymentConfig {
   final bool chariowEnabled;
   final String? chariowFlexibleUrl;
   final int chariowMinAmount;
+  final int unpaidEnrollmentExpiryDays;
 
   bool get isConfigured => baseUrl != null && baseUrl!.trim().isNotEmpty;
 
@@ -75,6 +77,9 @@ class PaymentConfig {
       chariowFlexibleUrl: clean(json['chariow_flexible_url']),
       chariowMinAmount: ((json['chariow_min_amount'] as num?)?.toInt() ?? 0)
           .clamp(0, 1000000),
+      unpaidEnrollmentExpiryDays:
+          ((json['unpaid_enrollment_expiry_days'] as num?)?.toInt() ?? 3)
+              .clamp(0, 365),
     );
   }
 }

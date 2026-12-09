@@ -204,6 +204,82 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'displays service description on form and allows cancelling an unpaid service request',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ServiceRequestFormScreen(
+            service: _service,
+            api: ServiceRequestsApi(
+              client: MockClient((_) async => http.Response('{}', 200)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('service-form-description')),
+        findsOneWidget,
+      );
+      expect(find.text('Création de site.'), findsOneWidget);
+
+      var cancelled = false;
+      String? deletePath;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ServiceRequestsScreen(
+            user: _user,
+            api: ServiceRequestsApi(
+              client: MockClient((request) async {
+                if (request.method == 'DELETE') {
+                  deletePath = request.url.path;
+                  cancelled = true;
+                  return http.Response(
+                    jsonEncode({'message': 'Votre demande de service a été annulée.'}),
+                    200,
+                    headers: {'content-type': 'application/json; charset=utf-8'},
+                  );
+                }
+                return http.Response(
+                  jsonEncode({
+                    'data': cancelled ? <dynamic>[] : [_requestData],
+                  }),
+                  200,
+                  headers: {'content-type': 'application/json; charset=utf-8'},
+                );
+              }),
+            ),
+            catalogApi: CatalogApi(
+              client: MockClient(
+                (_) async => http.Response(jsonEncode({'data': []}), 200),
+              ),
+            ),
+            onLogout: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('cancel-service-request-42')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cancel-service-request-42')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const Key('confirm-cancel-service-request-button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(deletePath, endsWith('/demandes/42'));
+      expect(
+        find.text('Vous n’avez pas encore envoyé de demande.'),
+        findsOneWidget,
+      );
+    },
+  );
 }
 
 final _user = AuthenticatedUser(

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
@@ -112,6 +113,41 @@ class ServiceRequest extends Model
             'is_fully_paid' => $paidAmount >= $totalPrice,
             ...$workflow,
         ];
+    }
+
+    public function canBeCancelled(): bool
+    {
+        if (in_array($this->status, [self::STATUS_COMPLETED, self::STATUS_CANCELLED], true)) {
+            return false;
+        }
+
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get();
+
+        foreach ($payments as $payment) {
+            if ($payment->status === FormationPayment::STATUS_PAID && (int) $payment->amount > 0) {
+                return false;
+            }
+
+            if (
+                $payment->status === FormationPayment::STATUS_PENDING
+                && is_string($payment->proof_path)
+                && trim($payment->proof_path) !== ''
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function cancelAndDelete(): void
+    {
+        DB::transaction(function (): void {
+            $this->payments()->delete();
+            $this->delete();
+        });
     }
 
     protected static function booted(): void

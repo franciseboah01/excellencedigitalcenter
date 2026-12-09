@@ -211,6 +211,30 @@ class PaymentController extends Controller
         ]);
     }
 
+    /**
+     * Annule une intention de paiement en attente sans preuve pour permettre de modifier le montant ou changer de moyen.
+     */
+    public function cancelPending(Request $request, FormationPayment $payment): JsonResponse
+    {
+        if ($payment->user_id !== $request->user()->id) {
+            return response()->json([
+                'message' => 'Paiement introuvable.',
+            ], 404);
+        }
+
+        if ($payment->status !== FormationPayment::STATUS_PENDING || filled($payment->proof_path)) {
+            return response()->json([
+                'message' => 'Seule une tentative de paiement sans preuve encore envoyée peut être annulée.',
+            ], 422);
+        }
+
+        $payment->delete();
+
+        return response()->json([
+            'message' => 'Tentative de paiement annulée. Vous pouvez choisir un autre montant ou moyen de paiement.',
+        ]);
+    }
+
     public function store(Request $request, ImageSanitizer $imageSanitizer): JsonResponse
     {
         $validated = $request->validate([

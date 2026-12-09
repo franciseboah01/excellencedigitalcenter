@@ -207,6 +207,18 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
                             ),
                           ],
                         ),
+                        if (service.description.trim().isNotEmpty) ...[
+                          const Divider(height: 18),
+                          Text(
+                            service.description.trim(),
+                            key: const Key('service-form-description'),
+                            style: const TextStyle(
+                              color: EdcColors.textPrimary,
+                              fontSize: 13.5,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -389,7 +401,9 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Votre demande sera enregistrée en attente de traitement. Le paiement n’est pas inclus dans cette étape.',
+              service.price != null
+                  ? 'Votre demande sera enregistrée et vous pourrez régler ce service juste après dans « Mes demandes ».'
+                  : 'Votre demande sera enregistrée en attente de devis. L’administration fixera le tarif avant votre paiement.',
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,

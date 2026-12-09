@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:edc_mobile/models/payment_models.dart';
+import 'package:edc_mobile/screens/payment_history_screen.dart';
 import 'package:edc_mobile/screens/payment_screen.dart';
 import 'package:edc_mobile/services/payment_api.dart';
 import 'package:flutter/material.dart';
@@ -332,6 +333,145 @@ void main() {
 
       expect(poppedResult, isTrue);
       expect(find.text('Ouvrir paiement'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'allows cancelling an unproven pending Wave attempt to switch back to Chariow or edit amount',
+    (tester) async {
+      String? deletePath;
+
+      final api = PaymentApi(
+        client: MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/config')) {
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'payment': {
+                    'provider_name': 'Wave',
+                    'base_url': 'https://pay.wave.com/m/edc',
+                    'fee_percent': 1,
+                    'chariow_enabled': true,
+                    'chariow_flexible_url':
+                        'https://edc.mychariow.shop/paiement-libre',
+                    'chariow_min_amount': 5000,
+                  },
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+
+          if (request.method == 'DELETE') {
+            deletePath = request.url.path;
+            return http.Response(
+              jsonEncode({'message': 'Tentative annulée.'}),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+
+          return http.Response('{}', 404);
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PaymentScreen(
+            targetType: 'formation',
+            targetId: 7,
+            targetTitle: 'Bureautique',
+            summary: const PaymentSummary(
+              totalPrice: 25000,
+              paidAmount: 0,
+              remainingAmount: 25000,
+              latestPendingPayment: PendingPaymentInfo(
+                id: 99,
+                amount: 25000,
+                feeAmount: 250,
+                totalAmount: 25250,
+                payerPhone: '0700000000',
+                hasProof: false,
+              ),
+            ),
+            api: api,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('pay-chariow-button')), findsNothing);
+      expect(
+        find.byKey(const Key('cancel-pending-wave-button')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('cancel-pending-wave-button')));
+      await tester.pumpAndSettle();
+
+      expect(deletePath, endsWith('/paiements/99'));
+      expect(find.byKey(const Key('pay-chariow-button')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PaymentHistoryScreen displays Chariow note in success color and handles refunded status',
+    (tester) async {
+      final api = PaymentApi(
+        client: MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/paiements')) {
+            return http.Response(
+              jsonEncode({
+                'data': [
+                  {
+                    'id': 10,
+                    'target_type': 'formation',
+                    'target_title': 'Excel Pro',
+                    'type': 'total',
+                    'amount': 25000,
+                    'fee_amount': 0,
+                    'total_amount': 25000,
+                    'status': 'paye',
+                    'provider': 'chariow',
+                    'receipt_number': 'REC-2026-001',
+                    'admin_note': 'Validé automatiquement via Chariow Pulse',
+                  },
+                  {
+                    'id': 11,
+                    'target_type': 'service',
+                    'target_title': 'Logo',
+                    'type': 'total',
+                    'amount': 10000,
+                    'fee_amount': 0,
+                    'total_amount': 10000,
+                    'status': 'rembourse',
+                    'provider': 'wave',
+                  },
+                ],
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response('{}', 404);
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: PaymentHistoryScreen(api: api)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Remboursé'), findsOneWidget);
+      expect(find.textContaining('Moyen : Chariow'), findsOneWidget);
+      expect(find.textContaining('REC-2026-001'), findsOneWidget);
+
+      final chariowNoteText = tester.widget<Text>(
+        find.text('Validé automatiquement via Chariow Pulse'),
+      );
+      expect(chariowNoteText.style?.color, const Color(0xFF047857));
     },
   );
 }

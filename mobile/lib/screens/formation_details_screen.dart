@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../models/catalog_item.dart';
+import '../models/formation_enrollment.dart';
+import '../services/course_content_api.dart';
 import '../services/formation_enrollments_api.dart';
 import '../services/payment_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_cached_image.dart';
 import '../widgets/related_catalog_carousel.dart';
+import 'course_content_screen.dart';
 import 'payment_screen.dart';
 
 class FormationDetailsScreen extends StatefulWidget {
@@ -17,6 +20,7 @@ class FormationDetailsScreen extends StatefulWidget {
     required this.isAuthenticated,
     this.initialPhone,
     this.paymentApi,
+    this.existingEnrollment,
     this.allFormations = const [],
   });
 
@@ -25,6 +29,7 @@ class FormationDetailsScreen extends StatefulWidget {
   final bool isAuthenticated;
   final String? initialPhone;
   final PaymentApi? paymentApi;
+  final FormationEnrollment? existingEnrollment;
   final List<FormationListing> allFormations;
 
   @override
@@ -299,32 +304,81 @@ class _FormationDetailsScreenState extends State<FormationDetailsScreen> {
               ),
               const SizedBox(height: 12),
             ],
-            ElevatedButton.icon(
-              key: const Key('enroll-formation-button'),
-              onPressed: _isSubmitting ? null : _enroll,
-              icon: _isSubmitting
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+            if (widget.existingEnrollment case final existing?) ...[
+              if (existing.accessGranted)
+                ElevatedButton.icon(
+                  key: const Key('open-enrolled-course-button'),
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CourseContentScreen(
+                          formationId: formation.id,
+                          formationTitle: formation.title,
+                          api: CourseContentApi(),
+                        ),
                       ),
-                    )
-                  : Icon(
-                      widget.isAuthenticated ? Icons.how_to_reg : Icons.login,
-                    ),
-              label: Text(
-                widget.isAuthenticated
-                    ? 'S’inscrire'
-                    : 'Se connecter pour s’inscrire',
+                    );
+                  },
+                  icon: const Icon(Icons.menu_book_rounded),
+                  label: const Text('Accéder aux cours'),
+                )
+              else
+                ElevatedButton.icon(
+                  key: const Key('pay-enrolled-formation-button'),
+                  onPressed: () async {
+                    final summary = existing.paymentSummary;
+                    if (summary == null) return;
+                    final changed = await Navigator.of(context).push<bool>(
+                      MaterialPageRoute<bool>(
+                        builder: (_) => PaymentScreen(
+                          targetType: 'formation',
+                          targetId: existing.id,
+                          targetTitle: formation.title,
+                          summary: summary,
+                          api: widget.paymentApi ?? PaymentApi(),
+                          initialPhone: widget.initialPhone,
+                        ),
+                      ),
+                    );
+                    if (!context.mounted) return;
+                    if (changed == true) {
+                      Navigator.of(context).pop(true);
+                    }
+                  },
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('Finaliser le paiement'),
+                ),
+            ] else
+              ElevatedButton.icon(
+                key: const Key('enroll-formation-button'),
+                onPressed: _isSubmitting ? null : _enroll,
+                icon: _isSubmitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Icon(
+                        widget.isAuthenticated ? Icons.how_to_reg : Icons.login,
+                      ),
+                label: Text(
+                  widget.isAuthenticated
+                      ? 'S’inscrire'
+                      : 'Se connecter pour s’inscrire',
+                ),
               ),
-            ),
             const SizedBox(height: 12),
             Text(
-              widget.isAuthenticated
-                  ? 'Votre inscription est validée automatiquement : vous passez directement au paiement pour débloquer l’accès aux cours.'
-                  : 'Connectez-vous pour vous inscrire à cette formation.',
+              widget.existingEnrollment != null
+                  ? (widget.existingEnrollment!.accessGranted
+                        ? 'Vous êtes déjà inscrit et avez accès à cette formation.'
+                        : 'Vous êtes déjà inscrit : finalisez votre premier paiement pour débloquer l’accès aux cours.')
+                  : (widget.isAuthenticated
+                        ? 'Votre inscription est validée automatiquement : passez au paiement pour débloquer les cours (toute inscription restée non payée expire après 3 jours).'
+                        : 'Connectez-vous pour vous inscrire à cette formation.'),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: EdcColors.textMuted,
