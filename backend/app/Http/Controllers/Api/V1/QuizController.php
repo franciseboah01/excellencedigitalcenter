@@ -66,7 +66,21 @@ class QuizController extends Controller
         $currentQuizAttempts = $attemptsByQuiz->get($quiz->id);
         $hasPassedCurrent = $currentQuizAttempts?->contains('passed', true) ?? false;
         $attemptsUsedCurrent = $currentQuizAttempts?->count() ?? 0;
+        $cooldownRemainingCurrent = 0;
+        if (
+            ! $hasPassedCurrent
+            && $quizSettings['cooldown_minutes'] > 0
+            && $latestAttempt !== null
+            && ! $latestAttempt->passed
+            && $latestAttempt->completed_at !== null
+        ) {
+            $nextAllowed = $latestAttempt->completed_at->copy()->addMinutes($quizSettings['cooldown_minutes']);
+            if (now()->lt($nextAllowed)) {
+                $cooldownRemainingCurrent = (int) now()->diffInSeconds($nextAllowed);
+            }
+        }
         $canRetryCurrent = ! $hasPassedCurrent
+            && $cooldownRemainingCurrent === 0
             && ($quizSettings['max_attempts'] === 0 || $attemptsUsedCurrent < $quizSettings['max_attempts']);
 
         $progress = $this->progressService->evaluate($request->user(), $formation->id);
@@ -76,11 +90,37 @@ class QuizController extends Controller
             ->where('formation_id', $formation->id)
             ->first();
 
+        $enrollmentForSummary = $request->user()
+            ->formationEnrollments()
+            ->where('formation_id', $formation->id)
+            ->with(['formation', 'payments'])
+            ->first();
+        $paymentSummary = $enrollmentForSummary?->paymentSummary();
+        $certBlockedReason = null;
+        $remainingAmount = null;
+        if ($certificate === null && $progress['all_passed'] && $paymentSummary !== null && ! $paymentSummary['is_fully_paid']) {
+            $certBlockedReason = 'paiement_incomplet';
+            $remainingAmount = (int) $paymentSummary['remaining_amount'];
+        }
+
         $availableQuizzes = $quizzes->map(function (Quiz $item) use ($attemptsByQuiz, $quizSettings): array {
             $itemAttempts = $attemptsByQuiz->get($item->id);
             $latest = $itemAttempts?->first();
             $itemPassed = $itemAttempts?->contains('passed', true) ?? false;
             $attemptsCount = $itemAttempts?->count() ?? 0;
+            $cooldownRemaining = 0;
+            if (
+                ! $itemPassed
+                && $quizSettings['cooldown_minutes'] > 0
+                && $latest !== null
+                && ! $latest->passed
+                && $latest->completed_at !== null
+            ) {
+                $nextAllowed = $latest->completed_at->copy()->addMinutes($quizSettings['cooldown_minutes']);
+                if (now()->lt($nextAllowed)) {
+                    $cooldownRemaining = (int) now()->diffInSeconds($nextAllowed);
+                }
+            }
 
             return [
                 'id' => $item->id,
@@ -91,7 +131,9 @@ class QuizController extends Controller
                 'questions_count' => $item->questions->count(),
                 'passed' => $itemPassed,
                 'attempts_count' => $attemptsCount,
+                'cooldown_remaining_seconds' => $cooldownRemaining,
                 'can_retry' => ! $itemPassed
+                    && $cooldownRemaining === 0
                     && ($quizSettings['max_attempts'] === 0 || $attemptsCount < $quizSettings['max_attempts']),
                 'best_score' => $itemAttempts !== null && $itemAttempts->isNotEmpty()
                     ? (int) $itemAttempts->max('score')
@@ -118,6 +160,7 @@ class QuizController extends Controller
                 'passed' => $hasPassedCurrent,
                 'has_passed' => $hasPassedCurrent,
                 'can_retry' => $canRetryCurrent,
+                'cooldown_remaining_seconds' => $cooldownRemainingCurrent,
                 'passed_quizzes_count' => $progress['passed_quizzes'],
                 'total_quizzes_count' => $progress['total_quizzes'],
                 'remaining_quizzes_count' => $progress['remaining_quizzes'],
@@ -134,11 +177,14 @@ class QuizController extends Controller
                     'passed' => $latestAttempt->passed,
                     'completed_at' => $latestAttempt->completed_at?->toIso8601String(),
                     'can_retry' => $canRetryCurrent,
+                    'cooldown_remaining_seconds' => $cooldownRemainingCurrent,
                     'passed_quizzes_count' => $progress['passed_quizzes'],
                     'total_quizzes_count' => $progress['total_quizzes'],
                     'remaining_quizzes_count' => $progress['remaining_quizzes'],
                     'overall_score' => $progress['weighted_score'],
                     'weighted_score' => $progress['weighted_score'],
+                    'certificate_blocked_reason' => $certBlockedReason,
+                    'remaining_amount' => $remainingAmount,
                     'review' => $this->progressService->buildReview($quiz, $latestAttempt),
                 ] : null,
                 'certificate' => $certificate !== null ? $this->serializeCertificate($certificate, $formation) : null,
@@ -203,10 +249,10 @@ class QuizController extends Controller
         }
 
         $validated = $request->validate([
-            'answers' => ['required', 'array'],
+            'answers' => ['present', 'array'],
             'answers.*' => ['integer', 'min:0', 'max:10'],
         ], [
-            'answers.required' => 'Veuillez répondre aux questions du quiz.',
+            'answers.present' => 'Veuillez envoyer vos réponses au quiz.',
         ]);
 
         /** @var array<int|string, int> $submittedAnswers */

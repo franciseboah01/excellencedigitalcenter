@@ -90,6 +90,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       );
       return;
     }
+    if (!RegExp(r'[A-Z]').hasMatch(password) ||
+        !RegExp(r'[a-z]').hasMatch(password)) {
+      setState(
+        () => _errorMessage =
+            'Le mot de passe doit contenir au moins une majuscule et une minuscule.',
+      );
+      return;
+    }
     if (password != confirm) {
       setState(() => _errorMessage = 'Les mots de passe ne correspondent pas.');
       return;
@@ -200,7 +208,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                   ),
                   if (_codeSent) ...[
-                    const SizedBox(height: 14),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        key: const Key('forgot-edit-email-button'),
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => setState(() {
+                                _codeSent = false;
+                                _codeController.clear();
+                                _errorMessage = null;
+                              }),
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: const Text('Modifier l’adresse e-mail'),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     TextField(
                       key: const Key('reset-code-field'),
                       controller: _codeController,

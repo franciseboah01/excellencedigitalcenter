@@ -41,6 +41,7 @@ class AuthController extends Controller
             'email.unique' => 'Cette adresse e-mail est déjà utilisée.',
             'password.required' => 'Le mot de passe est obligatoire.',
             'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
+            'password.mixed' => 'Le mot de passe doit contenir au moins une majuscule et une minuscule.',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
             'accepted_terms.required' => 'Vous devez accepter les CGU et la politique de confidentialité.',
             'accepted_terms.accepted' => 'Vous devez accepter les CGU et la politique de confidentialité.',
@@ -283,6 +284,7 @@ class AuthController extends Controller
             'code.digits' => 'Le code doit contenir exactement 6 chiffres.',
             'password.required' => 'Saisissez un nouveau mot de passe.',
             'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
+            'password.mixed' => 'Le mot de passe doit contenir au moins une majuscule et une minuscule.',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
         ]);
 

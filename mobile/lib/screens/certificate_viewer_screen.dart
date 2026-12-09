@@ -98,6 +98,18 @@ class _CertificateViewerScreenState extends State<CertificateViewerScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _copyVerificationLink() async {
+    await Clipboard.setData(ClipboardData(text: widget.printableUrl));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Lien du certificat (${widget.certificateCode}) copié dans le presse-papiers.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -114,6 +126,12 @@ class _CertificateViewerScreenState extends State<CertificateViewerScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          IconButton(
+            key: const Key('certificate-copy-link-button'),
+            tooltip: 'Copier le lien du certificat',
+            onPressed: _copyVerificationLink,
+            icon: const Icon(Icons.share_rounded, color: Colors.white, size: 19),
+          ),
           TextButton.icon(
             key: const Key('certificate-download-pdf-button'),
             onPressed: _openForPrintOrDownload,

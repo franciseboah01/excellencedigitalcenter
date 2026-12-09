@@ -191,7 +191,9 @@ class AuthApi {
       token: token,
     );
 
-    return _parseUser(response);
+    final user = _parseUser(response);
+    await _cacheUser(user);
+    return user;
   }
 
   Future<AuthenticatedUser> verifyEmail({required String code}) async {
@@ -207,7 +209,9 @@ class AuthApi {
       token: token,
     );
 
-    return _parseUser(response);
+    final user = _parseUser(response);
+    await _cacheUser(user);
+    return user;
   }
 
   Future<String> resendEmailVerification() async {

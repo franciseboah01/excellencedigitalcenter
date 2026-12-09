@@ -36,6 +36,11 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     try {
       await widget.api.deleteAccount(password: _passwordController.text);
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Votre compte EDC a bien été supprimé.'),
+        ),
+      );
       Navigator.of(context).pop(true);
     } on ApiException catch (error) {
       if (!mounted) return;

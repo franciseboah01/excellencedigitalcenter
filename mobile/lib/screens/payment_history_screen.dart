@@ -161,13 +161,41 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                 fontSize: 12.5,
                               ),
                             ),
+                          if (item.provider != null ||
+                              item.receiptNumber != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              [
+                                if (item.provider case final prov?)
+                                  'Moyen : ${prov[0].toUpperCase()}${prov.substring(1)}',
+                                if (item.receiptNumber case final rec?)
+                                  'Reçu : $rec',
+                              ].join(' · '),
+                              style: const TextStyle(
+                                color: EdcColors.textMuted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                           if (item.adminNote case final note?) ...[
                             const SizedBox(height: 6),
                             Text(
-                              'Note administration : $note',
-                              style: const TextStyle(
-                                color: EdcColors.danger,
+                              item.status == 'echoue' || item.status == 'rejete'
+                                  ? 'Motif : $note'
+                                  : note,
+                              style: TextStyle(
+                                color:
+                                    item.status == 'echoue' ||
+                                        item.status == 'rejete'
+                                    ? EdcColors.danger
+                                    : (item.status == 'paye'
+                                          ? const Color(0xFF047857)
+                                          : EdcColors.textMuted),
                                 fontSize: 12.5,
+                                fontWeight: item.status == 'paye'
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
                               ),
                             ),
                           ],
@@ -300,7 +328,8 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   ({Color color, String label}) _statusInfo(String status) {
     return switch (status) {
       'paye' => (color: EdcColors.success, label: 'Validé'),
-      'echoue' => (color: EdcColors.danger, label: 'Refusé'),
+      'echoue' || 'rejete' => (color: EdcColors.danger, label: 'Refusé'),
+      'rembourse' => (color: const Color(0xFF7C3AED), label: 'Remboursé'),
       _ => (color: EdcColors.warning, label: 'En attente'),
     };
   }

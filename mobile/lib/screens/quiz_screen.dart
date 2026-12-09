@@ -163,7 +163,44 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final isInProgressQuiz =
+        _quiz != null &&
+        !_showingQuizPicker &&
+        _result == null &&
+        _answers.isNotEmpty;
+
+    return PopScope(
+      canPop: !isInProgressQuiz,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Quitter le quiz en cours ?'),
+            content: const Text(
+              'Vos réponses saisies pour cette tentative ne seront pas enregistrées.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Continuer le quiz'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: EdcColors.danger,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('Quitter'),
+              ),
+            ],
+          ),
+        );
+        if (leave == true && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
       backgroundColor: EdcColors.background,
       appBar: AppBar(
         title: Text(
@@ -215,6 +252,7 @@ class _QuizScreenState extends State<QuizScreen> {
           : _result != null
           ? _buildResult(_result!)
           : _buildQuestionView(_quiz!),
+      ),
     );
   }
 
@@ -654,7 +692,7 @@ class _QuizScreenState extends State<QuizScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      'Soldez le reste à payer (${result.remainingAmount} FCFA) depuis « Mes formations » pour débloquer automatiquement votre certificat officiel.',
+                      'Soldez le reste à payer (${_formatMoney(result.remainingAmount)} FCFA) depuis « Mes formations » pour débloquer automatiquement votre certificat officiel.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: EdcColors.deepBlue,
@@ -904,4 +942,11 @@ String _formatTimer(int totalSeconds) {
   final minutes = (totalSeconds ~/ 60).toString().padLeft(2, '0');
   final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
   return '$minutes:$seconds';
+}
+
+String _formatMoney(int value) {
+  return value.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ' ',
+  );
 }

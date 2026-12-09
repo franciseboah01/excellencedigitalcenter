@@ -205,10 +205,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                         ),
                         validator: (value) {
-                          if (value != null &&
-                              value.isNotEmpty &&
-                              value.length < 8) {
-                            return 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
+                          if (value != null && value.isNotEmpty) {
+                            if (value.length < 8) {
+                              return 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
+                            }
+                            if (!RegExp(r'[A-Z]').hasMatch(value) ||
+                                !RegExp(r'[a-z]').hasMatch(value)) {
+                              return 'Utilisez au moins 1 majuscule et 1 minuscule.';
+                            }
                           }
                           return null;
                         },

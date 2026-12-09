@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../theme/edc_theme.dart';
@@ -167,6 +168,12 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
     await _controller.loadRequest(_buildViewerUri(widget.fileUrl));
   }
 
+  Future<void> _openExternal() async {
+    final uri = Uri.tryParse(widget.fileUrl);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -174,6 +181,12 @@ class _FileViewerScreenState extends State<FileViewerScreen> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          IconButton(
+            key: const Key('file-viewer-open-external-button'),
+            tooltip: 'Ouvrir dans le navigateur',
+            onPressed: _openExternal,
+            icon: const Icon(Icons.open_in_new_rounded),
+          ),
           IconButton(
             tooltip: 'Actualiser',
             onPressed: _reload,

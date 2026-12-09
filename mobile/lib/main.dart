@@ -552,6 +552,11 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
                                 if (_isRegistering && value!.length < 8) {
                                   return 'Le mot de passe doit contenir au moins 8 caractères.';
                                 }
+                                if (_isRegistering &&
+                                    (!RegExp(r'[A-Z]').hasMatch(value!) ||
+                                        !RegExp(r'[a-z]').hasMatch(value))) {
+                                  return 'Utilisez au moins 1 majuscule et 1 minuscule.';
+                                }
                                 return null;
                               },
                             ),

@@ -25,6 +25,7 @@ class ProfileController extends Controller
             'phone.max' => 'Le numéro de téléphone ne peut pas dépasser 40 caractères.',
             'current_password.required_with' => 'Saisissez votre mot de passe actuel pour le modifier.',
             'password.min' => 'Le nouveau mot de passe doit contenir au moins 8 caractères.',
+            'password.mixed' => 'Le nouveau mot de passe doit contenir au moins une majuscule et une minuscule.',
             'password.confirmed' => 'Les mots de passe ne correspondent pas.',
         ]);
 
@@ -114,11 +115,12 @@ class ProfileController extends Controller
 
         $certificates = Certificate::query()
             ->where('user_id', $user->id)
+            ->with('quizAttempt:id,score')
             ->orderByDesc('issued_at')
             ->get()
             ->map(fn (Certificate $c): array => [
-                'code' => $c->code,
-                'score' => $c->score,
+                'code' => $c->certificate_code,
+                'score' => $c->quizAttempt?->score,
                 'issued_at' => $c->issued_at?->toIso8601String(),
             ]);
 
