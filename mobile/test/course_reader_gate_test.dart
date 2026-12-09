@@ -219,4 +219,75 @@ void main() {
       expect(find.byKey(const Key('reader-reading-progress')), findsNothing);
     },
   );
+
+  testWidgets(
+    'required video with min_read_seconds displays its video completion button without deadlock',
+    (tester) async {
+      final api = CourseContentApi(
+        client: MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/cours')) {
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'formation': {
+                    'id': 7,
+                    'title': 'Montage Vidéo',
+                    'module': 'Intermédiaire',
+                  },
+                  'progress': {
+                    'total': 1,
+                    'completed': 0,
+                    'percentage': 0,
+                    'required_total': 1,
+                    'required_completed': 0,
+                    'quiz_unlocked': false,
+                    'min_read_seconds': 180,
+                    'sequential_courses': true,
+                  },
+                  'resources': [
+                    {
+                      'id': 55,
+                      'section': 'lecon',
+                      'title': 'Vidéo 1 : Interface',
+                      'description': 'Découverte de l’interface.',
+                      'video_provider': 'youtube',
+                      'video_id': 'dQw4w9WgXcQ',
+                      'completed': false,
+                      'is_required': true,
+                      'is_locked': false,
+                      'min_read_seconds': 180,
+                      'remaining_read_seconds': 180,
+                    },
+                  ],
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+
+          return http.Response('{}', 404);
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CourseContentScreen(
+            formationId: 7,
+            formationTitle: 'Montage Vidéo',
+            api: api,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Basculer sur l'onglet Vidéos
+      await tester.tap(find.text('Vidéos'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('play-youtube-55')), findsOneWidget);
+      expect(find.byKey(const Key('toggle-complete-55')), findsOneWidget);
+      expect(find.textContaining('Lancez la vidéo'), findsOneWidget);
+    },
+  );
 }

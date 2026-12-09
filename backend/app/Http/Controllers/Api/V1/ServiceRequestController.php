@@ -18,6 +18,7 @@ class ServiceRequestController extends Controller
     {
         $serviceRequests = $request->user()
             ->serviceRequests()
+            ->where('status', '!=', ServiceRequest::STATUS_CANCELLED)
             ->with([
                 'service:id,title,slug,price',
                 'payments',

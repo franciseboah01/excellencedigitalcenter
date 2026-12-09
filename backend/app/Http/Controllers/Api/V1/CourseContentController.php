@@ -244,7 +244,7 @@ class CourseContentController extends Controller
         if (! $access['granted']) {
             $message = match ($access['reason']) {
                 FormationEnrollment::ACCESS_REASON_ENROLLMENT_PENDING => 'Votre inscription n’est pas encore validée.',
-                FormationEnrollment::ACCESS_REASON_PAYMENT_REQUIRED => 'Un paiement intégral confirmé est requis pour accéder aux cours.',
+                FormationEnrollment::ACCESS_REASON_PAYMENT_REQUIRED => 'Un premier paiement confirmé est requis pour accéder aux cours.',
                 FormationEnrollment::ACCESS_REASON_FORMATION_UNAVAILABLE => 'Cette formation est actuellement indisponible.',
                 default => 'Accès au cours non autorisé.',
             };

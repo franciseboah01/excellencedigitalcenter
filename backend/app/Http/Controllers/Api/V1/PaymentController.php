@@ -362,6 +362,12 @@ class PaymentController extends Controller
             return response()->json(['message' => 'Demande de service introuvable.'], 404);
         }
 
+        if ($serviceRequest->status === ServiceRequest::STATUS_CANCELLED) {
+            return response()->json([
+                'message' => 'Cette demande de service a été annulée et ne peut plus être payée.',
+            ], 422);
+        }
+
         $summary = $serviceRequest->paymentSummary();
         if ($summary['total_price'] === null || $summary['remaining_amount'] === null) {
             return response()->json([

@@ -80,6 +80,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _lastSeenMessageId = 0;
 
   final _messageController = TextEditingController();
+  final _chatScrollController = ScrollController();
+  VoidCallback? _chatModalRefresh;
   bool _isSendingMessage = false;
   Timer? _refreshTimer;
 
@@ -112,6 +114,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     PushNotificationsService.instance.onForegroundNotification = null;
     _refreshTimer?.cancel();
+    _chatModalRefresh = null;
+    _chatScrollController.dispose();
     _messageController.dispose();
     super.dispose();
   }
@@ -246,8 +250,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _notifications = results[1] as List<ClientNotificationItem>;
       _messages = results[2] as List<ChatMessageItem>;
     });
-    if (_selectedTab == 3) {
-      await _markSubTabAsRead(_newsFilterIndex);
+    if (_chatModalRefresh != null) {
+      _chatModalRefresh?.call();
+      await _markSubTabAsRead(2);
     }
   }
 
@@ -1441,35 +1446,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _openChatScreen() async {
     unawaited(_markSubTabAsRead(2));
 
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (pageContext) => StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Scaffold(
-              backgroundColor: EdcColors.background,
-              appBar: AppBar(
-                title: const Text('Chat avec EDC'),
-                actions: [
-                  IconButton(
-                    tooltip: 'Actualiser',
-                    onPressed: () async {
-                      await _refreshActivitySilently();
-                      if (ctx.mounted) setModalState(() {});
-                    },
-                    icon: const Icon(Icons.refresh),
-                  ),
-                ],
-              ),
-              body: _buildMessagesView(
-                onMessageSent: () {
-                  if (ctx.mounted) setModalState(() {});
-                },
-              ),
-            );
-          },
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (pageContext) => StatefulBuilder(
+            builder: (ctx, setModalState) {
+              _chatModalRefresh = () {
+                if (ctx.mounted) setModalState(() {});
+              };
+              return Scaffold(
+                backgroundColor: EdcColors.background,
+                appBar: AppBar(
+                  title: const Text('Chat avec EDC'),
+                  actions: [
+                    IconButton(
+                      tooltip: 'Actualiser',
+                      onPressed: () async {
+                        await _refreshActivitySilently();
+                        if (ctx.mounted) setModalState(() {});
+                      },
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
+                body: _buildMessagesView(
+                  onMessageSent: () {
+                    if (ctx.mounted) setModalState(() {});
+                  },
+                ),
+              );
+            },
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _chatModalRefresh = null;
+    }
   }
 
   Widget _buildAnnouncementsList() {
@@ -1858,11 +1870,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   )
                 : ListView.separated(
+                    controller: _chatScrollController,
+                    reverse: true,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                     itemCount: _messages.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
-                      final msg = _messages[index];
+                      final msg = _messages[_messages.length - 1 - index];
                       final url = _extractUrl(null, msg.body);
                       final align = msg.isFromAdmin
                           ? Alignment.centerLeft
@@ -2020,6 +2034,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _messages = [..._messages, created];
         _isSendingMessage = false;
       });
+      if (_chatScrollController.hasClients) {
+        unawaited(
+          _chatScrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+          ),
+        );
+      }
     } on CatalogApiException catch (error) {
       if (!mounted) return;
       setState(() => _isSendingMessage = false);

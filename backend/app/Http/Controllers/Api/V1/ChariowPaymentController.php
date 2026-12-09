@@ -10,6 +10,7 @@ use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
 use App\Models\ServiceRequest;
 use App\Models\User;
+use App\Services\CertificateAutoIssuer;
 use App\Services\ChariowClient;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
@@ -85,7 +86,12 @@ class ChariowPaymentController extends Controller
             }
 
             $formation = $enrollment->formation;
-            $remainingAmount = (int) ($summary['remaining_amount'] ?? $formation->price);
+            $remainingAmount = (int) ($summary['payable_amount'] ?? $summary['remaining_amount'] ?? $formation->price);
+            if ($remainingAmount <= 0) {
+                return response()->json([
+                    'message' => 'Un paiement couvrant le solde restant est déjà en cours de vérification.',
+                ], 422);
+            }
             $minPaymentAmount = $formation->min_payment_amount;
         } else {
             $serviceRequest = $user->serviceRequests()
@@ -99,14 +105,31 @@ class ChariowPaymentController extends Controller
                 ], 404);
             }
 
+            if ($serviceRequest->status === ServiceRequest::STATUS_CANCELLED) {
+                return response()->json([
+                    'message' => 'Cette demande de service a été annulée et ne peut plus être payée.',
+                ], 422);
+            }
+
             $summary = $serviceRequest->paymentSummary();
+            if ($summary['total_price'] === null || $summary['remaining_amount'] === null) {
+                return response()->json([
+                    'message' => 'Le tarif de ce service n’est pas encore défini par EDC. Patientez le temps que le devis soit fixé.',
+                ], 422);
+            }
+
             if ($summary['is_fully_paid']) {
                 return response()->json([
                     'message' => 'Cette demande de service est déjà intégralement payée.',
                 ], 422);
             }
 
-            $remainingAmount = $summary['remaining_amount'];
+            $remainingAmount = (int) ($summary['payable_amount'] ?? $summary['remaining_amount']);
+            if ($remainingAmount <= 0) {
+                return response()->json([
+                    'message' => 'Un paiement couvrant le solde restant est déjà en cours de vérification.',
+                ], 422);
+            }
         }
 
         $requestedAmount = isset($validated['amount']) ? (int) $validated['amount'] : $remainingAmount;
@@ -376,6 +399,14 @@ class ChariowPaymentController extends Controller
                 "Votre paiement de {$formattedAmount} FCFA pour « {$targetTitle} » a été validé automatiquement. Vos accès et votre reçu officiel sont disponibles.",
                 'paiement',
             );
+
+            if ($result->formationEnrollment !== null) {
+                app(CertificateAutoIssuer::class)->issueIfEligible(
+                    $result->user,
+                    $result->formationEnrollment,
+                    $dispatcher,
+                );
+            }
         }
 
         return response()->json([
@@ -547,12 +578,13 @@ class ChariowPaymentController extends Controller
                 ->find($payment->formation_enrollment_id);
 
             if ($enrollment !== null && $enrollment->formation !== null) {
+                $expectedPrice = (int) $enrollment->paymentSummary()['total_price'];
                 $alreadyPaid = (int) $enrollment->payments()
                     ->where('id', '!=', $payment->id)
                     ->where('status', FormationPayment::STATUS_PAID)
                     ->sum('amount');
 
-                return ($alreadyPaid + $paidAmount) >= (int) $enrollment->formation->price
+                return ($alreadyPaid + $paidAmount) >= $expectedPrice
                     ? FormationPayment::TYPE_TOTAL
                     : FormationPayment::TYPE_PARTIAL;
             }

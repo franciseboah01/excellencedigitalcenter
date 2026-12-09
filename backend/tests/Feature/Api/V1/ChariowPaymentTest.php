@@ -4,11 +4,17 @@ namespace Tests\Feature\Api\V1;
 
 use App\Models\AppSetting;
 use App\Models\Category;
+use App\Models\Certificate;
+use App\Models\ClientMessage;
 use App\Models\Formation;
 use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
 use App\Models\Module;
+use App\Models\Quiz;
+use App\Models\QuizAttempt;
+use App\Models\QuizQuestion;
 use App\Models\Service;
+use App\Models\ServiceRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
@@ -420,5 +426,204 @@ class ChariowPaymentTest extends TestCase
         $this->assertStringContainsString('Trop-perçu de 5000 FCFA', (string) $payment->admin_note);
         $this->assertTrue($enrollment->fresh()->paymentSummary()['is_fully_paid']);
         $this->assertSame(0, $enrollment->fresh()->paymentSummary()['remaining_amount']);
+    }
+
+    public function test_chariow_webhook_auto_issues_certificate_when_quiz_already_passed_and_balance_settled(): void
+    {
+        config([
+            'services.chariow.enabled' => true,
+            'services.chariow.webhook_secret' => 'whsec_cert_secret',
+        ]);
+
+        AppSetting::putMany([
+            AppSetting::KEY_PAYMENT_CHARIOW_ENABLED => '1',
+            AppSetting::KEY_PAYMENT_CHARIOW_FLEXIBLE_URL => 'https://edc.mychariow.shop/paiement-libre',
+            AppSetting::KEY_CERT_AUTO_ISSUE => '1',
+        ]);
+
+        $module = Module::create(['name' => 'Pro', 'slug' => 'pro-cert-chw', 'is_active' => true]);
+        $formation = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Comptabilité Pratique',
+            'slug' => 'compta-cert-chw',
+            'description' => 'Formation complète',
+            'price' => 30000,
+            'min_payment_amount' => 10000,
+            'duration' => '4 semaines',
+            'is_active' => true,
+        ]);
+
+        $quiz = Quiz::create([
+            'formation_id' => $formation->id,
+            'title' => 'Quiz Final',
+            'passing_score' => 70,
+            'duration_minutes' => 15,
+            'is_active' => true,
+            'weight' => 1,
+        ]);
+        QuizQuestion::create([
+            'quiz_id' => $quiz->id,
+            'question' => 'Que signifie EDC ?',
+            'options' => ['Excellence Digital Center', 'Autre'],
+            'correct_option_index' => 0,
+            'sort_order' => 1,
+        ]);
+
+        $client = User::factory()->create([
+            'email' => 'issouf.cert@example.com',
+            'role' => User::ROLE_CLIENT,
+        ]);
+        $enrollment = $client->formationEnrollments()->create([
+            'formation_id' => $formation->id,
+            'status' => FormationEnrollment::STATUS_APPROVED,
+        ]);
+
+        // 1er acompte Wave validé (15 000 FCFA) -> cours/quiz accessibles, pas encore soldé
+        FormationPayment::create([
+            'user_id' => $client->id,
+            'formation_enrollment_id' => $enrollment->id,
+            'type' => FormationPayment::TYPE_PARTIAL,
+            'amount' => 15000,
+            'total_amount' => 15000,
+            'currency' => 'XOF',
+            'provider' => 'wave',
+            'provider_transaction_id' => 'WAVE-PART-1',
+            'status' => FormationPayment::STATUS_PAID,
+            'paid_at' => now()->subDay(),
+        ]);
+
+        // L'apprenant a déjà réussi le quiz mais n'a pas encore son certificat
+        QuizAttempt::create([
+            'quiz_id' => $quiz->id,
+            'user_id' => $client->id,
+            'score' => 90,
+            'correct_count' => 9,
+            'total_questions' => 10,
+            'passed' => true,
+            'completed_at' => now()->subHours(2),
+        ]);
+        $this->assertDatabaseCount('certificates', 0);
+
+        // Solde final de 15 000 FCFA via Chariow Pulse -> doit délivrer le certificat automatiquement !
+        $pulse = json_encode([
+            'event' => 'successful_sale',
+            'data' => [
+                'sale' => [
+                    'id' => 'sal_cert_balance_01',
+                    'amount' => ['value' => 15000, 'currency' => 'XOF'],
+                ],
+                'customer' => ['email' => 'issouf.cert@example.com'],
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $this->call(
+            'POST',
+            '/api/v1/webhooks/chariow',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_CHARIOW_SIGNATURE' => $this->signPayload($pulse, 'whsec_cert_secret'),
+                'HTTP_X_PULSE_DELIVERY_ID' => 'dlv_cert_auto_1',
+                'HTTP_X_PULSE_EVENT' => 'successful_sale',
+            ],
+            $pulse,
+        )->assertOk();
+
+        $this->assertDatabaseHas('certificates', [
+            'user_id' => $client->id,
+            'formation_id' => $formation->id,
+        ]);
+        $this->assertSame(1, Certificate::query()->where('user_id', $client->id)->count());
+    }
+
+    public function test_cancelled_or_unquoted_service_requests_are_blocked_from_payment_and_hidden_from_client(): void
+    {
+        config(['services.chariow.enabled' => true]);
+        AppSetting::putMany([
+            AppSetting::KEY_PAYMENT_CHARIOW_ENABLED => '1',
+            AppSetting::KEY_PAYMENT_CHARIOW_FLEXIBLE_URL => 'https://edc.mychariow.shop/paiement-libre',
+            AppSetting::KEY_PAYMENT_CHARIOW_MIN_AMOUNT => '0',
+        ]);
+
+        $category = Category::create(['name' => 'Design', 'slug' => 'design-guard', 'is_active' => true]);
+        $pricedService = Service::create([
+            'category_id' => $category->id,
+            'title' => 'Logo Express',
+            'slug' => 'logo-express-guard',
+            'description' => 'Création logo',
+            'price' => 15000,
+            'is_active' => true,
+        ]);
+        $quoteService = Service::create([
+            'category_id' => $category->id,
+            'title' => 'Site Sur Mesure',
+            'slug' => 'site-sur-mesure-guard',
+            'description' => 'Sur devis',
+            'price' => null,
+            'is_active' => true,
+        ]);
+
+        $client = User::factory()->create(['role' => User::ROLE_CLIENT]);
+        $cancelledReq = $client->serviceRequests()->create([
+            'service_id' => $pricedService->id,
+            'description' => 'Logo annulé par admin',
+            'quoted_price' => 15000,
+            'status' => ServiceRequest::STATUS_CANCELLED,
+        ]);
+        $unquotedReq = $client->serviceRequests()->create([
+            'service_id' => $quoteService->id,
+            'description' => 'Besoin devis site vitrine',
+            'quoted_price' => null,
+            'status' => ServiceRequest::STATUS_PENDING,
+        ]);
+
+        Sanctum::actingAs($client);
+
+        // La demande annulée ne doit plus apparaître dans "Mes demandes"
+        $this->getJson('/api/v1/demandes')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $unquotedReq->id);
+
+        // Ni Wave ni Chariow ne doivent permettre de payer une demande annulée
+        $this->postJson('/api/v1/paiements/initier', [
+            'target_type' => 'service',
+            'target_id' => $cancelledReq->id,
+            'amount' => 15000,
+            'payer_phone' => '0700000000',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/paiements/chariow/initier', [
+            'target_type' => 'service',
+            'target_id' => $cancelledReq->id,
+        ])->assertUnprocessable();
+
+        // Chariow ne doit pas permettre de payer un service sans devis fixé
+        $this->postJson('/api/v1/paiements/chariow/initier', [
+            'target_type' => 'service',
+            'target_id' => $unquotedReq->id,
+        ])->assertUnprocessable();
+    }
+
+    public function test_messages_endpoint_returns_latest_100_messages_in_chronological_order(): void
+    {
+        $client = User::factory()->create(['role' => User::ROLE_CLIENT]);
+        for ($i = 1; $i <= 105; $i++) {
+            ClientMessage::create([
+                'user_id' => $client->id,
+                'sender_id' => $client->id,
+                'is_from_admin' => false,
+                'body' => "Message #{$i}",
+            ]);
+        }
+
+        Sanctum::actingAs($client);
+
+        $response = $this->getJson('/api/v1/messages')->assertOk();
+        $response->assertJsonCount(100, 'data');
+        $this->assertSame('Message #6', $response->json('data.0.body'));
+        $this->assertSame('Message #105', $response->json('data.99.body'));
     }
 }

@@ -549,7 +549,7 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
     final hasReader = item.contentHtml != null && item.contentHtml!.isNotEmpty;
     final hasFile = item.fileUrl != null && item.fileUrl!.isNotEmpty;
     final requiresInAppValidation =
-        hasReader || (item.isRequired && (hasFile || item.minReadSeconds > 0));
+        hasReader || (item.isRequired && hasFile);
     final videoRemaining =
         _videoRemainingSeconds[item.id] ?? item.remainingReadSeconds;
     final canCompleteVideo =
@@ -847,15 +847,19 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         child: FilledButton.icon(
           key: Key('read-course-${item.id}'),
           onPressed: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => CourseReaderScreen(
-                  resource: item,
-                  onStartReading: () => _startReading(item),
-                  onToggleComplete: () => _toggleComplete(item),
-                ),
-              ),
-            );
+            Navigator.of(context)
+                .push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CourseReaderScreen(
+                      resource: item,
+                      onStartReading: () => _startReading(item),
+                      onToggleComplete: () => _toggleComplete(item),
+                    ),
+                  ),
+                )
+                .then((_) {
+                  if (mounted) _loadCourse(silent: true);
+                });
           },
           style: FilledButton.styleFrom(
             backgroundColor: EdcColors.primaryBlue,
@@ -922,7 +926,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
         width: double.infinity,
         child: FilledButton.icon(
           key: Key('open-vimeo-${item.id}'),
-          onPressed: () => _openUrl(item.vimeoUrl!),
+          onPressed: () {
+            _startVideoReadingCountdown(item);
+            _openUrl(item.vimeoUrl!);
+          },
           style: FilledButton.styleFrom(
             backgroundColor: EdcColors.primaryBlue,
             foregroundColor: Colors.white,
@@ -965,10 +972,14 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
 
     final actions = <Widget>[];
 
-    // Onglet Cours : uniquement le bouton Lire le cours (pas de vidéo ici)
+    // Onglet Cours : privilégie le lecteur de cours, avec secours fichier/vidéo si pas de texte HTML
     if (activeTabCode == 'cours') {
       if (hasReader) {
         actions.add(buildReaderButton());
+      } else if (item.fileUrl case final fileUrl?) {
+        actions.add(buildReadFileButton(fileUrl));
+      } else if (hasVideo) {
+        actions.add(buildVideoButton());
       }
       return actions;
     }
@@ -982,7 +993,10 @@ class _CourseContentScreenState extends State<CourseContentScreen> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () => _openUrl(url),
+              onPressed: () {
+                _startVideoReadingCountdown(item);
+                _openUrl(url);
+              },
               style: OutlinedButton.styleFrom(
                 foregroundColor: EdcColors.primaryBlue,
                 side: const BorderSide(

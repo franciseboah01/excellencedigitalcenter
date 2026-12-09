@@ -3,14 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AppSetting;
 use App\Models\AuditLog;
-use App\Models\Certificate;
 use App\Models\Formation;
 use App\Models\FormationPayment;
 use App\Models\Service;
 use App\Models\User;
-use App\Services\FormationQuizProgressService;
+use App\Services\CertificateAutoIssuer;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -214,34 +212,7 @@ class PaymentController extends Controller
             $dispatcher->notifyUser($client, 'Paiement validé', $body, 'formation');
 
             // Si la formation est maintenant soldée et tous les quiz actifs sont réussis -> délivrer le certificat automatiquement !
-            if ($summary['is_fully_paid'] && AppSetting::certificateSettings()['auto_issue']) {
-                $progress = app(FormationQuizProgressService::class)
-                    ->evaluate($client, (int) $enrollment->formation_id);
-
-                if ($progress['all_passed'] && $progress['latest_passing_attempt'] !== null) {
-                    $certificate = Certificate::query()->firstOrCreate(
-                        [
-                            'user_id' => $client->id,
-                            'formation_id' => $enrollment->formation_id,
-                        ],
-                        [
-                            'quiz_attempt_id' => $progress['latest_passing_attempt']->id,
-                            'certificate_code' => Certificate::generateCode(),
-                            'issued_at' => now(),
-                        ],
-                    );
-
-                    if ($certificate->wasRecentlyCreated) {
-                        $dispatcher->notifyUser(
-                            $client,
-                            'Certificat EDC débloqué !',
-                            "Votre formation « {$title} » est soldée et vos quiz sont réussis : votre certificat officiel est maintenant disponible.",
-                            'formation',
-                            route('certificates.show', ['code' => $certificate->certificate_code]),
-                        );
-                    }
-                }
-            }
+            app(CertificateAutoIssuer::class)->issueIfEligible($client, $enrollment, $dispatcher);
 
             return;
         }

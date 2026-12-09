@@ -13,10 +13,11 @@ class MessageController extends Controller
     {
         $items = ClientMessage::query()
             ->where('user_id', $request->user()->id)
-            ->orderBy('created_at')
-            ->orderBy('id')
+            ->orderByDesc('id')
             ->limit(100)
             ->get()
+            ->reverse()
+            ->values()
             ->map(fn (ClientMessage $item): array => [
                 'id' => $item->id,
                 'body' => $item->body,
