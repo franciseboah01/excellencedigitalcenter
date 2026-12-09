@@ -76,6 +76,255 @@
             font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
         }
         .btn:hover { background: #1d4ed8; }
+        .btn-accent {
+            background: #ffd60a;
+            color: #0b2458;
+        }
+        .btn-accent:hover {
+            background: #f2c800;
+            color: #0b2458;
+        }
+        .toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Bandeau & Relevé officiel de vérification pour recruteurs (masqués en ?embed=1) */
+        .verified-banner {
+            width: min(1123px, 100%);
+            margin: 0 auto 14px;
+            padding: 14px 18px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(5, 150, 105, 0.1));
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            color: #ecfdf5;
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .verified-banner-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .verified-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #10b981;
+            color: #ffffff;
+            display: grid;
+            place-items: center;
+            font-weight: 900;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .verified-title {
+            font-weight: 800;
+            font-size: .96rem;
+            color: #ffffff;
+        }
+        .verified-sub {
+            font-size: .82rem;
+            color: #a7f3d0;
+        }
+        .verified-code-pill {
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(167, 243, 208, 0.35);
+            font-weight: 800;
+            font-size: .84rem;
+            letter-spacing: .04em;
+            color: #ffffff;
+        }
+        body.embedded .verified-banner,
+        body.embedded .transcript-panel {
+            display: none !important;
+        }
+
+        .transcript-panel {
+            width: min(1123px, 100%);
+            margin: 22px auto 12px;
+            background: #ffffff;
+            border-radius: 18px;
+            box-shadow: 0 18px 46px rgba(0, 0, 0, 0.32);
+            padding: 28px 32px;
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            color: #0f172a;
+        }
+        .transcript-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            flex-wrap: wrap;
+            padding-bottom: 18px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .transcript-eyebrow {
+            font-size: .74rem;
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: #059669;
+            margin-bottom: 4px;
+        }
+        .transcript-header h2 {
+            margin: 0;
+            font-size: 1.32rem;
+            color: #0b2458;
+        }
+        .transcript-meta {
+            margin: 6px 0 0;
+            font-size: .9rem;
+            color: #475569;
+        }
+        .transcript-kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 14px;
+            margin: 20px 0 24px;
+        }
+        .kpi-card {
+            padding: 16px 18px;
+            border-radius: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+        .kpi-card.highlight {
+            background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+            border-color: #bfdbfe;
+        }
+        .kpi-label {
+            font-size: .78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+        .kpi-value {
+            font-size: 1.45rem;
+            font-weight: 900;
+            color: #0b2458;
+            line-height: 1.15;
+        }
+        .kpi-sub {
+            margin-top: 5px;
+            font-size: .82rem;
+            font-weight: 600;
+            color: #047857;
+        }
+        .transcript-section-title {
+            margin: 22px 0 12px;
+            font-size: 1.02rem;
+            font-weight: 800;
+            color: #0b2458;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .transcript-table-wrap {
+            overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+        }
+        .transcript-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .9rem;
+        }
+        .transcript-table th {
+            text-align: left;
+            padding: 11px 14px;
+            background: #f1f5f9;
+            color: #334155;
+            font-size: .78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .transcript-table td {
+            padding: 12px 14px;
+            border-bottom: 1px solid #f1f5f9;
+            color: #0f172a;
+        }
+        .transcript-table tr:last-child td {
+            border-bottom: 0;
+        }
+        .status-pass {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #ecfdf5;
+            color: #047857;
+            font-weight: 800;
+            font-size: .78rem;
+            white-space: nowrap;
+        }
+        .courses-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 10px;
+        }
+        .course-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: .88rem;
+        }
+        .course-check {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #dcfce7;
+            color: #15803d;
+            display: grid;
+            place-items: center;
+            font-size: 12px;
+            font-weight: 900;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+        .course-title {
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.3;
+        }
+        .course-kind {
+            font-size: .75rem;
+            color: #64748b;
+            margin-top: 2px;
+        }
+        .transcript-footer {
+            margin-top: 22px;
+            padding-top: 14px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: .8rem;
+            color: #64748b;
+        }
+        .transcript-footer code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: .78rem;
+            color: #0b2458;
+            word-break: break-all;
+        }
 
         /* Conteneur redimensionné exactement au ratio A4 paysage (1123 × 794) */
         .stage {
@@ -344,20 +593,27 @@
             font-weight: 700;
         }
 
-        /* Impression / PDF : verrouillé strictement sur 1 seule page A4 Paysage (zéro page blanche) */
+        /* Impression / PDF : par défaut 1 seule page A4 Paysage (certificat seul),
+           ou 2 pages propres (Certificat + Relevé) lorsque body.print-with-transcript est actif */
         @media print {
             html, body {
                 width: 297mm !important;
-                height: 209mm !important;
                 min-height: 0 !important;
-                max-height: 209mm !important;
-                overflow: hidden !important;
                 background: #ffffff !important;
                 padding: 0 !important;
                 margin: 0 !important;
                 display: block !important;
             }
-            .toolbar {
+            body:not(.print-with-transcript) {
+                height: 209mm !important;
+                max-height: 209mm !important;
+                overflow: hidden !important;
+            }
+            .toolbar,
+            .verified-banner {
+                display: none !important;
+            }
+            body:not(.print-with-transcript) .transcript-panel {
                 display: none !important;
             }
             .stage {
@@ -373,11 +629,25 @@
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
             }
+            body.print-with-transcript .stage {
+                page-break-after: always !important;
+                break-after: page !important;
+            }
             .sheet {
                 width: 1123px !important;
                 height: 794px !important;
                 transform: scale(0.996) !important;
                 transform-origin: top left !important;
+            }
+            body.print-with-transcript .transcript-panel {
+                display: block !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 12mm 14mm !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                page-break-before: always !important;
+                break-before: page !important;
             }
         }
     </style>
@@ -391,10 +661,32 @@
                 Certificat officiel A4 Paysage · {{ $settings['organization_name'] }} · {{ $certificate->certificate_code }}
             @endif
         </span>
-        <button id="print-certificate-btn" class="btn" type="button">
-            Imprimer / Enregistrer en PDF (A4 Paysage)
-        </button>
+        <div class="toolbar-actions">
+            <button id="print-certificate-btn" class="btn" type="button">
+                Imprimer / PDF (Certificat seul)
+            </button>
+            @if (empty($isPreview) && ! empty($transcript))
+                <button id="print-full-btn" class="btn btn-accent" type="button">
+                    Imprimer / PDF (Certificat + Relevé)
+                </button>
+            @endif
+        </div>
     </div>
+
+    @if (empty($isPreview) && ! empty($transcript))
+        <div class="verified-banner" role="status">
+            <div class="verified-banner-left">
+                <div class="verified-icon" aria-hidden="true">✓</div>
+                <div>
+                    <div class="verified-title">Certificat authentique vérifié par {{ $settings['organization_name'] }}</div>
+                    <div class="verified-sub">
+                        Délivré le {{ $certificate->issued_at?->format('d/m/Y') }} · Relevé officiel des évaluations et cours validés ci-dessous
+                    </div>
+                </div>
+            </div>
+            <span class="verified-code-pill">{{ $certificate->certificate_code }}</span>
+        </div>
+    @endif
 
     <div id="cert-stage" class="stage">
         <article id="cert-sheet" class="sheet">
@@ -463,6 +755,134 @@
         </article>
     </div>
 
+    @if (empty($isPreview) && ! empty($transcript))
+        @php($verifiedLearnerName = mb_convert_case((string) preg_replace('/\s+/', ' ', trim((string) ($certificate->user?->name ?? ''))), MB_CASE_TITLE, 'UTF-8'))
+        <section class="transcript-panel" aria-label="Relevé officiel de vérification et résultats">
+            <div class="transcript-header">
+                <div>
+                    <div class="transcript-eyebrow">✓ Vérification officielle · {{ $settings['organization_name'] }}</div>
+                    <h2>Relevé de résultats &amp; compétences validées</h2>
+                    <p class="transcript-meta">
+                        Titulaire : <strong>{{ $verifiedLearnerName }}</strong>
+                        · Formation : <strong>{{ $certificate->formation?->title }}</strong>
+                        @if ($certificate->formation?->module?->name)
+                            · Module : <strong>{{ $certificate->formation->module->name }}</strong>
+                        @endif
+                        @if ($certificate->formation?->duration)
+                            · Durée : <strong>{{ $certificate->formation->duration }}</strong>
+                        @endif
+                    </p>
+                </div>
+                <span class="status-pass">Certificat authentique · {{ $certificate->certificate_code }}</span>
+            </div>
+
+            <div class="transcript-kpis">
+                <div class="kpi-card highlight">
+                    <div class="kpi-label">Résultat global</div>
+                    <div class="kpi-value">
+                        @if ($transcript['show_score'] && $transcript['overall_score'] !== null)
+                            {{ $transcript['overall_score'] }} %
+                        @else
+                            Validé
+                        @endif
+                    </div>
+                    <div class="kpi-sub">
+                        @if ($transcript['show_score'] && ! empty($transcript['mention']))
+                            Mention : {{ $transcript['mention'] }}
+                        @else
+                            Évaluations réussies avec succès
+                        @endif
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-label">Évaluations (Quiz)</div>
+                    <div class="kpi-value">
+                        {{ $transcript['quizzes_passed'] }} / {{ max(1, $transcript['quizzes_total']) }}
+                    </div>
+                    <div class="kpi-sub">Quiz officiels validés</div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-label">Parcours pédagogique</div>
+                    <div class="kpi-value">
+                        @if ($transcript['courses_total'] > 0)
+                            {{ $transcript['courses_completed'] }} / {{ $transcript['courses_total'] }}
+                        @else
+                            Complet
+                        @endif
+                    </div>
+                    <div class="kpi-sub">
+                        @if ($transcript['courses_total'] > 0)
+                            Chapitres &amp; ressources complétés
+                        @else
+                            Délivré le {{ $certificate->issued_at?->format('d/m/Y') }}
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            @if (! empty($transcript['quizzes']))
+                <h3 class="transcript-section-title">Détail des évaluations réussies</h3>
+                <div class="transcript-table-wrap">
+                    <table class="transcript-table">
+                        <thead>
+                            <tr>
+                                <th>Évaluation</th>
+                                @if ($transcript['show_score'])
+                                    <th>Score obtenu</th>
+                                    <th>Seuil requis</th>
+                                @endif
+                                <th>Date de réussite</th>
+                                <th>Statut</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($transcript['quizzes'] as $quizRow)
+                                <tr>
+                                    <td><strong>{{ $quizRow['title'] }}</strong></td>
+                                    @if ($transcript['show_score'])
+                                        <td>
+                                            <strong>{{ $quizRow['score'] }} %</strong>
+                                            @if ($quizRow['total_questions'] > 0)
+                                                <span style="color:#64748b;font-size:.82rem;">({{ $quizRow['correct_count'] }}/{{ $quizRow['total_questions'] }})</span>
+                                            @endif
+                                        </td>
+                                        <td>{{ $quizRow['passing_score'] }} %</td>
+                                    @endif
+                                    <td>{{ $quizRow['passed_at']?->format('d/m/Y') ?? $certificate->issued_at?->format('d/m/Y') }}</td>
+                                    <td><span class="status-pass">✓ Réussi</span></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+
+            @if (! empty($transcript['courses']))
+                <h3 class="transcript-section-title">Programme &amp; chapitres validés par le titulaire</h3>
+                <div class="courses-grid">
+                    @foreach ($transcript['courses'] as $courseRow)
+                        <div class="course-item">
+                            <span class="course-check" aria-hidden="true">✓</span>
+                            <div>
+                                <div class="course-title">{{ $courseRow['title'] }}</div>
+                                <div class="course-kind">
+                                    {{ $courseRow['section_label'] }}@if ($courseRow['completed_at']) · Validé le {{ $courseRow['completed_at']->format('d/m/Y') }}@endif
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+
+            <div class="transcript-footer">
+                <span>Document vérifié en ligne auprès de {{ $settings['organization_name'] }} le {{ now()->format('d/m/Y') }}.</span>
+                <span>Lien officiel : <code>{{ $verifyUrl }}</code></span>
+            </div>
+        </section>
+    @endif
+
     <script nonce="{{ $cspNonce ?? '' }}">
         (function () {
             const BASE_W = 1123;
@@ -495,10 +915,19 @@
                     sheet.style.transform = '';
                 }
             });
-            window.addEventListener('afterprint', fitCertificate);
+            window.addEventListener('afterprint', function () {
+                document.body.classList.remove('print-with-transcript');
+                fitCertificate();
+            });
             fitCertificate();
 
             document.getElementById('print-certificate-btn')?.addEventListener('click', function () {
+                document.body.classList.remove('print-with-transcript');
+                window.print();
+            });
+
+            document.getElementById('print-full-btn')?.addEventListener('click', function () {
+                document.body.classList.add('print-with-transcript');
                 window.print();
             });
         })();
