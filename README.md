@@ -6,12 +6,12 @@
 
 ---
 
-## Vue d'ensemble (v1.1.8+27)
+## Vue d'ensemble (v1.1.9+28)
 
 Le dépôt regroupe les 4 briques de la plateforme **Excellence Digital Center**, déployée en production sur **`https://excellencedc.alwaysdata.net`** :
 
 - **`backend/`** : API REST Laravel 13.17 (PHP 8.5) + Laravel Sanctum, site vitrine public 100 % responsive (menu hamburger mobile), espace d'administration `/admin` (**T B Admin** & **T B Formateur** avec tiroir mobile), éditeur de cours façon Word, vidéos YouTube/Vimeo (`youtube-nocookie.com` + CSP stricte), **lecture obligatoire séquentielle des cours avec minuterie serveur**, multi-quiz par formation (correction vert/rouge, verrouillage après réussite, cooldown, score pondéré), **paiements en ligne Chariow** (Checkout API + Prix libre + Webhook Pulse HMAC-SHA256 + **seuil minimum configurable avec bascule auto Wave** + alerte trop-perçu + **émission auto du certificat après solde Chariow**) en complément de **Wave** + reçus PDF officiels, **annulation client/admin des inscriptions & demandes non payées** + **expiration automatique configurable (`3` jours par défaut)**, **certificats A4 paysage** (police `Alex Brush` auto-hébergée, modèle vierge personnalisable et aperçu temps réel), visioconférences, bannières/promos, endpoint légal `GET /api/v1/legal`, OTP e-mail admin (en réserve) et sécurité durcie (Phases 0, 1 et 2).
-- **`mobile/`** : application mobile Flutter client (`EDC-App.apk` **v1.1.8+27**, Android/iOS) avec lecture obligatoire des CGU & Politique de confidentialité à l'inscription, lecteur de cours natif avec défilement/minuterie, lecteur de fichiers intégré (avec secours navigateur), lecteur YouTube (`youtube_player_iframe`), multi-quiz corrigé avec confirmation de sortie, paiement hybride **Chariow in-app (onglet intégré avec vérification auto au retour) / Wave** (avec choix montant en tête, bascule auto sous le seuil, annulation de tentative Wave sans preuve), annulation client des inscriptions/demandes non payées et affichage du délai d'expiration 3 jours, messagerie temps réel (100 derniers messages, ouverture en bas), notifications cliquables avec *Tout marquer comme lu*, historique paiements détaillé, partage du lien de certificat, notifications push Firebase FCM, mode hors-ligne unifié avec mini-jeu **EDC Runner**, et mise à jour automatique.
+- **`mobile/`** : application mobile Flutter client (`EDC-App.apk` **v1.1.9+28**, Android/iOS) avec liens inline **CGU & Politique de confidentialité** à l'inscription, **téléchargement & installation intégrés des mises à jour APK dans l'application** (progression temps réel + `FileProvider` natif Android), lecteur de cours natif avec défilement/minuterie, lecteur de fichiers intégré (avec secours navigateur), lecteur YouTube (`youtube_player_iframe`), multi-quiz corrigé avec confirmation de sortie, paiement hybride **Chariow in-app (onglet intégré avec vérification auto au retour) / Wave** (avec choix montant en tête, bascule auto sous le seuil, annulation de tentative Wave sans preuve), annulation client des inscriptions/demandes non payées et affichage du délai d'expiration 3 jours, messagerie temps réel (100 derniers messages, ouverture en bas), notifications cliquables avec *Tout marquer comme lu*, historique paiements détaillé, partage du lien de certificat, notifications push Firebase FCM, et mode hors-ligne unifié avec mini-jeu **EDC Runner**.
 - **`mobile-admin/`** : application Android dédiée (`EDC-Admin.apk`) pour les administrateurs et formateurs (plein écran sur `/admin`, upload de fichiers natif, gestion du bouton Retour et écran hors-ligne EDC).
 - **`desktop-admin/`** : logiciel Windows installable (`EDC-Admin-Setup.exe`, Electron + NSIS) donnant accès plein écran à `/admin`.
 
@@ -77,7 +77,7 @@ cd c:\Projets\edc\backend
 .\vendor\bin\pint --dirty --test
 php artisan test
 
-# Mobile client (36 tests + analyze)
+# Mobile client (39 tests + analyze)
 cd c:\Projets\edc\mobile
 flutter analyze
 flutter test

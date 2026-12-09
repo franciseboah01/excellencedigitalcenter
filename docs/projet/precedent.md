@@ -1,6 +1,6 @@
 # Étapes et fonctionnalités déjà réalisées — EDC
 
-## Niveau de version actuel : v1.1.8+27 — Plateforme EDC Optimisée (Chariow In-App, Expiration 3j, Annulations & Audit Parcours Client)
+## Niveau de version actuel : v1.1.9+28 — Plateforme EDC Complète (MAJ APK In-App, Inscription Allégée & Parcours Client Optimisé)
 
 Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan de durcissement sécurité (Phases 0, 1 et 2) sont livrés, testés et déployés sur Alwaysdata (`https://excellencedc.alwaysdata.net`).
 
@@ -60,11 +60,14 @@ Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan d
   - **Lot 1 (Bugs critiques)** : service partagé `CertificateAutoIssuer` déclenchant l'émission automatique du certificat après un solde Chariow, correction du deadlock vidéos/cours obligatoires sans HTML, messagerie retournant les **100 derniers messages** avec ouverture en bas (`reverse: true`) et rafraîchissement live, blocage API (`422`) sur paiement de services annulés ou sans devis.
   - **Lot 2 (Parcours Paiement, Formations & Services)** : réorganisation de `PaymentScreen` (montant au-dessus de Chariow/Wave, texte adapté aux services, annulation d'une tentative Wave sans preuve via `DELETE /api/v1/paiements/{id}`), affichage de `service.description` sur le formulaire de demande, `FormationDetailsScreen` intelligent si déjà inscrit (*Accéder aux cours* / *Finaliser le paiement*), et rafraîchissement automatique du Dashboard.
   - **Lot 3 (Notifications, Historique, Quiz, Certificats & Compte)** : clics notifications fermant la modale + support catégorie `paiement` + *Tout marquer comme lu* + marqueurs isolés par utilisateur ; note Chariow verte + statut `rembourse` + moyen/n° reçu dans l'historique paiements ; cooldown + solde + soumission vide chrono dans `QuizController` + `PopScope` dans `QuizScreen` ; partage/copie du lien certificat et bouton secours navigateur dans `FileViewerScreen` ; export RGPD corrigé (`certificate_code` + score), cache local `verifyEmail`/`updateProfile`, règles mot de passe majuscule/minuscule FR et bouton *Modifier l'e-mail* sur Mot de passe oublié.
+- **Mise à jour APK in-app & Inscription allégée (`v1.1.9+28`) :**
+  - **Inscription mobile allégée** : suppression des 2 gros blocs CGU/Confidentialité au profit d'une ligne compacte avec liens cliquables bleus soulignés (`CGU` et `politique de confidentialité`) ouvrant `LegalDocumentScreen` en lecture libre et case à cocher directement accessible.
+  - **Mise à jour Android intégrée dans l'application** : téléchargement streaming HTTPS d'`EDC-App.apk` avec barre de progression temps réel (`InAppUpdater`, `in_app_update_dialog.dart`), vérification binaire ZIP/APK (`PK`), permission `REQUEST_INSTALL_PACKAGES` + `FileProvider` dédié (`update_file_paths.xml`) et lancement direct de l'installateur Android via `MethodChannel` dans `MainActivity.kt` (branché sur `ForceUpdateScreen`, la popup MAJ facultative et les notifications `update`).
 
 ---
 
 ### Vérifications effectuées
 - **Laravel** : **111 tests, 1 066 assertions** réussis ; PHP Pint **PASS** ; `php artisan security:check` **OK** sur Alwaysdata.
-- **Flutter** : **36 tests** réussis ; `flutter analyze` **0 issue**.
+- **Flutter** : **39 tests** réussis ; `flutter analyze` **0 issue**.
 
 Les prochaines étapes (publication Google Play, domaine personnalisé, actions manuelles finales) sont suivies dans [`suivant.md`](./suivant.md).

@@ -118,9 +118,9 @@ Une fois votre keystore créé sur votre PC (`mobile/android/key.properties`, vo
 ```powershell
 cd c:\Projets\edc
 powershell -ExecutionPolicy Bypass -File .\scripts\release-mobile.ps1 `
-  -Version "1.1.8" `
-  -BuildNumber 27 `
-  -Notes "Chariow in-app, annulation et expiration 3j des inscriptions non payees, et parcours client optimise."
+  -Version "1.1.9" `
+  -BuildNumber 28 `
+  -Notes "Mise a jour APK integree dans l'application et formulaire d'inscription allege."
 ```
 
 Ce script compile `EDC-App.apk` (signé et obfusqué), l'envoie dans `~/www/edc/backend/public/downloads/EDC-App.apk` (activant immédiatement le téléchargement sur `https://excellencedc.alwaysdata.net/telecharger`) et lance `php artisan app:publish-release` pour notifier automatiquement les utilisateurs dans l'application.
