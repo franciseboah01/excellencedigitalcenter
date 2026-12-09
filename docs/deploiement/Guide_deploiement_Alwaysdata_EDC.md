@@ -1,6 +1,6 @@
 # Déploiement EDC sur Alwaysdata (`https://excellencedc.alwaysdata.net`)
 
-> Pour les commandes quotidiennes prêtes à copier-coller (Git, Alwaysdata, publication mobile 1-clic, sauvegardes), consultez aussi **[docs/commande.md](./docs/commande.md)**.
+> Pour les commandes quotidiennes prêtes à copier-coller (Git, Alwaysdata, publication mobile 1-clic, sauvegardes), consultez aussi **[commande.md](./commande.md)**.
 
 ---
 
@@ -46,6 +46,13 @@ SANCTUM_EXPIRATION=10080
 CORS_ALLOWED_ORIGINS=
 CSP_REPORT_ONLY=false
 ADMIN_2FA_ENABLED=false
+ADMIN_LOGIN_OTP_ENABLED=false
+
+# Chariow Payments (optionnel — activer aussi dans Admin -> Configuration -> Paiement)
+CHARIOW_ENABLED=true
+CHARIOW_API_KEY=sk_live_...
+CHARIOW_WEBHOOK_SECRET=whsec_...
+CHARIOW_BASE_URL=https://api.chariow.com/v1
 
 # Mailjet SMTP & Firebase Admin (fichier en chmod 600 hors webroot)
 MAIL_MAILER=smtp
@@ -97,7 +104,7 @@ php artisan monitor:health
    ```bash
    php ~/www/edc/backend/artisan schedule:run >> /dev/null 2>&1
    ```
-3. **Sauvegarde quotidienne chiffrée de la base — tous les jours à 02h30** *(après création de `~/.edc-backup-passphrase` en `chmod 600`, voir [docs/RESTORE.md](./docs/RESTORE.md))* :
+3. **Sauvegarde quotidienne chiffrée de la base — tous les jours à 02h30** *(après création de `~/.edc-backup-passphrase` en `chmod 600`, voir [RESTORE.md](./RESTORE.md))* :
    ```bash
    /bin/bash ~/www/edc/scripts/backup.sh >> ~/backups/edc/backup.log 2>&1
    ```
@@ -106,13 +113,13 @@ php artisan monitor:health
 
 ## 5. Publication de l'application Android (`EDC-App.apk`)
 
-Une fois votre keystore créé sur votre PC (`mobile/android/key.properties`, voir [docs/BUILD_ANDROID.md](./docs/BUILD_ANDROID.md)), utilisez le script 1-clic depuis PowerShell :
+Une fois votre keystore créé sur votre PC (`mobile/android/key.properties`, voir [BUILD_ANDROID.md](./BUILD_ANDROID.md)), utilisez le script 1-clic depuis PowerShell :
 
 ```powershell
 cd c:\Projets\edc
 powershell -ExecutionPolicy Bypass -File .\scripts\release-mobile.ps1 `
-  -Version "1.0.0" `
-  -BuildNumber 9 `
+  -Version "1.1.7" `
+  -BuildNumber 26 `
   -Notes "Nouvelle version EDC disponible."
 ```
 

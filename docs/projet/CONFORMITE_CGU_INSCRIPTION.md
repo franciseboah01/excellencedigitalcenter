@@ -1,7 +1,7 @@
 # Spécification — Lecture obligatoire des CGU & Politique de confidentialité à l'inscription
 
 > **Date** : 07/12/2026  
-> **Statut** : Prêt pour implémentation  
+> **Statut** : Implémenté et testé (`v1.1.5+24`)  
 > **Périmètre** : Application mobile Flutter (`mobile/`) + Backend Laravel (`backend/`)
 
 ---
@@ -80,6 +80,6 @@ L'objectif est de **rendre la lecture réelle et obligatoire** tout en restant *
 
 ---
 
-## 5. Questions rapides à valider avant de coder demain
-1. **Défilement obligatoire jusqu'en bas** (recommandé) ou simple ouverture du document ?
-2. Souhaites-tu aussi permettre de **relire les CGU & Politique de confidentialité depuis l'onglet Profil** (dans les informations du compte) après inscription ?
+## 5. Décisions retenues (implémentées)
+1. **Défilement obligatoire jusqu'en bas** : activé dans `LegalDocumentScreen` (barre de progression + activation du bouton `J'ai lu et compris` en bas de document, avec fallback embarqué si hors-ligne).
+2. **Backend & tests** : endpoint `GET /api/v1/legal` livré et couvert par tests PHPUnit et Flutter (`authentication_screen_test.dart`).

@@ -1,7 +1,7 @@
 # Étude & Architecture d'Intégration — Chariow Payments (EDC)
 
-> **Date** : 06/12/2026  
-> **Statut** : Étude technique validée (prête pour implémentation V2)  
+> **Date** : 08/12/2026  
+> **Statut** : Implémenté, testé et en production (`v1.1.6+25` → `v1.1.7+26`)  
 > **Documentation officielle** : https://chariow.dev/en/introduction/overview
 
 ---
@@ -72,16 +72,19 @@ Un **Pulse** Chariow envoie un `HTTP POST` vers notre backend Laravel dès qu'un
 > - les produits de type *Service* ou *Coaching*.
 > Chaque appel `POST /v1/checkout` doit cibler un **produit numérique publié** (`product_id`) dont le prix est défini sur Chariow.
 
-### Stratégie hybride recommandée pour EDC
-Ne pas supprimer le flux Wave existant, mais **proposer Chariow en complément** :
+### Stratégie hybride implémentée pour EDC (dual-mode + bascule auto Wave)
+Le flux Wave reste disponible en complément, avec **basculement automatique selon le seuil configuré** (`payment_chariow_min_amount`, **5 000 FCFA** par défaut dans **Admin → Configuration → Paiement**, `0` = aucune limite) :
 
 | Cas d'usage EDC | Moyen de paiement | Validation |
 | :--- | :--- | :--- |
-| **Formation avec `chariow_product_id` (paiement intégral)** | **Chariow Checkout** (Mobile Money + Carte) | **Automatique** via Pulse/Webhook |
-| **Paiement par tranches / acompte partiel** | **Wave actuel** (preuve capture) | Manuelle dans Admin |
-| **Service sur devis** | **Wave actuel** (preuve capture) | Manuelle dans Admin |
+| **Formation avec `chariow_product_id` (paiement intégral ≥ seuil)** | **Chariow Checkout API** (mode `fixed`) + Wave en option | **Automatique** via Pulse/Webhook |
+| **Paiement partiel / acompte ou Service ≥ seuil** | **Chariow Prix libre** (mode `flexible`, URL produit + rapprochement e-mail) + Wave en option | **Automatique** via Pulse/Webhook |
+| **Montant restant ou partiel < seuil (ex. service à 2 000 FCFA)** | **Wave uniquement** (bloc Chariow masqué automatiquement ou bouton désactivé + refus API `422`) | Manuelle dans Admin (capture) |
 
-Avantage : **zéro régression**, transition douce formation par formation (il suffit de renseigner le `chariow_product_id` sur les formations qu'on veut automatiser).
+Avantages :
+- **Zéro blocage côté client** : aucun apprenant n'est envoyé sur une page Chariow exigeant 5 000 FCFA pour un service de 2 000 FCFA.
+- **Zéro faux « Envoyer la preuve »** : une intention Chariow abandonnée avant paiement n'apparaît pas comme un paiement en attente de capture sur *Mes formations*.
+- **Protection contre les trop-perçus** : en mode Prix libre, si le client verse plus que le prix attendu (ex. `35 000 FCFA` pour `30 000 FCFA`), le solde passe à `0` et `admin_note` indique automatiquement `Trop-perçu de X FCFA à vérifier`.
 
 ---
 
@@ -125,42 +128,41 @@ sequenceDiagram
     API->>App: Notification push + cours débloqués + reçu PDF prêt
 ```
 
-### 4.4 Backend Laravel à créer (lors de l'implémentation)
-- `App\Services\ChariowClient` : client HTTP (`Http::withToken(...)`, timeout 15s, gestion erreurs 4xx/5xx).
-- `POST /api/v1/paiements/chariow/initier` (`auth:sanctum`) :
-  - Vérifie que l'inscription appartient à l'utilisateur, que la formation a un `chariow_product_id`, et qu'aucun paiement complet n'est déjà validé.
-  - Crée un `FormationPayment` (`status = en_attente`, `provider = 'chariow'`).
-  - Appelle `ChariowClient::createCheckout(...)` avec `custom_metadata` (`edc_payment_id`, `edc_enrollment_id`, `edc_user_id`).
-  - Retourne `checkout_url`.
-- `POST /api/v1/webhooks/chariow` (route publique hors Sanctum, exclue CSRF, protégée par signature HMAC) :
-  1. Lit le **corps brut** : `$rawBody = $request->getContent();`
-  2. Extrait le hash après `sha256=` dans `x-chariow-signature`.
-  3. Recalcule `hash_hmac('sha256', $rawBody, config('services.chariow.webhook_secret'))`.
-  4. Compare en temps constant via `hash_equals($computed, $received)` → `401` si invalide.
-  5. Vérifie l'idempotence via `x-pulse-delivery-id` → si déjà traité, renvoie `200 OK` sans rien modifier.
-  6. Sur `successful_sale` : retrouve le `FormationPayment` via `provider_transaction_id` ou `custom_metadata.edc_payment_id`, passe le statut à `STATUS_PAID`, renseigne `paid_at = now()`, envoie la notification EDC, et journalise dans `audit_logs`.
-  7. Répond `200 OK` rapidement.
+### 4.4 Backend Laravel implémenté
+- `App\Services\ChariowClient` : client HTTP (`Http::withToken(...)`, timeout 15s, vérification HMAC-SHA256).
+- `App\Http\Controllers\Api\V1\ChariowPaymentController` :
+  - `POST /api/v1/paiements/chariow/initier` (`auth:sanctum`) :
+    - Vérifie que Chariow est activé, que la cible (formation ou demande de service) appartient à l'utilisateur et n'est pas soldée, et que le montant demandé respecte le seuil `chariow_min_amount` (`422` sinon).
+    - Choisit automatiquement le mode `fixed` (Checkout API si paiement intégral et `chariow_product_id` renseigné) ou `flexible` (lien Prix libre configuré dans `AppSetting`).
+    - Crée/met à jour une intention `FormationPayment` (`provider = 'chariow'`, `status = en_attente`) ignorée par `FormationPayment::summarizeWorkflowState()` tant qu'elle n'est pas confirmée.
+  - `POST /api/v1/webhooks/chariow` (route publique hors Sanctum, protégée par signature HMAC-SHA256) :
+    1. Vérifie `x-chariow-signature` sur le corps brut (`hash_equals`) → `401` + trace `audit_logs` si invalide.
+    2. Vérifie l'idempotence sur `x-pulse-delivery-id` (`webhook_delivery_id`) et `provider_transaction_id`.
+    3. Résout le paiement cible (`custom_metadata.edc_payment_id`, `sale_id`, intention Chariow en attente par e-mail, `chariow_product_id`, ou dernière inscription non soldée).
+    4. Crédite le montant réel encaissé, détecte un éventuel trop-perçu dans `admin_note`, passe le statut à `paye`, approuve l'inscription en attente, envoie la notification push/app et journalise dans `audit_logs`.
 
 ### 4.5 Côté Application Mobile (Flutter)
-- Dans `PaymentScreen` :
-  - Si la formation expose `chariow_enabled: true`, afficher un choix clair :
-    - **« Payer en ligne (Mobile Money / Carte — validation instantanée) »** → appelle `/api/v1/paiements/chariow/initier` et ouvre `checkout_url` (dans un onglet sécurisé ou WebView), puis rafraîchit le statut de l'inscription au retour.
-    - **« Payer par Wave (envoi manuel) »** → garde le flux actuel pour les tranches ou clients préférant Wave direct.
+- Dans `mobile/lib/models/payment_models.dart` et `mobile/lib/screens/payment_screen.dart` :
+  - Si `chariow_enabled` est actif et que le reste à payer est `>= chariow_min_amount`, affiche la carte **Paiement en ligne Chariow (Validation auto)** au-dessus de **Wave**.
+  - Si le reste à payer est `< chariow_min_amount`, masque automatiquement Chariow pour basculer directement sur Wave.
+  - Si le client choisit *Payer une partie* avec un montant `< chariow_min_amount`, désactive le bouton Chariow avec un message l'invitant à utiliser Wave.
+  - En mode Prix libre, une fenêtre de confirmation rappelle le **montant exact à saisir** ainsi que l'**adresse e-mail EDC** à utiliser sur Chariow.
 
 ---
 
 ## 5. Checklist Sécurité
 
-- [ ] **Clés API & secret webhook** stockés uniquement dans `.env` sur le serveur Alwaysdata (jamais dans Flutter ni dans Git).
-- [ ] **Vérification HMAC-SHA256 sur le raw body** (`$request->getContent()`) avec `hash_equals()`.
-- [ ] **Idempotence stricte** sur `x-pulse-delivery-id` (colonne unique `webhook_delivery_id`) pour éviter les doubles validations en cas de retry Chariow.
-- [ ] **Vérification du produit / montant** avant validation (`product_id` cohérent avec la formation).
-- [ ] **Traçabilité** : journalisation de chaque webhook validé/rejeté dans `audit_logs`.
-- [ ] **Tests automatisés PHPUnit** :
-  - Initiation checkout (mock HTTP `Http::fake`) ;
+- [x] **Clés API & secret webhook** stockés uniquement dans `.env` sur le serveur Alwaysdata (jamais dans Flutter ni dans Git).
+- [x] **Vérification HMAC-SHA256 sur le raw body** (`$request->getContent()`) avec `hash_equals()`.
+- [x] **Idempotence stricte** sur `x-pulse-delivery-id` (colonne unique `webhook_delivery_id`) pour éviter les doubles validations en cas de retry Chariow.
+- [x] **Contrôle du seuil minimum et détection de trop-perçu** (refus `422` sous `chariow_min_amount`, alerte `Trop-perçu de X FCFA à vérifier` dans `admin_note`).
+- [x] **Traçabilité** : journalisation de chaque webhook validé/rejeté dans `audit_logs`.
+- [x] **Tests automatisés PHPUnit & Flutter** (`ChariowPaymentTest.php`, `payment_chariow_test.dart`) :
+  - Initiation checkout fixe & prix libre ;
   - Webhook avec signature invalide → `401` ;
   - Webhook valide `successful_sale` → paiement `paye` + accès cours débloqué ;
-  - Replay du même `x-pulse-delivery-id` → idempotent (`200`, aucun doublon).
+  - Replay du même `x-pulse-delivery-id` → idempotent (`200`, aucun doublon) ;
+  - Seuil minimum `5 000 FCFA` (blocage API `422`, masquage/désactivation mobile) et alerte trop-perçu.
 
 ---
 

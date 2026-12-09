@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   setUp(() {
@@ -206,6 +207,131 @@ void main() {
         find.byKey(const Key('pay-chariow-button')),
       );
       expect(button.onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'opens Chariow in an in-app browser tab and closes PaymentScreen automatically when payment is confirmed on resume',
+    (tester) async {
+      final launchedModes = <LaunchMode>[];
+      Uri? launchedUri;
+      bool? poppedResult;
+
+      final api = PaymentApi(
+        client: MockClient((request) async {
+          if (request.method == 'GET' && request.url.path.endsWith('/config')) {
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'payment': {
+                    'provider_name': 'Wave',
+                    'base_url': 'https://pay.wave.com/m/edc',
+                    'fee_percent': 1,
+                    'chariow_enabled': true,
+                    'chariow_flexible_url':
+                        'https://edc.mychariow.shop/paiement-libre',
+                    'chariow_min_amount': 5000,
+                  },
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/paiements/chariow/initier')) {
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'mode': 'fixed',
+                  'payment_id': 77,
+                  'checkout_url': 'https://checkout.chariow.com/pay/chk_77',
+                  'reminder_email': 'client@excellencedc.com',
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/paiements')) {
+            return http.Response(
+              jsonEncode({
+                'data': [
+                  {
+                    'id': 77,
+                    'target_type': 'formation',
+                    'target_title': 'Bureautique',
+                    'type': 'total',
+                    'amount': 25000,
+                    'fee_amount': 0,
+                    'total_amount': 25000,
+                    'status': 'paye',
+                    'provider': 'chariow',
+                  },
+                ],
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+
+          return http.Response('{}', 404);
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  poppedResult = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute<bool>(
+                      builder: (_) => PaymentScreen(
+                        targetType: 'formation',
+                        targetId: 7,
+                        targetTitle: 'Bureautique',
+                        summary: const PaymentSummary(
+                          totalPrice: 25000,
+                          paidAmount: 0,
+                          remainingAmount: 25000,
+                        ),
+                        api: api,
+                        chariowRetryDelay: Duration.zero,
+                        urlLauncher: (uri, mode) async {
+                          launchedUri = uri;
+                          launchedModes.add(mode);
+                          return true;
+                        },
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Ouvrir paiement'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Ouvrir paiement'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('pay-chariow-button')));
+      await tester.pumpAndSettle();
+
+      expect(launchedUri, Uri.parse('https://checkout.chariow.com/pay/chk_77'));
+      expect(launchedModes, [LaunchMode.inAppBrowserView]);
+
+      // Simule la fermeture de l'onglet intégré Chariow et le retour sur EDC
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(poppedResult, isTrue);
+      expect(find.text('Ouvrir paiement'), findsOneWidget);
     },
   );
 }

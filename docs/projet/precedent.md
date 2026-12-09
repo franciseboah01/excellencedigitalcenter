@@ -1,6 +1,6 @@
 # Étapes et fonctionnalités déjà réalisées — EDC
 
-## Niveau de version actuel : v1.1.0 — Plateforme EDC Durcie & Bannières Dynamiques
+## Niveau de version actuel : v1.1.7+26 — Plateforme EDC Complète (Chariow Hybride, Cours Séquentiels, Certificat A4 & Conformité)
 
 Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan de durcissement sécurité (Phases 0, 1 et 2) sont livrés, testés et déployés sur Alwaysdata (`https://excellencedc.alwaysdata.net`).
 
@@ -15,7 +15,7 @@ Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan d
 
 ### Réalisé (v1.1.0 — Sécurité Phases 0/1/2, UX Admin, Images Catalogue, Bannières/Promos & MAJ Auto)
 
-- **Durcissement sécurité complet (Phases 0, 1 et 2 — voir [`docs/SECURITY_REPORT.md`](./docs/SECURITY_REPORT.md)) :**
+- **Durcissement sécurité complet (Phases 0, 1 et 2 — voir [`SECURITY_REPORT.md`](../securite/SECURITY_REPORT.md)) :**
   - **Fichiers confidentiels sur disque privé `local`** (`payment-proofs`, `service-request-attachments`, `course-resources`), téléchargements autorisés/signés 30 min (`PrivateFileController`, `attachment`, `nosniff`, `no-store`), commande `files:migrate-to-private` (SHA-256), ré-encodage GD sans EXIF (`ImageSanitizer`), hooks `deleting` et `files:cleanup-orphans`.
   - **Signature Android Release & durcissement** : `key.properties` obligatoire (refus clé debug), R8/ProGuard, `allowBackup="false"`, `usesCleartextTraffic="false"`, `ApiConfig` HTTPS strict en release, `flutter_secure_storage` avec migration transparente.
   - **En-têtes HTTP, CSP & CORS** : `SecurityHeaders` (`X-Frame-Options: DENY`, `HSTS`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, CSP avec nonce par requête), `config/cors.php`, `ForceHttps` + `trustProxies`.
@@ -32,12 +32,33 @@ Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan d
   - Application serveur & mobile de la réduction **uniquement aux clients n'ayant pas encore effectué de paiement avant la promo** (et gel du prix remisé dès le 1er paiement).
   - Carrousel défilant automatiquement et cliquable en haut de l'Accueil Flutter + badges `PROMO -XX%` et prix barrés.
 - **Distribution `EDC-App.apk` & mises à jour automatiques :**
-  - Sortie nommée `EDC-App.apk`, commande `php artisan app:publish-release`, popup automatique de mise à jour facultative + écran bloquant pour mise à jour obligatoire, script 1-clic [`scripts/release-mobile.ps1`](./scripts/release-mobile.ps1) et guide [`docs/commande.md`](./docs/commande.md).
+  - Sortie nommée `EDC-App.apk`, commande `php artisan app:publish-release`, popup automatique de mise à jour facultative + écran bloquant pour mise à jour obligatoire, script 1-clic [`scripts/release-mobile.ps1`](../../scripts/release-mobile.ps1) et guide [`commande.md`](../deploiement/commande.md).
+
+---
+
+### Réalisé (v1.1.1 à v1.1.7+26 — Conformité, Certificat A4, Lecture Séquentielle & Paiement Chariow Hybride)
+
+- **Conformité inscription mobile & Administration (`v1.1.4`–`v1.1.5+24`) :**
+  - **Lecture obligatoire des CGU et de la Politique de confidentialité** à l'inscription mobile (`GET /api/v1/legal`, `LegalDocumentScreen`, barre de progression et défilement obligatoire jusqu'en bas pour déverrouiller la case d'acceptation — voir [`CONFORMITE_CGU_INSCRIPTION.md`](./CONFORMITE_CGU_INSCRIPTION.md)).
+  - **OTP de connexion Admin & Formateur par e-mail** (`/admin/verification-otp`) implémenté et testé, puis conservé désactivé par défaut (`ADMIN_LOGIN_OTP_ENABLED=false` dans `config/security.php`) car l'hébergement Alwaysdata Free coupe les connexions sortantes vers Mailjet.
+  - **Liste des utilisateurs Admin** triée par date d'inscription décroissante (plus récents en premier).
+- **Quiz enrichis & Certificat A4 paysage (`v1.1.5+24`) :**
+  - **Correction visuelle des quiz** (réponses justes en vert, erreurs en rouge), verrouillage définitif des nouvelles tentatives une fois le quiz réussi (Option B), et calcul du score pondéré multi-quiz pour l'attribution du certificat (`CertificateEligibilityService`, `FormationQuizProgressService`).
+  - **Certificat A4 paysage repensé** : police cursive `Alex Brush` auto-hébergée (`backend/public/fonts/AlexBrush-Regular.ttf`) en doré `#a0712d`, mise en forme Title Case UTF-8 et retour sur 2 lignes pour les noms longs, badge EDC en haut à gauche, modèle vierge personnalisable + **aperçu temps réel Super Admin** dans **Admin → Configuration → Certificat** (`GET /admin/configuration/certificat/apercu`), mise à l'échelle fixe `1123×794` dans la WebView mobile et impression PDF verrouillée sur **1 seule page A4 paysage** (`297mm × 209mm`).
+- **Lecture obligatoire des cours avant quiz (`v1.1.6+25`) :**
+  - Migration `started_at` / `completed_at` sur `course_resource_progress`, service `CourseGateService` et endpoint `POST /api/v1/cours/{id}/start`.
+  - **Verrouillage séquentiel** des cours (`sequential_courses`), **temps minimum de lecture** vérifié côté serveur (configurable dans **Admin → Configuration → Quiz**, jusqu'à 600 s, défaut 180 s = 3 min), défilement obligatoire + minuteur intégré dans Flutter (`CourseReaderScreen`, `FileViewerScreen`, `CourseContentScreen`) et relecture libre une fois le cours validé.
+- **Paiement en ligne Chariow dual-mode & basculement automatique Wave (`v1.1.6+25` → `v1.1.7+26`) :**
+  - Migration `formations.chariow_product_id` et `paiements.webhook_delivery_id`, client `ChariowClient`, routes `POST /api/v1/paiements/chariow/initier` et `POST /api/v1/webhooks/chariow` (vérification HMAC-SHA256 sur corps brut + idempotence `x-pulse-delivery-id` — voir [`INTEGRATION_CHARIOW.md`](./INTEGRATION_CHARIOW.md)).
+  - **Mode hybride** : Checkout API prix fixe pour les formations configurées + lien produit Prix libre pour acomptes/services (rapprochement par e-mail + rappel du montant exact à saisir).
+  - **Seuil minimum Chariow configurable** (`payment_chariow_min_amount`, défaut `5 000 FCFA`, `0` = sans limite) dans **Admin → Configuration → Paiement** : si le montant restant est `< seuil`, Chariow est automatiquement masqué côté mobile (et refusé `422` côté API) au profit de **Wave** ; si un montant partiel saisi est `< seuil`, le bouton Chariow est désactivé avec indication vers Wave.
+  - **Alerte automatique de trop-perçu** : si le client verse plus que le prix attendu via Prix libre, le solde passe à `0` et `admin_note` signale `Trop-perçu de X FCFA à vérifier`.
+  - **Abandons Chariow & UX paiements mobile** : les intentions Chariow non finalisées ne déclenchent plus « Envoyer la preuve » dans *Mes formations* ; soumettre une demande de service redirige directement vers *Mes demandes* (onglet *Non payées*) ; l'onglet *Non payées* s'affiche en **rouge** par défaut puis passe en **jaune** lorsqu'il est sélectionné (*Mes formations* & *Mes demandes*).
 
 ---
 
 ### Vérifications effectuées
-- **Laravel** : **82 tests, 689 assertions** réussis ; PHP Pint **PASS** ; `php artisan security:check` **8/8 OK** sur Alwaysdata.
-- **Flutter** : **22 tests** réussis ; `flutter analyze` **0 issue**.
+- **Laravel** : **100 tests, 1 001 assertions** réussis ; PHP Pint **PASS** ; `php artisan security:check` **OK** sur Alwaysdata.
+- **Flutter** : **30 tests** réussis ; `flutter analyze` **0 issue**.
 
 Les prochaines étapes (publication Google Play, domaine personnalisé, actions manuelles finales) sont suivies dans [`suivant.md`](./suivant.md).

@@ -6,12 +6,12 @@
 
 ---
 
-## Vue d'ensemble (v1.1.3+22)
+## Vue d'ensemble (v1.1.7+26)
 
 Le dépôt regroupe les 4 briques de la plateforme **Excellence Digital Center**, déployée en production sur **`https://excellencedc.alwaysdata.net`** :
 
-- **`backend/`** : API REST Laravel 13.17 (PHP 8.5) + Laravel Sanctum, site vitrine public 100 % responsive (menu hamburger mobile), espace d'administration `/admin` (**T B Admin** & **T B Formateur** avec tiroir mobile), éditeur de cours façon Word, vidéos YouTube/Vimeo (`youtube-nocookie.com` + CSP stricte), multi-quiz par formation avec aperçu sans sauvegarde & publication, paiements Wave + reçus PDF officiels, certificats, visioconférences, bannières/promos et sécurité durcie (Phases 0, 1 et 2).
-- **`mobile/`** : application mobile Flutter client (`EDC-App.apk` **v1.1.3+22**, Android/iOS) avec lecteur de cours natif, lecteur de fichiers intégré, lecteur YouTube (`youtube_player_iframe`), multi-quiz, carrousels de suggestions Formations/Services, notifications push Firebase FCM, mode hors-ligne unifié avec mini-jeu **EDC Runner**, et mise à jour automatique.
+- **`backend/`** : API REST Laravel 13.17 (PHP 8.5) + Laravel Sanctum, site vitrine public 100 % responsive (menu hamburger mobile), espace d'administration `/admin` (**T B Admin** & **T B Formateur** avec tiroir mobile), éditeur de cours façon Word, vidéos YouTube/Vimeo (`youtube-nocookie.com` + CSP stricte), **lecture obligatoire séquentielle des cours avec minuterie serveur**, multi-quiz par formation (correction vert/rouge, verrouillage après réussite, score pondéré), **paiements en ligne Chariow** (Checkout API + Prix libre + Webhook Pulse HMAC-SHA256 + **seuil minimum configurable avec bascule auto Wave** + alerte trop-perçu) en complément de **Wave** + reçus PDF officiels, **certificats A4 paysage** (police `Alex Brush` auto-hébergée, modèle vierge personnalisable et aperçu temps réel), visioconférences, bannières/promos, endpoint légal `GET /api/v1/legal`, OTP e-mail admin (en réserve) et sécurité durcie (Phases 0, 1 et 2).
+- **`mobile/`** : application mobile Flutter client (`EDC-App.apk` **v1.1.7+26**, Android/iOS) avec lecture obligatoire des CGU & Politique de confidentialité à l'inscription, lecteur de cours natif avec défilement/minuterie, lecteur de fichiers intégré, lecteur YouTube (`youtube_player_iframe`), multi-quiz corrigé, paiement hybride **Chariow / Wave** avec bascule automatique sous le seuil configuré, onglets *Non payées* en rouge/jaune et redirection directe vers *Mes demandes*, carrousels de suggestions Formations/Services, notifications push Firebase FCM, mode hors-ligne unifié avec mini-jeu **EDC Runner**, et mise à jour automatique.
 - **`mobile-admin/`** : application Android dédiée (`EDC-Admin.apk`) pour les administrateurs et formateurs (plein écran sur `/admin`, upload de fichiers natif, gestion du bouton Retour et écran hors-ligne EDC).
 - **`desktop-admin/`** : logiciel Windows installable (`EDC-Admin-Setup.exe`, Electron + NSIS) donnant accès plein écran à `/admin`.
 
@@ -72,12 +72,12 @@ flutter build apk --release
 ## Vérifications automatisées
 
 ```powershell
-# Backend (85 tests, 771 assertions + Pint)
+# Backend (100 tests, 1 001 assertions + Pint)
 cd c:\Projets\edc\backend
 .\vendor\bin\pint --dirty --test
 php artisan test
 
-# Mobile client (24 tests + analyze)
+# Mobile client (30 tests + analyze)
 cd c:\Projets\edc\mobile
 flutter analyze
 flutter test

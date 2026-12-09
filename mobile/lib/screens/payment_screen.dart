@@ -1,6 +1,7 @@
-import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,6 +9,8 @@ import '../models/payment_models.dart';
 import '../services/payment_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
+
+typedef PaymentUrlLauncher = Future<bool> Function(Uri uri, LaunchMode mode);
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({
@@ -18,6 +21,8 @@ class PaymentScreen extends StatefulWidget {
     required this.summary,
     required this.api,
     this.initialPhone,
+    this.urlLauncher,
+    this.chariowRetryDelay = const Duration(seconds: 2),
   });
 
   final String targetType; // 'formation' or 'service'
@@ -26,12 +31,15 @@ class PaymentScreen extends StatefulWidget {
   final PaymentSummary summary;
   final PaymentApi api;
   final String? initialPhone;
+  final PaymentUrlLauncher? urlLauncher;
+  final Duration chariowRetryDelay;
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
 }
 
-class _PaymentScreenState extends State<PaymentScreen> {
+class _PaymentScreenState extends State<PaymentScreen>
+    with WidgetsBindingObserver {
   final _amountController = TextEditingController();
   final _phoneController = TextEditingController();
   final _noteController = TextEditingController();
@@ -42,6 +50,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _payFull = true;
   bool _isInitiating = false;
   bool _isInitiatingChariow = false;
+  bool _isCheckingChariowStatus = false;
+  bool _awaitingChariowReturn = false;
+  int? _pendingChariowPaymentId;
   bool _isSubmitting = false;
   bool _hasChanges = false;
   PendingPaymentInfo? _pendingPayment;
@@ -52,6 +63,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pendingPayment = widget.summary.latestPendingPayment;
     final initialPhone =
         _pendingPayment?.payerPhone ?? widget.initialPhone ?? '';
@@ -70,10 +82,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _amountController.dispose();
     _phoneController.dispose();
     _noteController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _awaitingChariowReturn &&
+        !_isCheckingChariowStatus) {
+      _awaitingChariowReturn = false;
+      unawaited(_verifyChariowPaymentOnReturn());
+    }
   }
 
   Future<void> _loadConfig() async {
@@ -204,7 +227,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
       final uri = Uri.tryParse(res.checkoutUrl);
       if (uri != null) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        _pendingChariowPaymentId = res.paymentId;
+        _awaitingChariowReturn = true;
+        final launched = await _openChariowInAppTab(uri);
+        if (!launched && mounted) {
+          _awaitingChariowReturn = false;
+          setState(() {
+            _errorMessage =
+                'Impossible d’ouvrir la page de paiement Chariow sur cet appareil.';
+          });
+        }
       }
     } on PaymentApiException catch (error) {
       if (!mounted) return;
@@ -218,6 +250,73 @@ class _PaymentScreenState extends State<PaymentScreen> {
         _isInitiatingChariow = false;
         _errorMessage = error.toString();
       });
+    }
+  }
+
+  Future<bool> _openChariowInAppTab(Uri uri) async {
+    final customLauncher = widget.urlLauncher;
+    if (customLauncher != null) {
+      final openedInApp = await customLauncher(
+        uri,
+        LaunchMode.inAppBrowserView,
+      );
+      if (openedInApp) return true;
+      return customLauncher(uri, LaunchMode.externalApplication);
+    }
+
+    try {
+      final openedInApp = await launchUrl(
+        uri,
+        mode: LaunchMode.inAppBrowserView,
+        browserConfiguration: const BrowserConfiguration(showTitle: true),
+      );
+      if (openedInApp) return true;
+    } on PlatformException {
+      // Bascule sur le navigateur externe si Chrome Custom Tabs n'est pas disponible.
+    }
+
+    return launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _verifyChariowPaymentOnReturn() async {
+    final paymentId = _pendingChariowPaymentId;
+    if (paymentId == null || !mounted) return;
+
+    setState(() {
+      _isCheckingChariowStatus = true;
+    });
+
+    try {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        if (!mounted) return;
+        final records = await widget.api.fetchMyPayments();
+        final isPaid = records.any(
+          (item) => item.id == paymentId && item.status == 'paye',
+        );
+        if (isPaid) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Paiement Chariow confirmé ! Vos accès sont mis à jour.',
+              ),
+            ),
+          );
+          Navigator.of(context).pop(true);
+          return;
+        }
+        if (attempt == 0 && widget.chariowRetryDelay > Duration.zero) {
+          await Future<void>.delayed(widget.chariowRetryDelay);
+        }
+      }
+    } catch (_) {
+      // L'utilisateur peut continuer sur l'écran ou réessayer si le réseau est lent.
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isCheckingChariowStatus = false;
+        });
+      }
     }
   }
 
@@ -652,11 +751,38 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 ),
                               ),
                             ],
+                            if (_isCheckingChariowStatus) ...[
+                              const SizedBox(height: 10),
+                              const Row(
+                                key: Key('chariow-checking-banner'),
+                                children: [
+                                  SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Vérification de votre paiement Chariow…',
+                                      style: TextStyle(
+                                        color: EdcColors.primaryBlue,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                             const SizedBox(height: 12),
                             FilledButton.icon(
                               key: const Key('pay-chariow-button'),
                               onPressed:
                                   (_isInitiatingChariow ||
+                                      _isCheckingChariowStatus ||
                                       !amountMeetsChariowMin)
                                   ? null
                                   : _launchChariowPayment,
