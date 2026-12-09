@@ -44,11 +44,21 @@
             </div>
             <div class="grid">
                 @forelse ($formations as $formation)
-                    <article class="card">
-                        <span class="tag">{{ $formation->module?->name ?? 'Formation' }}</span>
-                        <h3>{{ $formation->title }}</h3>
-                        <p class="muted" style="margin:0;">{{ \Illuminate\Support\Str::limit($formation->description, 120) }}</p>
-                        <div class="price">{{ number_format($formation->price, 0, ',', ' ') }} FCFA · {{ $formation->duration }}</div>
+                    @php($imageUrl = $formation->imageUrl())
+                    <article class="card media-card">
+                        <div class="card-media">
+                            @if ($imageUrl)
+                                <img src="{{ $imageUrl }}" alt="{{ $formation->title }}" loading="lazy">
+                            @else
+                                <div class="card-media-placeholder">EDC · Formation</div>
+                            @endif
+                        </div>
+                        <div class="card-body">
+                            <div><span class="tag">{{ $formation->module?->name ?? 'Formation' }}</span></div>
+                            <h3>{{ $formation->title }}</h3>
+                            <p class="muted" style="margin:0;">{{ \Illuminate\Support\Str::limit($formation->description, 120) }}</p>
+                            <div class="price">{{ number_format($formation->price, 0, ',', ' ') }} FCFA · {{ $formation->duration }}</div>
+                        </div>
                     </article>
                 @empty
                     <div class="card muted">Nos formations seront bientôt publiées.</div>
@@ -68,12 +78,22 @@
             </div>
             <div class="grid">
                 @forelse ($services as $service)
-                    <article class="card">
-                        <span class="tag">{{ $service->category?->name ?? 'Service' }}</span>
-                        <h3>{{ $service->title }}</h3>
-                        <p class="muted" style="margin:0;">{{ \Illuminate\Support\Str::limit($service->description, 120) }}</p>
-                        <div class="price">
-                            {{ $service->price ? number_format($service->price, 0, ',', ' ').' FCFA' : 'Sur devis' }}
+                    @php($imageUrl = $service->imageUrl())
+                    <article class="card media-card">
+                        <div class="card-media">
+                            @if ($imageUrl)
+                                <img src="{{ $imageUrl }}" alt="{{ $service->title }}" loading="lazy">
+                            @else
+                                <div class="card-media-placeholder">EDC · Service</div>
+                            @endif
+                        </div>
+                        <div class="card-body">
+                            <div><span class="tag">{{ $service->category?->name ?? 'Service' }}</span></div>
+                            <h3>{{ $service->title }}</h3>
+                            <p class="muted" style="margin:0;">{{ \Illuminate\Support\Str::limit($service->description, 120) }}</p>
+                            <div class="price">
+                                {{ $service->price ? number_format($service->price, 0, ',', ' ').' FCFA' : 'Sur devis' }}
+                            </div>
                         </div>
                     </article>
                 @empty

@@ -79,6 +79,31 @@
             background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 22px;
             box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); min-width: 0;
         }
+        .card.media-card {
+            padding: 0; overflow: hidden; display: flex; flex-direction: column;
+            transition: transform .18s ease, box-shadow .18s ease;
+        }
+        .card.media-card:hover {
+            transform: translateY(-2px); box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+        }
+        .card-media {
+            position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+            background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%);
+            border-bottom: 1px solid var(--border);
+        }
+        .card-media img {
+            width: 100%; height: 100%; object-fit: cover; display: block;
+        }
+        .card-media-placeholder {
+            width: 100%; height: 100%; display: grid; place-items: center;
+            background: linear-gradient(135deg, var(--blue) 0%, var(--deep) 100%);
+            color: rgba(255, 255, 255, .92); font-weight: 800; font-size: .95rem;
+            letter-spacing: .04em; text-transform: uppercase;
+        }
+        .card-body {
+            padding: 18px 20px 20px; display: flex; flex-direction: column; flex: 1;
+        }
+        .card-body .price { margin-top: auto; padding-top: 12px; }
         .card h3 { margin: 8px 0 8px; color: var(--deep); font-size: 1.12rem; }
         .tag {
             display: inline-block; padding: 4px 10px; border-radius: 999px;

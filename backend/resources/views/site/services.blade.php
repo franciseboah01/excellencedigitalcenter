@@ -22,15 +22,25 @@
 
             <div class="grid">
                 @forelse ($services as $service)
-                    <article class="card">
-                        <span class="tag">{{ $service->category?->name ?? 'Service' }}</span>
-                        <h3>{{ $service->title }}</h3>
-                        <p class="muted">{{ $service->description }}</p>
-                        <div class="price">
-                            {{ $service->price ? number_format($service->price, 0, ',', ' ').' FCFA' : 'Sur devis' }}
+                    @php($imageUrl = $service->imageUrl())
+                    <article class="card media-card">
+                        <div class="card-media">
+                            @if ($imageUrl)
+                                <img src="{{ $imageUrl }}" alt="{{ $service->title }}" loading="lazy">
+                            @else
+                                <div class="card-media-placeholder">EDC · Service</div>
+                            @endif
                         </div>
-                        <div style="margin-top:14px;">
-                            <a class="btn" href="{{ route('site.download') }}">Commander dans l’app</a>
+                        <div class="card-body">
+                            <div><span class="tag">{{ $service->category?->name ?? 'Service' }}</span></div>
+                            <h3>{{ $service->title }}</h3>
+                            <p class="muted" style="margin:0;">{{ $service->description }}</p>
+                            <div class="price">
+                                {{ $service->price ? number_format($service->price, 0, ',', ' ').' FCFA' : 'Sur devis' }}
+                            </div>
+                            <div style="margin-top:14px;">
+                                <a class="btn" href="{{ route('site.download') }}">Commander dans l’app</a>
+                            </div>
                         </div>
                     </article>
                 @empty

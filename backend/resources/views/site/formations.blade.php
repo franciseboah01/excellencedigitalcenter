@@ -22,18 +22,28 @@
 
             <div class="grid">
                 @forelse ($formations as $formation)
-                    <article class="card">
-                        <span class="tag">{{ $formation->module?->name ?? 'Formation' }}</span>
-                        <h3>{{ $formation->title }}</h3>
-                        <p class="muted">{{ $formation->description }}</p>
-                        <div class="price">{{ number_format($formation->price, 0, ',', ' ') }} FCFA · {{ $formation->duration }}</div>
-                        @if ($formation->min_payment_amount)
-                            <div class="muted" style="font-size:.85rem;margin-top:4px;">
-                                Paiement en tranches dès {{ number_format($formation->min_payment_amount, 0, ',', ' ') }} FCFA
+                    @php($imageUrl = $formation->imageUrl())
+                    <article class="card media-card">
+                        <div class="card-media">
+                            @if ($imageUrl)
+                                <img src="{{ $imageUrl }}" alt="{{ $formation->title }}" loading="lazy">
+                            @else
+                                <div class="card-media-placeholder">EDC · Formation</div>
+                            @endif
+                        </div>
+                        <div class="card-body">
+                            <div><span class="tag">{{ $formation->module?->name ?? 'Formation' }}</span></div>
+                            <h3>{{ $formation->title }}</h3>
+                            <p class="muted" style="margin:0;">{{ $formation->description }}</p>
+                            <div class="price">{{ number_format($formation->price, 0, ',', ' ') }} FCFA · {{ $formation->duration }}</div>
+                            @if ($formation->min_payment_amount)
+                                <div class="muted" style="font-size:.85rem;margin-top:4px;">
+                                    Paiement en tranches dès {{ number_format($formation->min_payment_amount, 0, ',', ' ') }} FCFA
+                                </div>
+                            @endif
+                            <div style="margin-top:14px;">
+                                <a class="btn" href="{{ route('site.download') }}">S’inscrire dans l’app</a>
                             </div>
-                        @endif
-                        <div style="margin-top:14px;">
-                            <a class="btn" href="{{ route('site.download') }}">S’inscrire dans l’app</a>
                         </div>
                     </article>
                 @empty

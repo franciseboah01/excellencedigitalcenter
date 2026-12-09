@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable([
     'module_id',
@@ -52,6 +53,19 @@ class Formation extends Model
     public function quizzes(): HasMany
     {
         return $this->hasMany(Quiz::class);
+    }
+
+    public function imageUrl(): ?string
+    {
+        if (! is_string($this->image_path) || trim($this->image_path) === '') {
+            return null;
+        }
+
+        $raw = trim($this->image_path);
+
+        return (str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://'))
+            ? $raw
+            : Storage::disk('public')->url($raw);
     }
 
     /**
