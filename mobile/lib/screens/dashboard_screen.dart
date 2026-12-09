@@ -22,6 +22,7 @@ import '../services/video_sessions_api.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_cached_image.dart';
 import '../widgets/edc_loading_widget.dart';
+import '../widgets/in_app_update_dialog.dart';
 import 'certificates_screen.dart';
 import 'course_content_screen.dart';
 import 'edit_profile_screen.dart';
@@ -2115,6 +2116,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     BuildContext? modalContext,
   }) {
     unawaited(_markNotificationAsRead(notif.id));
+
+    if (notif.category == 'update' && url != null) {
+      unawaited(
+        startInAppOrExternalUpdate(
+          context,
+          versionLabel: 'nouvelle',
+          updateUrl: url,
+          barrierDismissible: true,
+        ),
+      );
+      return;
+    }
 
     if (url != null) {
       _openExternalLink(url);

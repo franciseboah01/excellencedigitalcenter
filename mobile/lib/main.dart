@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'config/app_version.dart';
 import 'models/authenticated_user.dart';
@@ -15,6 +14,7 @@ import 'services/push_notifications_service.dart';
 import 'services/token_storage.dart';
 import 'theme/edc_theme.dart';
 import 'widgets/edc_loading_widget.dart';
+import 'widgets/in_app_update_dialog.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -235,10 +235,13 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
           FilledButton(
             onPressed: () async {
               Navigator.of(dialogContext).pop();
-              final uri = Uri.tryParse(updateUrl);
-              if (uri != null) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
+              if (!mounted) return;
+              await startInAppOrExternalUpdate(
+                context,
+                versionLabel: latestVersion,
+                updateUrl: updateUrl,
+                barrierDismissible: true,
+              );
             },
             child: const Text('Mettre à jour'),
           ),

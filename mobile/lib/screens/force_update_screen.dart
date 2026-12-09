@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/edc_theme.dart';
+import '../widgets/in_app_update_dialog.dart';
 
 class ForceUpdateScreen extends StatelessWidget {
   const ForceUpdateScreen({
@@ -13,16 +13,13 @@ class ForceUpdateScreen extends StatelessWidget {
   final String minVersion;
   final String updateUrl;
 
-  Future<void> _openUpdateLink(BuildContext context) async {
-    final uri = Uri.tryParse(updateUrl);
-    if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Impossible d’ouvrir le lien de mise à jour.'),
-        ),
-      );
-    }
+  Future<void> _startUpdate(BuildContext context) async {
+    await startInAppOrExternalUpdate(
+      context,
+      versionLabel: minVersion,
+      updateUrl: updateUrl,
+      barrierDismissible: false,
+    );
   }
 
   @override
@@ -65,7 +62,7 @@ class ForceUpdateScreen extends StatelessWidget {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () => _openUpdateLink(context),
+                        onPressed: () => _startUpdate(context),
                         icon: const Icon(Icons.download_outlined),
                         label: const Text('Mettre à jour maintenant'),
                       ),
