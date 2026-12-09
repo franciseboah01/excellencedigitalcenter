@@ -30,19 +30,15 @@ void main() {
       find.byKey(const Key('password-confirmation-field')),
       findsOneWidget,
     );
-    expect(find.byKey(const Key('read-cgu-tile')), findsOneWidget);
-    expect(find.byKey(const Key('read-privacy-tile')), findsOneWidget);
+    expect(find.byKey(const Key('read-cgu-link')), findsOneWidget);
+    expect(find.byKey(const Key('read-privacy-link')), findsOneWidget);
+    expect(find.byKey(const Key('read-cgu-tile')), findsNothing);
+    expect(find.byKey(const Key('read-privacy-tile')), findsNothing);
   });
 
   testWidgets(
-    'registration requires reading both CGU and privacy policy to unlock checkbox',
+    'registration has inline clickable CGU/privacy links and freely checkable consent checkbox',
     (tester) async {
-      // Utiliser une taille mobile réaliste pour garantir le défilement des textes légaux
-      tester.view.physicalSize = const Size(390, 680);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
       await tester.pumpWidget(const MainApp());
       await tester.pumpAndSettle();
 
@@ -50,32 +46,23 @@ void main() {
       await tester.tap(find.byKey(const Key('auth-mode-toggle')));
       await tester.pumpAndSettle();
 
-      // Saisir un nom pour vérifier qu'il est conservé pendant la lecture des documents
+      // Saisir un nom pour vérifier qu'il est conservé pendant la consultation des documents
       await tester.enterText(
         find.byKey(const Key('name-field')),
         'Amina Traoré',
       );
 
-      // Tenter de cocher la case avant lecture : elle doit rester décochée
+      // La case peut être cochée directement sans blocage préalable
       final checkboxFinder = find.byKey(const Key('accept-terms-checkbox'));
       await tester.ensureVisible(checkboxFinder);
       await tester.tap(checkboxFinder);
       await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<CheckboxListTile>(checkboxFinder).value,
-        isFalse,
-      );
-      expect(
-        find.text(
-          'Veuillez d’abord lire les CGU et la Politique de confidentialité ci-dessus.',
-        ),
-        findsOneWidget,
-      );
+      expect(tester.widget<Checkbox>(checkboxFinder).value, isTrue);
 
-      // Lire les CGU : bouton désactivé tant qu'on n'a pas défilé jusqu'en bas
-      await tester.ensureVisible(find.byKey(const Key('read-cgu-tile')));
-      await tester.tap(find.byKey(const Key('read-cgu-tile')));
+      // Le lien inline CGU ouvre l'écran des CGU dans l'app
+      await tester.ensureVisible(find.byKey(const Key('read-cgu-link')));
+      await tester.tap(find.byKey(const Key('read-cgu-link')));
       await tester.pumpAndSettle();
 
       final confirmBtnFinder = find.byKey(
@@ -84,61 +71,22 @@ void main() {
       expect(confirmBtnFinder, findsOneWidget);
       expect(
         tester.widget<ElevatedButton>(confirmBtnFinder).onPressed,
-        isNull,
-      );
-
-      // Scroller jusqu'en bas du document
-      for (var i = 0; i < 4; i++) {
-        await tester.drag(
-          find.byKey(const Key('legal-document-scroll')),
-          const Offset(0, -1000),
-        );
-        await tester.pumpAndSettle();
-      }
-
-      expect(
-        tester.widget<ElevatedButton>(confirmBtnFinder).onPressed,
         isNotNull,
       );
       await tester.tap(confirmBtnFinder);
       await tester.pumpAndSettle();
 
-      // CGU marquées "✓ Lu", mais Politique encore "À lire" => case toujours verrouillée
-      expect(find.text('✓ Lu'), findsOneWidget);
-      expect(find.text('À lire'), findsOneWidget);
-
-      // Lire la Politique de confidentialité
-      await tester.ensureVisible(find.byKey(const Key('read-privacy-tile')));
-      await tester.tap(find.byKey(const Key('read-privacy-tile')));
+      // Le lien inline Politique de confidentialité ouvre aussi le document et conserve le formulaire
+      await tester.ensureVisible(find.byKey(const Key('read-privacy-link')));
+      await tester.tap(find.byKey(const Key('read-privacy-link')));
       await tester.pumpAndSettle();
 
-      expect(
-        tester.widget<ElevatedButton>(confirmBtnFinder).onPressed,
-        isNull,
-      );
-      for (var i = 0; i < 4; i++) {
-        await tester.drag(
-          find.byKey(const Key('legal-document-scroll')),
-          const Offset(0, -1000),
-        );
-        await tester.pumpAndSettle();
-      }
-
+      expect(confirmBtnFinder, findsOneWidget);
       await tester.tap(confirmBtnFinder);
       await tester.pumpAndSettle();
 
-      // Les 2 documents sont lus : le nom saisi est intact et la case se coche
-      expect(find.text('✓ Lu'), findsNWidgets(2));
       expect(find.text('Amina Traoré'), findsOneWidget);
-
-      await tester.ensureVisible(checkboxFinder);
-      await tester.tap(checkboxFinder);
-      await tester.pumpAndSettle();
-
-      expect(
-        tester.widget<CheckboxListTile>(checkboxFinder).value,
-        isTrue,
-      );
+      expect(tester.widget<Checkbox>(checkboxFinder).value, isTrue);
     },
   );
 }

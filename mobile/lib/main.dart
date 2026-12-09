@@ -54,8 +54,6 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
   AuthenticatedUser? _user;
   String? _errorMessage;
   bool _isRegistering = false;
-  bool _hasReadCgu = false;
-  bool _hasReadPrivacy = false;
   bool _acceptedTerms = false;
   LegalBundle? _legalBundle;
   bool _isLoading = true;
@@ -134,13 +132,6 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_isRegistering && (!_hasReadCgu || !_hasReadPrivacy)) {
-      setState(() {
-        _errorMessage =
-            'Veuillez d’abord lire les CGU et la Politique de confidentialité ci-dessus.';
-      });
-      return;
-    }
     if (_isRegistering && !_acceptedTerms) {
       setState(() {
         _errorMessage =
@@ -280,43 +271,16 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
     final document = type == LegalDocumentType.cgu
         ? bundle.cgu
         : bundle.privacy;
-    final alreadyRead = type == LegalDocumentType.cgu
-        ? _hasReadCgu
-        : _hasReadPrivacy;
 
-    final confirmed = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => LegalDocumentScreen(
-          document: document,
-          alreadyRead: alreadyRead,
-        ),
+        builder: (_) =>
+            LegalDocumentScreen(document: document, alreadyRead: true),
       ),
     );
-
-    if (!mounted || confirmed != true) return;
-    setState(() {
-      if (type == LegalDocumentType.cgu) {
-        _hasReadCgu = true;
-      } else {
-        _hasReadPrivacy = true;
-      }
-      if (_hasReadCgu && _hasReadPrivacy) {
-        _errorMessage = null;
-      }
-    });
   }
 
   void _onTermsCheckboxChanged(bool? value) {
-    if (!_hasReadCgu || !_hasReadPrivacy) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Veuillez d’abord lire les CGU et la Politique de confidentialité ci-dessus.',
-          ),
-        ),
-      );
-      return;
-    }
     setState(() {
       _acceptedTerms = value ?? false;
       if (_acceptedTerms) {
@@ -587,67 +551,92 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
                                 },
                                 onFieldSubmitted: (_) => _submit(),
                               ),
-                              const SizedBox(height: 14),
-                              const Text(
-                                'Documents à lire avant inscription :',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: EdcColors.deepBlue,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              _LegalReadTile(
-                                key: const Key('read-cgu-tile'),
-                                icon: Icons.description_outlined,
-                                title: 'Conditions Générales d’Utilisation (CGU)',
-                                isRead: _hasReadCgu,
-                                onTap: _isSubmitting
-                                    ? null
-                                    : () => _openLegalDocument(
-                                        LegalDocumentType.cgu,
-                                      ),
-                              ),
-                              const SizedBox(height: 8),
-                              _LegalReadTile(
-                                key: const Key('read-privacy-tile'),
-                                icon: Icons.privacy_tip_outlined,
-                                title: 'Politique de confidentialité',
-                                isRead: _hasReadPrivacy,
-                                onTap: _isSubmitting
-                                    ? null
-                                    : () => _openLegalDocument(
-                                        LegalDocumentType.privacy,
-                                      ),
-                              ),
-                              const SizedBox(height: 6),
-                              CheckboxListTile(
-                                key: const Key('accept-terms-checkbox'),
-                                value: _acceptedTerms,
-                                contentPadding: EdgeInsets.zero,
-                                controlAffinity:
-                                    ListTileControlAffinity.leading,
-                                onChanged: _isSubmitting
-                                    ? null
-                                    : _onTermsCheckboxChanged,
-                                title: Text(
-                                  'J’accepte les CGU et la politique de confidentialité d’EDC',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: (_hasReadCgu && _hasReadPrivacy)
-                                        ? EdcColors.textPrimary
-                                        : EdcColors.textMuted,
+                              const SizedBox(height: 12),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Checkbox(
+                                    key: const Key('accept-terms-checkbox'),
+                                    value: _acceptedTerms,
+                                    onChanged: _isSubmitting
+                                        ? null
+                                        : _onTermsCheckboxChanged,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    visualDensity: VisualDensity.compact,
                                   ),
-                                ),
-                                subtitle: (_hasReadCgu && _hasReadPrivacy)
-                                    ? null
-                                    : const Text(
-                                        'Lisez les 2 documents ci-dessus pour déverrouiller cette case.',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: EdcColors.textMuted,
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text.rich(
+                                      TextSpan(
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: EdcColors.textPrimary,
+                                          height: 1.4,
                                         ),
+                                        children: [
+                                          const TextSpan(
+                                            text: 'J’accepte les ',
+                                          ),
+                                          WidgetSpan(
+                                            alignment:
+                                                PlaceholderAlignment.baseline,
+                                            baseline: TextBaseline.alphabetic,
+                                            child: GestureDetector(
+                                              key: const Key('read-cgu-link'),
+                                              onTap: _isSubmitting
+                                                  ? null
+                                                  : () => _openLegalDocument(
+                                                      LegalDocumentType.cgu,
+                                                    ),
+                                              child: const Text(
+                                                'CGU',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  color: EdcColors.primaryBlue,
+                                                  fontWeight: FontWeight.w700,
+                                                  decoration:
+                                                      TextDecoration.underline,
+                                                  decorationColor:
+                                                      EdcColors.primaryBlue,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const TextSpan(text: ' et la '),
+                                          WidgetSpan(
+                                            alignment:
+                                                PlaceholderAlignment.baseline,
+                                            baseline: TextBaseline.alphabetic,
+                                            child: GestureDetector(
+                                              key: const Key(
+                                                'read-privacy-link',
+                                              ),
+                                              onTap: _isSubmitting
+                                                  ? null
+                                                  : () => _openLegalDocument(
+                                                      LegalDocumentType.privacy,
+                                                    ),
+                                              child: const Text(
+                                                'politique de confidentialité',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  color: EdcColors.primaryBlue,
+                                                  fontWeight: FontWeight.w700,
+                                                  decoration:
+                                                      TextDecoration.underline,
+                                                  decorationColor:
+                                                      EdcColors.primaryBlue,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const TextSpan(text: ' d’EDC'),
+                                        ],
                                       ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                             if (!_isRegistering) ...[
@@ -719,77 +708,6 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LegalReadTile extends StatelessWidget {
-  const _LegalReadTile({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.isRead,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final bool isRead;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final badgeColor = isRead ? EdcColors.success : EdcColors.primaryBlue;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: isRead
-              ? EdcColors.success.withValues(alpha: 0.06)
-              : EdcColors.primaryBlue.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isRead
-                ? EdcColors.success.withValues(alpha: 0.35)
-                : EdcColors.primaryBlue.withValues(alpha: 0.22),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: badgeColor),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: EdcColors.deepBlue,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                isRead ? '✓ Lu' : 'À lire',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: badgeColor,
                 ),
               ),
             ),
