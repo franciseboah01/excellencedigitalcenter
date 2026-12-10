@@ -104,6 +104,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
             _refreshActivitySilently();
           };
+      PushNotificationsService.instance.onNotificationOpened = (_) {
+        if (!mounted) return;
+        unawaited(_refreshActivitySilently());
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _openNewsAndNotifications(initialSubTab: 1);
+        });
+      };
+      PushNotificationsService.instance.consumePendingNotificationOpen();
       unawaited(PushNotificationsService.instance.syncDeviceToken());
       _refreshTimer = Timer.periodic(
         const Duration(seconds: 30),
@@ -115,6 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void dispose() {
     PushNotificationsService.instance.onForegroundNotification = null;
+    PushNotificationsService.instance.onNotificationOpened = null;
     _refreshTimer?.cancel();
     _chatModalRefresh = null;
     _chatScrollController.dispose();

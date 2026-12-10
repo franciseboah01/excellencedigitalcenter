@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import 'token_storage.dart';
@@ -26,12 +27,22 @@ class PushNotificationsService {
 
   static final PushNotificationsService instance = PushNotificationsService._();
 
+  static const _cachedTokenPrefsKey = 'edc_device_push_identifier';
+  static const _tokenBoundPrefsKey = 'edc_device_push_bound';
+
   bool _firebaseReady = false;
   bool _listenersAttached = false;
+  String? _cachedDeviceToken;
+  bool _hasPendingNotificationOpen = false;
+  String? _pendingNotificationCategory;
+
   StreamSubscription<String>? _tokenRefreshSubscription;
+  StreamSubscription<String>? _unregisteredSubscription;
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  StreamSubscription<RemoteMessage>? _openedAppSubscription;
 
   void Function(String title, String body)? onForegroundNotification;
+  void Function(String? category)? onNotificationOpened;
 
   Future<void> initializeFirebase() async {
     if (_firebaseReady || kIsWeb) return;
@@ -50,13 +61,23 @@ class PushNotificationsService {
     TokenStorage? tokenStorage,
     http.Client? client,
   }) async {
+    final storage = tokenStorage ?? TokenStorage();
+    final httpClient = client ?? http.Client();
+
+    // Re-sync immédiatement le dernier identifiant connu (changement de compte / relance).
+    final cachedToken = await _loadCachedDeviceToken();
+    if (cachedToken != null && cachedToken.isNotEmpty) {
+      await registerTokenWithBackend(
+        cachedToken,
+        tokenStorage: storage,
+        client: httpClient,
+      );
+    }
+
     if (!_firebaseReady) {
       await initializeFirebase();
     }
     if (!_firebaseReady) return;
-
-    final storage = tokenStorage ?? TokenStorage();
-    final httpClient = client ?? http.Client();
 
     try {
       final messaging = FirebaseMessaging.instance;
@@ -66,37 +87,102 @@ class PushNotificationsService {
         _listenersAttached = true;
         _tokenRefreshSubscription = messaging.onRegistered.listen((newToken) {
           if (newToken.isNotEmpty) {
-            _sendTokenToBackend(newToken, storage, httpClient);
+            unawaited(
+              registerTokenWithBackend(
+                newToken,
+                tokenStorage: storage,
+                client: httpClient,
+              ),
+            );
           }
         });
-        _foregroundSubscription = FirebaseMessaging.onMessage.listen((message) {
-          final title = message.notification?.title ?? 'Notification EDC';
-          final body = message.notification?.body ?? '';
-          if (body.isNotEmpty) {
-            onForegroundNotification?.call(title, body);
-          }
+        _unregisteredSubscription = messaging.onUnregistered.listen((_) {
+          unawaited(_clearCachedDeviceToken());
         });
+        _foregroundSubscription = FirebaseMessaging.onMessage.listen(
+          handleForegroundMessage,
+        );
+        _openedAppSubscription = FirebaseMessaging.onMessageOpenedApp.listen(
+          handleOpenedMessage,
+        );
+
+        final initialMessage = await messaging.getInitialMessage();
+        if (initialMessage != null) {
+          handleOpenedMessage(initialMessage);
+        }
       }
 
       await messaging.register();
-    } catch (_) {
-      // Never block app UX if Firebase/Play Services is unavailable on device.
+    } catch (error) {
+      debugPrint('PushNotificationsService.syncDeviceToken error: $error');
     }
   }
 
-  Future<void> _sendTokenToBackend(
-    String fcmToken,
-    TokenStorage storage,
-    http.Client client,
-  ) async {
-    final authToken = await storage.read();
-    if (authToken == null || authToken.isEmpty) return;
+  /// Traite un message FCM reçu lorsque l'application est au premier plan.
+  void handleForegroundMessage(RemoteMessage message) {
+    final title = message.notification?.title ?? 'Notification EDC';
+    final body = message.notification?.body ?? '';
+    if (body.isNotEmpty) {
+      onForegroundNotification?.call(title, body);
+    }
+  }
 
+  /// Traite l'ouverture de l'application suite au clic sur une notification push.
+  void handleOpenedMessage(RemoteMessage message) {
+    final rawCategory = message.data['category'];
+    final category = rawCategory is String && rawCategory.isNotEmpty
+        ? rawCategory
+        : null;
+    notifyNotificationOpened(category);
+  }
+
+  /// Déclenche le callback d'ouverture de notification ou le met en file d'attente
+  /// si l'écran principal n'est pas encore monté (lancement à froid).
+  void notifyNotificationOpened(String? category) {
+    final handler = onNotificationOpened;
+    if (handler != null) {
+      _hasPendingNotificationOpen = false;
+      _pendingNotificationCategory = null;
+      handler(category);
+      return;
+    }
+
+    _hasPendingNotificationOpen = true;
+    _pendingNotificationCategory = category;
+  }
+
+  /// Consomme une éventuelle notification en attente après le montage du Dashboard.
+  void consumePendingNotificationOpen() {
+    if (!_hasPendingNotificationOpen) return;
+    final handler = onNotificationOpened;
+    if (handler == null) return;
+    final category = _pendingNotificationCategory;
+    _hasPendingNotificationOpen = false;
+    _pendingNotificationCategory = null;
+    handler(category);
+  }
+
+  /// Enregistre l'identifiant d'appareil (FID ou jeton FCM) auprès de l'API EDC.
+  Future<bool> registerTokenWithBackend(
+    String fcmToken, {
+    TokenStorage? tokenStorage,
+    http.Client? client,
+  }) async {
+    final trimmed = fcmToken.trim();
+    if (trimmed.isEmpty) return false;
+
+    await _saveCachedDeviceToken(trimmed);
+
+    final storage = tokenStorage ?? TokenStorage();
+    final authToken = await storage.read();
+    if (authToken == null || authToken.isEmpty) return false;
+
+    final httpClient = client ?? http.Client();
     final platform = !kIsWeb && Platform.isIOS ? 'ios' : 'android';
     final uri = Uri.parse('${ApiConfig.baseUrl}/device-tokens');
 
     try {
-      await client
+      final response = await httpClient
           .post(
             uri,
             headers: {
@@ -104,17 +190,135 @@ class PushNotificationsService {
               'Content-Type': 'application/json',
               'Authorization': 'Bearer $authToken',
             },
-            body: jsonEncode({'token': fcmToken, 'platform': platform}),
+            body: jsonEncode({'token': trimmed, 'platform': platform}),
           )
           .timeout(const Duration(seconds: 12));
-    } catch (_) {
-      // Silently ignore network errors; token will sync on next app launch.
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await _setTokenBound(true);
+        return true;
+      }
+
+      debugPrint(
+        'PushNotificationsService: register failed (${response.statusCode})',
+      );
+      return false;
+    } catch (error) {
+      debugPrint('PushNotificationsService: register network error ($error)');
+      return false;
     }
+  }
+
+  /// Dissocie l'appareil du compte utilisateur côté serveur lors de la déconnexion.
+  Future<void> unregisterDeviceToken({
+    TokenStorage? tokenStorage,
+    http.Client? client,
+  }) async {
+    final isBound = await _isTokenBound();
+    final deviceToken = await _loadCachedDeviceToken();
+    if (!isBound || deviceToken == null || deviceToken.isEmpty) {
+      return;
+    }
+
+    final storage = tokenStorage ?? TokenStorage();
+    final authToken = await storage.read();
+    if (authToken == null || authToken.isEmpty) {
+      await _setTokenBound(false);
+      return;
+    }
+
+    final httpClient = client ?? http.Client();
+    final uri = Uri.parse('${ApiConfig.baseUrl}/device-tokens');
+
+    try {
+      await httpClient
+          .delete(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $authToken',
+            },
+            body: jsonEncode({'token': deviceToken}),
+          )
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // Ne jamais bloquer la déconnexion en cas d'erreur réseau.
+    } finally {
+      await _setTokenBound(false);
+    }
+  }
+
+  Future<String?> _loadCachedDeviceToken() async {
+    if (_cachedDeviceToken != null && _cachedDeviceToken!.isNotEmpty) {
+      return _cachedDeviceToken;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getString(_cachedTokenPrefsKey);
+      if (stored != null && stored.isNotEmpty) {
+        _cachedDeviceToken = stored;
+        return stored;
+      }
+    } catch (_) {
+      // Ignore storage failures.
+    }
+    return null;
+  }
+
+  Future<void> _saveCachedDeviceToken(String token) async {
+    _cachedDeviceToken = token;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cachedTokenPrefsKey, token);
+    } catch (_) {
+      // Ignore storage failures.
+    }
+  }
+
+  Future<void> _clearCachedDeviceToken() async {
+    _cachedDeviceToken = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_cachedTokenPrefsKey);
+      await prefs.setBool(_tokenBoundPrefsKey, false);
+    } catch (_) {
+      // Ignore storage failures.
+    }
+  }
+
+  Future<bool> _isTokenBound() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_tokenBoundPrefsKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _setTokenBound(bool bound) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_tokenBoundPrefsKey, bound);
+    } catch (_) {
+      // Ignore storage failures.
+    }
+  }
+
+  @visibleForTesting
+  void resetForTesting() {
+    _cachedDeviceToken = null;
+    _hasPendingNotificationOpen = false;
+    _pendingNotificationCategory = null;
+    onForegroundNotification = null;
+    onNotificationOpened = null;
   }
 
   Future<void> dispose() async {
     await _tokenRefreshSubscription?.cancel();
+    await _unregisteredSubscription?.cancel();
     await _foregroundSubscription?.cancel();
+    await _openedAppSubscription?.cancel();
     _listenersAttached = false;
   }
 }

@@ -98,6 +98,19 @@ class NotificationDispatcher
     }
 
     /**
+     * Détermine si l'identifiant enregistré est un ancien jeton FCM (`token`)
+     * ou un Firebase Installation ID (`fid`, introduit avec firebase_messaging 17+).
+     */
+    public static function resolveFcmTargetField(string $identifier): string
+    {
+        if (str_contains($identifier, ':') || strlen($identifier) > 64) {
+            return 'token';
+        }
+
+        return 'fid';
+    }
+
+    /**
      * Envoi Firebase Cloud Messaging (HTTP v1) lorsqu'un compte de service Firebase est configuré.
      *
      * @param  list<string>  $tokens
@@ -117,6 +130,10 @@ class NotificationDispatcher
             $raw = file_get_contents($credentialsPath);
             $credentials = is_string($raw) ? json_decode($raw, true) : null;
             if (! is_array($credentials) || empty($credentials['project_id']) || empty($credentials['client_email']) || empty($credentials['private_key'])) {
+                Log::warning('FCM credentials file is invalid or incomplete.', [
+                    'path' => $credentialsPath,
+                ]);
+
                 return;
             }
 
@@ -127,11 +144,12 @@ class NotificationDispatcher
 
             $endpoint = "https://fcm.googleapis.com/v1/projects/{$credentials['project_id']}/messages:send";
             foreach ($tokens as $token) {
+                $targetField = self::resolveFcmTargetField($token);
                 $response = Http::withToken($accessToken)
                     ->timeout(10)
                     ->post($endpoint, [
                         'message' => [
-                            'token' => $token,
+                            $targetField => $token,
                             'notification' => [
                                 'title' => $title,
                                 'body' => $body,
@@ -149,9 +167,23 @@ class NotificationDispatcher
                         ],
                     ]);
 
-                // Remove invalid/unregistered FCM tokens automatically
-                if ($response->status() === 404 || str_contains($response->body(), 'UNREGISTERED')) {
-                    DeviceToken::query()->where('token', $token)->delete();
+                if (! $response->successful()) {
+                    $responseBody = $response->body();
+                    $errorStatus = (string) ($response->json('error.status') ?? '');
+                    $errorMessage = (string) ($response->json('error.message') ?? '');
+
+                    Log::warning('FCM message send failed.', [
+                        'http_status' => $response->status(),
+                        'target_field' => $targetField,
+                        'token_suffix' => substr($token, -6),
+                        'fcm_status' => $errorStatus,
+                        'fcm_message' => $errorMessage !== '' ? $errorMessage : mb_substr($responseBody, 0, 200),
+                    ]);
+
+                    // Remove invalid/unregistered FCM tokens or FIDs automatically
+                    if ($response->status() === 404 || str_contains($responseBody, 'UNREGISTERED')) {
+                        DeviceToken::query()->where('token', $token)->delete();
+                    }
                 }
             }
         } catch (\Throwable $exception) {
@@ -179,6 +211,8 @@ class NotificationDispatcher
         $signature = '';
         $signed = openssl_sign("{$header}.{$claims}", $signature, (string) $credentials['private_key'], OPENSSL_ALGO_SHA256);
         if (! $signed) {
+            Log::warning('FCM JWT signing failed with Firebase service account private key.');
+
             return null;
         }
 
@@ -192,6 +226,11 @@ class NotificationDispatcher
             ]);
 
         if (! $response->successful()) {
+            Log::warning('FCM Google OAuth2 token exchange failed.', [
+                'http_status' => $response->status(),
+                'body' => mb_substr($response->body(), 0, 200),
+            ]);
+
             return null;
         }
 

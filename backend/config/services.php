@@ -36,7 +36,7 @@ return [
     ],
 
     'firebase' => [
-        'credentials_path' => env('FIREBASE_CREDENTIALS_PATH', ''),
+        'credentials_path' => env('FIREBASE_CREDENTIALS_PATH') ?: env('FIREBASE_CREDENTIALS', ''),
     ],
 
     'chariow' => [

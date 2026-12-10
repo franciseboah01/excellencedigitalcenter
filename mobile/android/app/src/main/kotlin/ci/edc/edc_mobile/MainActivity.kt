@@ -1,8 +1,11 @@
 package ci.edc.edc_mobile
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -13,6 +16,32 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     companion object {
         private const val UPDATER_CHANNEL = "ci.edc.edc_mobile/app_updater"
+        private const val NOTIFICATION_CHANNEL_ID = "edc_notifications"
+        private const val NOTIFICATION_CHANNEL_NAME = "Notifications EDC"
+        private const val NOTIFICATION_CHANNEL_DESC =
+            "Alertes EDC : formations, paiements, services, certificats et mises à jour."
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        createEdcNotificationChannel()
+    }
+
+    private fun createEdcNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return
+        }
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            NOTIFICATION_CHANNEL_ID,
+            NOTIFICATION_CHANNEL_NAME,
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = NOTIFICATION_CHANNEL_DESC
+            enableVibration(true)
+            setShowBadge(true)
+        }
+        manager.createNotificationChannel(channel)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

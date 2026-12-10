@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../models/authenticated_user.dart';
 import '../models/legal_document.dart';
+import 'push_notifications_service.dart';
 import 'token_storage.dart';
 
 class ApiException implements Exception {
@@ -270,6 +271,10 @@ class AuthApi {
     }
 
     try {
+      await PushNotificationsService.instance.unregisterDeviceToken(
+        tokenStorage: _tokenStorage,
+        client: _client,
+      );
       await _request('POST', '/auth/logout', token: token);
     } finally {
       await _tokenStorage.clear();

@@ -94,6 +94,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/messages', [MessageController::class, 'store']);
             Route::post('/messages/read', [MessageController::class, 'markRead']);
             Route::post('/device-tokens', [NotificationController::class, 'registerDeviceToken']);
+            Route::delete('/device-tokens', [NotificationController::class, 'unregisterDeviceToken']);
             Route::get('/demandes', [ServiceRequestController::class, 'index']);
             Route::post('/demandes', [ServiceRequestController::class, 'store'])
                 ->middleware(['throttle:daily-service-requests', 'idempotent']);

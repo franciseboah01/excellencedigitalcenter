@@ -58,7 +58,7 @@ CHARIOW_BASE_URL=https://api.chariow.com/v1
 MAIL_MAILER=smtp
 MAIL_HOST=in-v3.mailjet.com
 MAIL_PORT=587
-FIREBASE_CREDENTIALS=/home/excellencedc/www/edc/backend/storage/app/firebase-admin.json
+FIREBASE_CREDENTIALS_PATH=/home/excellencedc/www/edc/backend/storage/app/firebase-admin.json
 ```
 
 Permissions recommandées sur le serveur :

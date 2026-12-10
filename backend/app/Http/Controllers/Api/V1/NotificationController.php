@@ -59,4 +59,18 @@ class NotificationController extends Controller
 
         return response()->json(['status' => 'ok'], 201);
     }
+
+    public function unregisterDeviceToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'max:255'],
+        ]);
+
+        DeviceToken::query()
+            ->where('user_id', $request->user()->id)
+            ->where('token', $validated['token'])
+            ->delete();
+
+        return response()->json(['status' => 'ok']);
+    }
 }
