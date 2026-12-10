@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:edc_mobile/config/app_version.dart';
 import 'package:edc_mobile/services/in_app_updater.dart';
 import 'package:edc_mobile/widgets/in_app_update_dialog.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +36,31 @@ class _FakeInAppUpdater extends InAppUpdater {
 }
 
 void main() {
+  test('AppVersion.extractVersion and isAlreadyInstalled detect up-to-date notifications', () {
+    expect(
+      AppVersion.extractVersion('Mise à jour EDC v1.1.9 disponible'),
+      '1.1.9',
+    );
+    expect(
+      AppVersion.extractVersion('Version 1.2.0 disponible : nouveautés'),
+      '1.2.0',
+    );
+    expect(AppVersion.extractVersion('Aucune version ici'), isNull);
+
+    expect(
+      AppVersion.isAlreadyInstalled('1.1.9', currentVersion: '1.1.9'),
+      isTrue,
+    );
+    expect(
+      AppVersion.isAlreadyInstalled('1.1.8', currentVersion: '1.1.9'),
+      isTrue,
+    );
+    expect(
+      AppVersion.isAlreadyInstalled('1.2.0', currentVersion: '1.1.9'),
+      isFalse,
+    );
+  });
+
   test('InAppUpdater.resolveApkUri resolves direct HTTPS .apk and /telecharger', () {
     expect(
       InAppUpdater.resolveApkUri(

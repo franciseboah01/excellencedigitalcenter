@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config/app_version.dart';
 import '../models/authenticated_user.dart';
 import '../models/catalog_item.dart';
 import '../models/contact_info.dart';
@@ -227,11 +228,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  bool _isUpdateNotificationAlreadyInstalled(ClientNotificationItem notif) {
+    if (notif.category != 'update') return false;
+    final version = AppVersion.extractVersion('${notif.title} ${notif.body}');
+    return version != null && AppVersion.isAlreadyInstalled(version);
+  }
+
   int get _unreadAnnouncementsCount =>
       _announcements.where((a) => a.id > _lastSeenAnnouncementId).length;
 
-  int get _unreadNotificationsCount =>
-      _notifications.where((n) => !_readNotificationIds.contains(n.id)).length;
+  int get _unreadNotificationsCount => _notifications
+      .where(
+        (n) =>
+            !_readNotificationIds.contains(n.id) &&
+            !_isUpdateNotificationAlreadyInstalled(n),
+      )
+      .length;
 
   int get _unreadMessagesCount => _messages
       .where((m) => m.isFromAdmin && m.id > _lastSeenMessageId)
@@ -1729,7 +1741,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Builder(
             builder: (context) {
               final url = _extractUrl(notif.actionUrl, notif.body);
-              final isUnread = !_readNotificationIds.contains(notif.id);
+              final isUpdateInstalled =
+                  _isUpdateNotificationAlreadyInstalled(notif);
+              final isUnread =
+                  !_readNotificationIds.contains(notif.id) &&
+                  !isUpdateInstalled;
               return Card(
                 key: Key('notification-card-${notif.id}'),
                 color: isUnread ? const Color(0xFFEFF6FF) : Colors.white,
@@ -1828,7 +1844,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   height: 1.4,
                                 ),
                               ),
-                              if (url != null) ...[
+                              if (isUpdateInstalled) ...[
+                                const SizedBox(height: 8),
+                                Container(
+                                  key: Key(
+                                    'notification-update-installed-${notif.id}',
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: EdcColors.success.withValues(
+                                      alpha: 0.12,
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 14,
+                                        color: EdcColors.success,
+                                      ),
+                                      SizedBox(width: 5),
+                                      Text(
+                                        'Déjà installée (v${AppVersion.current})',
+                                        style: TextStyle(
+                                          color: Color(0xFF047857),
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ] else if (notif.category == 'update' &&
+                                  url != null) ...[
+                                const SizedBox(height: 8),
+                                const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.system_update_rounded,
+                                      size: 15,
+                                      color: EdcColors.primaryBlue,
+                                    ),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      'Installer la mise à jour',
+                                      style: TextStyle(
+                                        color: EdcColors.primaryBlue,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ] else if (url != null) ...[
                                 const SizedBox(height: 8),
                                 const Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -2118,14 +2192,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     unawaited(_markNotificationAsRead(notif.id));
 
     if (notif.category == 'update' && url != null) {
-      unawaited(
-        startInAppOrExternalUpdate(
-          context,
-          versionLabel: 'nouvelle',
-          updateUrl: url,
-          barrierDismissible: true,
-        ),
-      );
+      unawaited(_handleUpdateNotificationTap(notif, url));
       return;
     }
 
@@ -2182,6 +2249,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _handleUpdateNotificationTap(
+    ClientNotificationItem notif,
+    String fallbackUrl,
+  ) async {
+    final policy = await AuthApi().fetchVersionPolicy();
+    if (!mounted) return;
+
+    final notifVersion = AppVersion.extractVersion(
+      '${notif.title} ${notif.body}',
+    );
+    final latestVersion = policy?.latestAppVersion ?? notifVersion;
+    final effectiveUrl =
+        (policy != null && policy.updateUrl.trim().isNotEmpty)
+        ? policy.updateUrl.trim()
+        : fallbackUrl;
+
+    if (latestVersion != null && AppVersion.isAlreadyInstalled(latestVersion)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Votre application EDC est déjà à jour (v${AppVersion.current}).',
+          ),
+        ),
+      );
+      return;
+    }
+
+    await startInAppOrExternalUpdate(
+      context,
+      versionLabel: latestVersion ?? 'nouvelle',
+      updateUrl: effectiveUrl,
+      barrierDismissible: true,
+    );
+  }
+
   IconData _notificationIcon(String category) {
     return switch (category) {
       'formation' => Icons.school_rounded,
@@ -2189,6 +2291,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'inscription' => Icons.check_circle_rounded,
       'demande' => Icons.receipt_long_rounded,
       'paiement' => Icons.payments_rounded,
+      'update' => Icons.system_update_rounded,
       'annonce' => Icons.campaign_rounded,
       'message' => Icons.forum_rounded,
       _ => Icons.notifications_rounded,
@@ -2201,6 +2304,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'service' => const Color(0xFFD97706),
       'inscription' => const Color(0xFF059669),
       'paiement' => EdcColors.success,
+      'update' => EdcColors.primaryBlue,
       'demande' => EdcColors.brightBlue,
       'annonce' => const Color(0xFF7C3AED),
       'message' => const Color(0xFF0284C7),
