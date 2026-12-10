@@ -38,7 +38,7 @@ class ChariowPaymentController extends Controller
         $paymentSettings = AppSetting::paymentSettings();
         if (! $paymentSettings['chariow_enabled']) {
             return response()->json([
-                'message' => 'Le paiement en ligne Chariow n’est pas activé actuellement.',
+                'message' => 'Le paiement en ligne n’est pas activé actuellement.',
             ], 422);
         }
 
@@ -154,7 +154,7 @@ class ChariowPaymentController extends Controller
             $providerLabel = $paymentSettings['provider_name'] ?: 'Wave';
 
             return response()->json([
-                'message' => "Le paiement Chariow est disponible à partir de {$chariowMinAmount} FCFA. Utilisez {$providerLabel} pour ce montant.",
+                'message' => "Le paiement en ligne est disponible à partir de {$chariowMinAmount} FCFA. Utilisez {$providerLabel} pour ce montant.",
             ], 422);
         }
 
@@ -211,7 +211,7 @@ class ChariowPaymentController extends Controller
 
             if ($checkout['checkout_url'] === null) {
                 return response()->json([
-                    'message' => 'Chariow n’a pas renvoyé de lien de paiement pour ce produit.',
+                    'message' => 'Le lien de paiement en ligne n’a pas pu être généré pour ce produit.',
                 ], 502);
             }
 
@@ -229,7 +229,7 @@ class ChariowPaymentController extends Controller
         // Mode Prix libre (paiement partiel ou service) via l'URL du produit Chariow Prix libre
         if ($flexibleUrl === null) {
             return response()->json([
-                'message' => 'Le paiement partiel Chariow (prix libre) n’est pas encore configuré par l’administrateur.',
+                'message' => 'Le paiement partiel en ligne n’est pas encore configuré par l’administrateur.',
             ], 422);
         }
 
@@ -324,8 +324,8 @@ class ChariowPaymentController extends Controller
                 $finalType = $this->computePaymentType($payment, $finalAmount);
                 $overpaymentAmount = $this->computeOverpaymentAmount($payment, $finalAmount);
                 $adminNote = $overpaymentAmount > 0
-                    ? "Validé automatiquement via Chariow Pulse — Trop-perçu de {$overpaymentAmount} FCFA à vérifier"
-                    : 'Validé automatiquement via Chariow Pulse';
+                    ? "Paiement validé automatiquement — Trop-perçu de {$overpaymentAmount} FCFA à vérifier"
+                    : 'Paiement validé automatiquement';
 
                 $payment->forceFill([
                     'provider' => 'chariow',
@@ -395,7 +395,7 @@ class ChariowPaymentController extends Controller
 
             $dispatcher->notifyUser(
                 $result->user,
-                'Paiement Chariow confirmé !',
+                'Paiement confirmé !',
                 "Votre paiement de {$formattedAmount} FCFA pour « {$targetTitle} » a été validé automatiquement. Vos accès et votre reçu officiel sont disponibles.",
                 'paiement',
             );

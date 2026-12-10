@@ -204,9 +204,9 @@ class _PaymentScreenState extends State<PaymentScreen>
         final proceed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Paiement Chariow (Prix libre)'),
+            title: const Text('Paiement en ligne sécurisé'),
             content: Text(
-              'Vous allez être redirigé vers Chariow.\n\n'
+              'Vous allez être redirigé vers la page de paiement sécurisée.\n\n'
               '$suggestedAmountLine'
               'Utilisez impérativement votre adresse e-mail EDC '
               '(${res.reminderEmail}) afin que votre paiement soit validé automatiquement.',
@@ -218,7 +218,7 @@ class _PaymentScreenState extends State<PaymentScreen>
               ),
               FilledButton(
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Continuer vers Chariow'),
+                child: const Text('Continuer vers le paiement'),
               ),
             ],
           ),
@@ -235,7 +235,7 @@ class _PaymentScreenState extends State<PaymentScreen>
           _awaitingChariowReturn = false;
           setState(() {
             _errorMessage =
-                'Impossible d’ouvrir la page de paiement Chariow sur cet appareil.';
+                'Impossible d’ouvrir la page de paiement en ligne sur cet appareil.';
           });
         }
       }
@@ -299,7 +299,7 @@ class _PaymentScreenState extends State<PaymentScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
-                'Paiement Chariow confirmé ! Vos accès sont mis à jour.',
+                'Paiement en ligne confirmé ! Vos accès sont mis à jour.',
               ),
             ),
           );
@@ -1027,7 +1027,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                                   const SizedBox(width: 8),
                                   const Expanded(
                                     child: Text(
-                                      'Paiement en ligne Chariow',
+                                      'Paiement en ligne sécurisé',
                                       style: TextStyle(
                                         color: EdcColors.deepBlue,
                                         fontWeight: FontWeight.w800,
@@ -1099,7 +1099,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                                     SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'Vérification de votre paiement Chariow…',
+                                        'Vérification de votre paiement…',
                                         style: TextStyle(
                                           color: EdcColors.primaryBlue,
                                           fontSize: 12.5,
@@ -1141,7 +1141,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                                         size: 19,
                                       ),
                                 label: const Text(
-                                  'Payer en ligne avec Chariow',
+                                  'Payer en ligne maintenant',
                                   style: TextStyle(fontWeight: FontWeight.w800),
                                 ),
                               ),

@@ -167,7 +167,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                             Text(
                               [
                                 if (item.provider case final prov?)
-                                  'Moyen : ${prov[0].toUpperCase()}${prov.substring(1)}',
+                                  'Moyen : ${_formatProviderLabel(prov)}',
                                 if (item.receiptNumber case final rec?)
                                   'Reçu : $rec',
                               ].join(' · '),
@@ -178,12 +178,12 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                               ),
                             ),
                           ],
-                          if (item.adminNote case final note?) ...[
+                          if (item.adminNote case final rawNote?) ...[
                             const SizedBox(height: 6),
                             Text(
                               item.status == 'echoue' || item.status == 'rejete'
-                                  ? 'Motif : $note'
-                                  : note,
+                                  ? 'Motif : $rawNote'
+                                  : _cleanAdminNoteForClient(rawNote),
                               style: TextStyle(
                                 color:
                                     item.status == 'echoue' ||
@@ -340,4 +340,25 @@ String _formatMoney(int value) {
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
     (_) => ' ',
   );
+}
+
+String _formatProviderLabel(String provider) {
+  final trimmed = provider.trim();
+  if (trimmed.isEmpty) return 'Paiement en ligne';
+  if (trimmed.toLowerCase() == 'chariow') {
+    return 'Paiement en ligne';
+  }
+  return '${trimmed[0].toUpperCase()}${trimmed.substring(1)}';
+}
+
+String _cleanAdminNoteForClient(String note) {
+  if (note.toLowerCase().contains('chariow pulse')) {
+    return note
+        .replaceAll(
+          RegExp(r'\s*via\s+Chariow\s+Pulse', caseSensitive: false),
+          '',
+        )
+        .trim();
+  }
+  return note;
 }

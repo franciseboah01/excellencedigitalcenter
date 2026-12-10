@@ -119,6 +119,7 @@
         </header>
 
         <div class="body">
+            @php($providerLabel = strtolower((string) ($payment->provider ?? '')) === 'chariow' ? 'Paiement en ligne' : ($payment->provider ?: 'Wave'))
             <div class="meta-row">
                 <div>N° de reçu : <strong>{{ $receiptNumber }}</strong></div>
                 <div>Validé le : <strong>{{ ($payment->paid_at ?? $payment->validated_at ?? $payment->created_at)?->format('d/m/Y à H:i') }}</strong></div>
@@ -132,14 +133,14 @@
                         <div class="sub">{{ $client->email }}</div>
                     @endif
                     @if ($payment->payer_phone || $client?->phone)
-                        <div class="sub">Tél / {{ $payment->provider ?? 'Wave' }} : {{ $payment->payer_phone ?? $client?->phone }}</div>
+                        <div class="sub">Tél / {{ $providerLabel }} : {{ $payment->payer_phone ?? $client?->phone }}</div>
                     @endif
                 </div>
                 <div class="info-block">
                     <div class="label">Objet du règlement</div>
                     <span class="kind-pill">{{ $isFormation ? 'Formation' : 'Service' }}</span>
                     <div class="value">{{ $targetTitle }}</div>
-                    <div class="sub">{{ $payment->type === 'total' ? 'Règlement total / solde' : 'Paiement partiel' }} · {{ $payment->provider ?? 'Wave' }}</div>
+                    <div class="sub">{{ $payment->type === 'total' ? 'Règlement total / solde' : 'Paiement partiel' }} · {{ $providerLabel }}</div>
                 </div>
             </div>
 
@@ -150,7 +151,7 @@
                 </div>
                 @if ($payment->fee_amount > 0)
                     <div class="amount-line">
-                        <span>Frais {{ $payment->provider ?? 'Wave' }}</span>
+                        <span>Frais {{ $providerLabel }}</span>
                         <span>{{ number_format($payment->fee_amount, 0, ',', ' ') }} FCFA</span>
                     </div>
                 @endif

@@ -78,13 +78,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Paiement en ligne Chariow'), findsOneWidget);
+      expect(find.text('Paiement en ligne sécurisé'), findsOneWidget);
       expect(find.byKey(const Key('pay-chariow-button')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('pay-chariow-button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Paiement Chariow (Prix libre)'), findsOneWidget);
+      expect(find.text('Paiement en ligne sécurisé'), findsNWidgets(2));
       expect(
         find.textContaining('Montant à saisir : 25 000 FCFA'),
         findsOneWidget,
@@ -142,7 +142,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Paiement en ligne Chariow'), findsNothing);
+      expect(find.text('Paiement en ligne sécurisé'), findsNothing);
       expect(find.byKey(const Key('pay-chariow-button')), findsNothing);
       expect(find.byKey(const Key('open-payment-link-button')), findsOneWidget);
     },
@@ -465,11 +465,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Remboursé'), findsOneWidget);
-      expect(find.textContaining('Moyen : Chariow'), findsOneWidget);
+      expect(find.textContaining('Moyen : Paiement en ligne'), findsOneWidget);
       expect(find.textContaining('REC-2026-001'), findsOneWidget);
 
       final chariowNoteText = tester.widget<Text>(
-        find.text('Validé automatiquement via Chariow Pulse'),
+        find.text('Validé automatiquement'),
       );
       expect(chariowNoteText.style?.color, const Color(0xFF047857));
     },

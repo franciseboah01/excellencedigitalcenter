@@ -384,7 +384,7 @@ class ChariowPaymentTest extends TestCase
             'target_type' => 'service',
             'target_id' => $serviceRequest->id,
         ])->assertStatus(422)
-            ->assertJsonFragment(['message' => 'Le paiement Chariow est disponible à partir de 5000 FCFA. Utilisez Wave pour ce montant.']);
+            ->assertJsonFragment(['message' => 'Le paiement en ligne est disponible à partir de 5000 FCFA. Utilisez Wave pour ce montant.']);
 
         // 2. Formation à 30 000 FCFA acceptée sur Chariow
         $init = $this->postJson('/api/v1/paiements/chariow/initier', [

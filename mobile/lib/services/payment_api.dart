@@ -147,18 +147,22 @@ class PaymentApi {
       throw PaymentApiException(
         message is String
             ? message
-            : 'Impossible d’initier le paiement Chariow.',
+            : 'Impossible d’initier le paiement en ligne.',
       );
     }
 
     final data = decoded['data'];
     if (data is! Map<String, dynamic>) {
-      throw const PaymentApiException('Réponse Chariow invalide.');
+      throw const PaymentApiException(
+        'Réponse du service de paiement invalide.',
+      );
     }
 
     final url = data['checkout_url'];
     if (url is! String || url.trim().isEmpty) {
-      throw const PaymentApiException('Lien de paiement Chariow indisponible.');
+      throw const PaymentApiException(
+        'Lien de paiement en ligne indisponible.',
+      );
     }
 
     final rawEmail = data['reminder_email'];
