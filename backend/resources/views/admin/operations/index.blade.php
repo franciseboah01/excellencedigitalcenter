@@ -11,6 +11,76 @@
         @endif
     </h1>
 
+    @if ($type === 'formation-enrollment' && isset($createEnrollmentRoute))
+        <form method="post" action="{{ route($createEnrollmentRoute) }}" class="card" style="margin-bottom: 16px;">
+            @csrf
+            <h2 style="margin: 0 0 10px; font-size: 1.05rem;">Inscrire manuellement un client à une formation</h2>
+            <div class="grid" style="align-items: end;">
+                <div>
+                    <label for="enroll-user-id">Client</label>
+                    <select id="enroll-user-id" name="user_id" required>
+                        <option value="">-- Choisir un client --</option>
+                        @foreach (($clients ?? []) as $client)
+                            <option value="{{ $client->id }}" @selected((int) old('user_id') === $client->id)>
+                                {{ $client->name }} ({{ $client->email }}@if ($client->phone) · {{ $client->phone }}@endif)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="enroll-formation-id">Formation</label>
+                    <select id="enroll-formation-id" name="formation_id" required>
+                        <option value="">-- Choisir une formation --</option>
+                        @foreach (($activeFormations ?? []) as $formation)
+                            <option value="{{ $formation->id }}" @selected((int) old('formation_id') === $formation->id)>
+                                {{ $formation->title }} ({{ number_format($formation->price, 0, ',', ' ') }} FCFA)
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="enroll-paid-amount">Montant déjà encaissé (FCFA, facultatif)</label>
+                    <input
+                        id="enroll-paid-amount"
+                        type="number"
+                        name="paid_amount"
+                        min="0"
+                        step="5"
+                        value="{{ old('paid_amount') }}"
+                        placeholder="0 = en attente de paiement"
+                    >
+                </div>
+                <div>
+                    <label for="enroll-provider">Moyen d’encaissement</label>
+                    <select id="enroll-provider" name="provider">
+                        <option value="Wave" @selected(old('provider', 'Wave') === 'Wave')>Wave</option>
+                        <option value="Espèces" @selected(old('provider') === 'Espèces')>Espèces</option>
+                        <option value="Chariow" @selected(old('provider') === 'Chariow')>Paiement en ligne (Chariow)</option>
+                        <option value="Administration" @selected(old('provider') === 'Administration')>Administration / Offert</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="enroll-note">Note interne (facultatif)</label>
+                    <input
+                        id="enroll-note"
+                        type="text"
+                        name="admin_note"
+                        maxlength="500"
+                        value="{{ old('admin_note') }}"
+                        placeholder="Ex. Payé en espèces / Wave direct..."
+                    >
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <label style="display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; cursor: pointer;">
+                        <input type="checkbox" name="mark_fully_paid" value="1" @checked(old('mark_fully_paid')) style="width: auto; margin: 0;">
+                        <span>Soldée à 100 % (accès complet)</span>
+                    </label>
+                    <button type="submit" class="accent">+ Inscrire le client</button>
+                </div>
+            </div>
+        </form>
+    @endif
+
     <form method="get" class="card" style="margin-bottom: 16px;">
         <div class="grid" style="align-items: end;">
             <div>

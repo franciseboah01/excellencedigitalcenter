@@ -116,12 +116,18 @@ class PaymentController extends Controller
             ->first();
 
         if ($existingPending !== null) {
+            $transactionId = (is_string($existingPending->provider_transaction_id) && trim($existingPending->provider_transaction_id) !== '')
+                ? $existingPending->provider_transaction_id
+                : 'LINK-'.now()->format('YmdHis').'-'.Str::upper(Str::random(6));
+
             $existingPending->update([
                 'type' => $resolved['payment_type'],
                 'amount' => $amounts['net_amount'],
                 'fee_amount' => $amounts['fee_amount'],
                 'total_amount' => $amounts['total_amount'],
+                'currency' => $existingPending->currency ?: 'XOF',
                 'provider' => $paymentSettings['provider_name'],
+                'provider_transaction_id' => $transactionId,
                 'payer_phone' => $payerPhone,
                 'client_note' => $clientNote ?? $existingPending->client_note,
             ]);

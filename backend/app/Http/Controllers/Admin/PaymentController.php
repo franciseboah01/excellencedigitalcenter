@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\AuditLog;
 use App\Models\Formation;
+use App\Models\FormationEnrollment;
 use App\Models\FormationPayment;
 use App\Models\Service;
 use App\Models\User;
@@ -12,6 +14,7 @@ use App\Services\CertificateAutoIssuer;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -85,11 +88,7 @@ class PaymentController extends Controller
         }
 
         foreach ($pendingPayments as $payment) {
-            $payment->status = FormationPayment::STATUS_PAID;
-            $payment->paid_at = now();
-            $payment->validated_by = $request->user()->id;
-            $payment->validated_at = now();
-            $payment->save();
+            $this->approvePayment($payment, (int) $request->user()->id, $payment->admin_note, forced: false);
 
             $client = $payment->user
                 ?? $payment->formationEnrollment?->user
@@ -119,20 +118,29 @@ class PaymentController extends Controller
         FormationPayment $payment,
         NotificationDispatcher $dispatcher,
     ): RedirectResponse {
-        if ($payment->status !== FormationPayment::STATUS_PENDING) {
+        $validated = $request->validate([
+            'decision' => ['required', Rule::in(['approve', 'force_approve', 'reject'])],
+            'admin_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $decision = $validated['decision'];
+        $isForced = $decision === 'force_approve';
+
+        if ($payment->status === FormationPayment::STATUS_PAID) {
+            return back()->withErrors([
+                'payment' => 'Ce paiement est déjà validé et ne peut plus être modifié.',
+            ]);
+        }
+
+        if (! $isForced && $payment->status !== FormationPayment::STATUS_PENDING) {
             return back()->withErrors([
                 'payment' => 'Ce paiement a déjà été traité et ne peut plus être modifié.',
             ]);
         }
 
-        $validated = $request->validate([
-            'decision' => ['required', Rule::in(['approve', 'reject'])],
-            'admin_note' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        if ($validated['decision'] === 'approve' && (! is_string($payment->proof_path) || trim($payment->proof_path) === '')) {
+        if ($decision === 'approve' && (! is_string($payment->proof_path) || trim($payment->proof_path) === '')) {
             return back()->withErrors([
-                'payment' => 'Impossible de valider ce paiement : le client n’a pas encore envoyé sa capture d’écran de preuve.',
+                'payment' => 'Impossible de valider ce paiement : le client n’a pas encore envoyé sa capture d’écran de preuve. Utilisez « Valider de force » si vous avez déjà vérifié l’encaissement.',
             ]);
         }
 
@@ -148,15 +156,18 @@ class PaymentController extends Controller
             ?? $payment->formationEnrollment?->user
             ?? $payment->serviceRequest?->user;
 
-        $isApproved = $validated['decision'] === 'approve';
-        $payment->status = $isApproved ? FormationPayment::STATUS_PAID : FormationPayment::STATUS_FAILED;
-        $payment->admin_note = filled($validated['admin_note'] ?? null) ? trim((string) $validated['admin_note']) : null;
-        $payment->validated_by = $request->user()->id;
-        $payment->validated_at = now();
+        $isApproved = $decision === 'approve' || $isForced;
+        $adminNote = filled($validated['admin_note'] ?? null) ? trim((string) $validated['admin_note']) : null;
+
         if ($isApproved) {
-            $payment->paid_at = now();
+            $this->approvePayment($payment, (int) $request->user()->id, $adminNote, forced: $isForced);
+        } else {
+            $payment->status = FormationPayment::STATUS_FAILED;
+            $payment->admin_note = $adminNote;
+            $payment->validated_by = $request->user()->id;
+            $payment->validated_at = now();
+            $payment->save();
         }
-        $payment->save();
 
         if ($client !== null) {
             $this->notifyClient($payment, $client, $isApproved, $dispatcher);
@@ -165,18 +176,73 @@ class PaymentController extends Controller
         $targetLabel = $payment->formationEnrollment?->formation?->title
             ?? $payment->serviceRequest?->service?->title
             ?? 'Paiement';
+
+        $auditAction = match ($decision) {
+            'force_approve' => 'payment.force_approved',
+            'approve' => 'payment.approved',
+            default => 'payment.rejected',
+        };
+        $auditPrefix = match ($decision) {
+            'force_approve' => 'Validation forcée',
+            'approve' => 'Validation',
+            default => 'Refus',
+        };
+
         AuditLog::record(
             $request,
-            $isApproved ? 'payment.approved' : 'payment.rejected',
+            $auditAction,
             AuditLog::CATEGORY_PAYMENT,
-            ($isApproved ? 'Validation' : 'Refus').' du paiement #'.$payment->id.' ('.number_format($payment->amount, 0, ',', ' ').' FCFA) pour « '.$targetLabel.' ».',
+            "{$auditPrefix} du paiement #{$payment->id} (".number_format($payment->amount, 0, ',', ' ').' FCFA) pour « '.$targetLabel.' ».',
             $payment,
         );
 
         return back()->with(
             'success',
-            $isApproved ? 'Le paiement a été validé.' : 'Le paiement a été refusé.',
+            match ($decision) {
+                'force_approve' => 'Le paiement a été validé de force et l’accès du client est activé.',
+                'approve' => 'Le paiement a été validé et l’accès du client est activé.',
+                default => 'Le paiement a été refusé.',
+            },
         );
+    }
+
+    /**
+     * Valide un paiement en garantissant tous les champs requis par paymentSummary()
+     * (currency, provider, provider_transaction_id, paid_at) et active automatiquement
+     * l'inscription associée si elle n'est pas encore au statut « validee ».
+     */
+    private function approvePayment(
+        FormationPayment $payment,
+        int $validatorId,
+        ?string $adminNote,
+        bool $forced,
+    ): void {
+        $paymentSettings = AppSetting::paymentSettings();
+        $defaultProvider = $paymentSettings['provider_name'] ?: 'Wave';
+
+        if (! is_string($payment->currency) || trim($payment->currency) === '') {
+            $payment->currency = 'XOF';
+        }
+        if (! is_string($payment->provider) || trim($payment->provider) === '') {
+            $payment->provider = $defaultProvider;
+        }
+        if (! is_string($payment->provider_transaction_id) || trim($payment->provider_transaction_id) === '') {
+            $prefix = $forced ? 'FORCE-' : 'ADMIN-';
+            $payment->provider_transaction_id = $prefix.now()->format('YmdHis').'-'.Str::upper(Str::random(6));
+        }
+
+        $payment->status = FormationPayment::STATUS_PAID;
+        $payment->paid_at = $payment->paid_at ?? now();
+        $payment->validated_by = $validatorId;
+        $payment->validated_at = now();
+        $payment->admin_note = $adminNote ?? ($forced ? 'Validé de force par l’administration' : $payment->admin_note);
+        $payment->save();
+
+        // S'assurer que l'inscription à la formation est immédiatement active dès validation d'un paiement.
+        $enrollment = $payment->formationEnrollment;
+        if ($enrollment !== null && $enrollment->status !== FormationEnrollment::STATUS_APPROVED) {
+            $enrollment->forceFill(['status' => FormationEnrollment::STATUS_APPROVED])->save();
+        }
     }
 
     private function notifyClient(

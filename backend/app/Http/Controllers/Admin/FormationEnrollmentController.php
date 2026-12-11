@@ -6,9 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Formation;
 use App\Models\FormationEnrollment;
+use App\Models\FormationPayment;
+use App\Models\User;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -55,9 +59,19 @@ class FormationEnrollmentController extends Controller
             'statusRoute' => 'admin.formation-enrollments.status',
             'destroyRoute' => 'admin.formation-enrollments.destroy',
             'bulkRoute' => 'admin.formation-enrollments.bulk-status',
+            'createEnrollmentRoute' => 'admin.formation-enrollments.store',
             'indexRoute' => 'admin.formation-enrollments.index',
             'entityLabel' => 'Formation',
             'entities' => Formation::query()->orderBy('title')->get(['id', 'title']),
+            'clients' => User::query()
+                ->where('role', User::ROLE_CLIENT)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'email', 'phone']),
+            'activeFormations' => Formation::query()
+                ->where('is_active', true)
+                ->orderBy('title')
+                ->get(['id', 'title', 'price']),
             'selectedEntityId' => $selectedEntityId,
             'selectedStatus' => $selectedStatus,
             'bulkTargetStatuses' => [
@@ -66,6 +80,141 @@ class FormationEnrollmentController extends Controller
             ],
             'type' => 'formation-enrollment',
         ]);
+    }
+
+    public function store(Request $request, NotificationDispatcher $dispatcher): RedirectResponse
+    {
+        $validated = $request->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'formation_id' => ['required', 'integer', 'exists:formations,id'],
+            'paid_amount' => ['nullable', 'integer', 'min:0'],
+            'mark_fully_paid' => ['nullable', 'boolean'],
+            'provider' => ['nullable', 'string', 'max:40'],
+            'admin_note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'user_id.required' => 'Sélectionnez un client.',
+            'user_id.exists' => 'Le client sélectionné est introuvable.',
+            'formation_id.required' => 'Sélectionnez une formation.',
+            'formation_id.exists' => 'La formation sélectionnée est introuvable.',
+            'paid_amount.integer' => 'Le montant encaissé doit être un nombre entier.',
+            'paid_amount.min' => 'Le montant encaissé ne peut pas être négatif.',
+        ]);
+
+        $client = User::query()->findOrFail((int) $validated['user_id']);
+        if ($client->role !== User::ROLE_CLIENT) {
+            return back()->withErrors([
+                'user_id' => 'Seul un compte client peut être inscrit à une formation.',
+            ])->withInput();
+        }
+
+        $formation = Formation::query()->findOrFail((int) $validated['formation_id']);
+
+        $existing = FormationEnrollment::query()
+            ->where('user_id', $client->id)
+            ->where('formation_id', $formation->id)
+            ->first();
+
+        if ($existing !== null && $existing->status !== FormationEnrollment::STATUS_REJECTED) {
+            return back()->withErrors([
+                'user_id' => "Le client {$client->name} est déjà inscrit à « {$formation->title} ».",
+            ])->withInput();
+        }
+
+        $markFullyPaid = $request->boolean('mark_fully_paid');
+        $rawPaidAmount = (int) ($validated['paid_amount'] ?? 0);
+        $formationPrice = max(0, (int) $formation->price);
+        $effectivePaidAmount = $markFullyPaid
+            ? $formationPrice
+            : min($rawPaidAmount, $formationPrice);
+
+        $provider = filled($validated['provider'] ?? null)
+            ? trim((string) $validated['provider'])
+            : 'Administration';
+        $adminNote = filled($validated['admin_note'] ?? null)
+            ? trim((string) $validated['admin_note'])
+            : 'Inscription manuelle enregistrée par l’administration';
+
+        $enrollment = DB::transaction(function () use (
+            $existing,
+            $client,
+            $formation,
+            $effectivePaidAmount,
+            $formationPrice,
+            $provider,
+            $adminNote,
+            $request,
+        ): FormationEnrollment {
+            if ($existing !== null) {
+                $existing->forceFill([
+                    'status' => FormationEnrollment::STATUS_APPROVED,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ])->save();
+                $enrollment = $existing;
+            } else {
+                $enrollment = $client->formationEnrollments()->create([
+                    'formation_id' => $formation->id,
+                    'status' => FormationEnrollment::STATUS_APPROVED,
+                ]);
+            }
+
+            if ($effectivePaidAmount > 0) {
+                FormationPayment::create([
+                    'user_id' => $client->id,
+                    'formation_enrollment_id' => $enrollment->id,
+                    'type' => $effectivePaidAmount >= $formationPrice
+                        ? FormationPayment::TYPE_TOTAL
+                        : FormationPayment::TYPE_PARTIAL,
+                    'amount' => $effectivePaidAmount,
+                    'fee_amount' => 0,
+                    'total_amount' => $effectivePaidAmount,
+                    'currency' => 'XOF',
+                    'provider' => $provider,
+                    'provider_transaction_id' => 'ADMIN-'.now()->format('YmdHis').'-'.Str::upper(Str::random(6)),
+                    'payer_phone' => $client->phone,
+                    'status' => FormationPayment::STATUS_PAID,
+                    'admin_note' => $adminNote,
+                    'validated_by' => $request->user()->id,
+                    'validated_at' => now(),
+                    'paid_at' => now(),
+                ]);
+            }
+
+            return $enrollment;
+        });
+
+        $hasImmediateAccess = $effectivePaidAmount > 0 || $formationPrice === 0;
+        $dispatcher->notifyUser(
+            $client,
+            'Inscription confirmée',
+            $hasImmediateAccess
+                ? "Vous avez été inscrit(e) à la formation « {$formation->title} » par l’administration. Vos cours sont dès maintenant accessibles dans l’application !"
+                : "Vous avez été inscrit(e) à la formation « {$formation->title} » par l’administration. Rendez-vous dans « Mes formations » pour effectuer votre premier paiement et débloquer les cours.",
+            'formation',
+        );
+
+        AuditLog::record(
+            $request,
+            'enrollment.created_by_admin',
+            AuditLog::CATEGORY_OPERATION,
+            "Inscription manuelle de {$client->name} ({$client->email}) à « {$formation->title} »".($effectivePaidAmount > 0 ? ' avec encaissement de '.number_format($effectivePaidAmount, 0, ',', ' ').' FCFA.' : ' (en attente de paiement).'),
+            $enrollment,
+            [
+                'client_id' => $client->id,
+                'formation_id' => $formation->id,
+                'paid_amount' => $effectivePaidAmount,
+                'provider' => $provider,
+            ],
+        );
+
+        return redirect()
+            ->route('admin.formation-enrollments.index')
+            ->with(
+                'success',
+                $hasImmediateAccess
+                    ? "{$client->name} a été inscrit(e) à « {$formation->title} » avec accès immédiat aux cours."
+                    : "{$client->name} a été inscrit(e) à « {$formation->title} » (en attente de paiement).",
+            );
     }
 
     public function updateStatus(

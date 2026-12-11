@@ -187,7 +187,20 @@
                                                 Vérifier &amp; décider
                                             </button>
                                         @else
-                                            <span class="muted" style="font-size: .82rem;">Capture requise</span>
+                                            <form
+                                                method="post"
+                                                action="{{ route('admin.payments.status', $payment) }}"
+                                                class="inline"
+                                                data-confirm="Valider de force ce paiement de {{ number_format($payment->amount, 0, ',', ' ') }} FCFA sans capture d’écran ? L’accès du client sera activé immédiatement."
+                                                data-confirm-title="Valider le paiement de force ?"
+                                                data-confirm-button="Oui, valider de force"
+                                                data-confirm-variant="primary"
+                                            >
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="hidden" name="decision" value="force_approve">
+                                                <button class="accent" type="submit" style="padding: 6px 10px; font-size: .83rem;">✓ Valider de force</button>
+                                            </form>
                                             <form
                                                 method="post"
                                                 action="{{ route('admin.payments.status', $payment) }}"
@@ -215,7 +228,23 @@
                                         Reçu {{ $payment->receiptNumber() }}
                                     </a>
                                 @else
-                                    <span class="muted">Refusé</span>
+                                    <div class="actions" style="gap: 6px; flex-wrap: wrap;">
+                                        <span class="muted">Refusé</span>
+                                        <form
+                                            method="post"
+                                            action="{{ route('admin.payments.status', $payment) }}"
+                                            class="inline"
+                                            data-confirm="Valider de force ce paiement précédemment refusé de {{ number_format($payment->amount, 0, ',', ' ') }} FCFA ? L’accès du client sera activé immédiatement."
+                                            data-confirm-title="Valider de force ?"
+                                            data-confirm-button="Oui, valider de force"
+                                            data-confirm-variant="primary"
+                                        >
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="decision" value="force_approve">
+                                            <button class="secondary" type="submit" style="padding: 5px 9px; font-size: .8rem;">✓ Valider de force</button>
+                                        </form>
+                                    </div>
                                 @endif
                             </td>
                         </tr>

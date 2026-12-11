@@ -135,6 +135,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->name('service-requests.attachment');
         Route::get('/inscriptions', [FormationEnrollmentController::class, 'index'])
             ->name('formation-enrollments.index');
+        Route::post('/inscriptions', [FormationEnrollmentController::class, 'store'])
+            ->name('formation-enrollments.store');
         Route::post('/inscriptions/bulk-status', [FormationEnrollmentController::class, 'bulkUpdateStatus'])
             ->name('formation-enrollments.bulk-status');
         Route::patch('/inscriptions/{formationEnrollment}/status', [FormationEnrollmentController::class, 'updateStatus'])
