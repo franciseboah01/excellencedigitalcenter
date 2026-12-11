@@ -84,6 +84,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final _messageController = TextEditingController();
   final _chatScrollController = ScrollController();
   VoidCallback? _chatModalRefresh;
+  VoidCallback? _newsModalRefresh;
+  bool _isRefreshingActivity = false;
+  bool _isNewsModalOpen = false;
+  bool _isChatModalOpen = false;
   bool _isSendingMessage = false;
   Timer? _refreshTimer;
 
@@ -92,6 +96,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _currentUser = widget.user;
     _initAndLoad();
+    PushNotificationsService.instance.onNotificationOpened = (payload) {
+      if (!mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_handleOpenedPushNotification(payload));
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    };
+    PushNotificationsService.instance.consumePendingNotificationOpen();
     if (widget.enableAutoRefresh) {
       PushNotificationsService.instance.onForegroundNotification =
           (title, body) {
@@ -104,15 +117,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
             _refreshActivitySilently();
           };
-      PushNotificationsService.instance.onNotificationOpened = (_) {
-        if (!mounted) return;
-        unawaited(_refreshActivitySilently());
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _openNewsAndNotifications(initialSubTab: 1);
-        });
-      };
-      PushNotificationsService.instance.consumePendingNotificationOpen();
       unawaited(PushNotificationsService.instance.syncDeviceToken());
       _refreshTimer = Timer.periodic(
         const Duration(seconds: 30),
@@ -127,6 +131,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     PushNotificationsService.instance.onNotificationOpened = null;
     _refreshTimer?.cancel();
     _chatModalRefresh = null;
+    _newsModalRefresh = null;
     _chatScrollController.dispose();
     _messageController.dispose();
     super.dispose();
@@ -293,20 +298,80 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _refreshActivitySilently() async {
     if (!mounted) return;
-    final results = await Future.wait([
-      widget.api.fetchAnnouncements(),
-      widget.api.fetchNotifications(),
-      widget.api.fetchMessages(),
-    ]);
+    _isRefreshingActivity = true;
+    _newsModalRefresh?.call();
+    try {
+      final results = await Future.wait([
+        widget.api.fetchAnnouncements(),
+        widget.api.fetchNotifications(),
+        widget.api.fetchMessages(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _announcements = results[0] as List<AnnouncementItem>;
+        _notifications = results[1] as List<ClientNotificationItem>;
+        _messages = results[2] as List<ChatMessageItem>;
+        _isRefreshingActivity = false;
+      });
+      _newsModalRefresh?.call();
+      if (_chatModalRefresh != null) {
+        _chatModalRefresh?.call();
+        await _markSubTabAsRead(2);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _isRefreshingActivity = false;
+      _newsModalRefresh?.call();
+    }
+  }
+
+  Future<void> _handleOpenedPushNotification(
+    OpenedPushNotification payload,
+  ) async {
     if (!mounted) return;
-    setState(() {
-      _announcements = results[0] as List<AnnouncementItem>;
-      _notifications = results[1] as List<ClientNotificationItem>;
-      _messages = results[2] as List<ChatMessageItem>;
-    });
-    if (_chatModalRefresh != null) {
-      _chatModalRefresh?.call();
-      await _markSubTabAsRead(2);
+    final refreshFuture = _refreshActivitySilently();
+    final category = payload.category;
+
+    if (category == 'message') {
+      if (!_isChatModalOpen) {
+        unawaited(_openChatScreen());
+      }
+      await refreshFuture;
+      return;
+    }
+
+    final targetSubTab = category == 'actualite' ? 0 : 1;
+    unawaited(_openNewsAndNotifications(initialSubTab: targetSubTab));
+    await refreshFuture;
+    if (!mounted) return;
+
+    if (targetSubTab == 1 && payload.hasReadableContent) {
+      final normalizedTitle = (payload.title ?? '').trim().toLowerCase();
+      final normalizedBody = (payload.body ?? '').trim().toLowerCase();
+      final existsInList = _notifications.any((item) {
+        final sameTitle =
+            normalizedTitle.isNotEmpty &&
+            item.title.trim().toLowerCase() == normalizedTitle;
+        final sameBody =
+            normalizedBody.isNotEmpty &&
+            item.body.trim().toLowerCase() == normalizedBody;
+        return sameTitle || sameBody;
+      });
+      if (!existsInList) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(payload.title ?? 'Notification EDC'),
+            content: Text(payload.body ?? ''),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Fermer'),
+              ),
+            ],
+          ),
+        );
+      }
     }
   }
 
@@ -340,6 +405,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _isLoadingCatalog = false;
         _catalogError = null;
       });
+      _newsModalRefresh?.call();
+      _chatModalRefresh?.call();
       unawaited(_loadEnrollmentsSafely());
     } on CatalogApiException catch (error) {
       if (!mounted) return;
@@ -1406,99 +1473,123 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _openNewsAndNotifications({int initialSubTab = 0}) async {
-    _newsFilterIndex = initialSubTab == 1 ? 1 : 0;
+    final targetTab = initialSubTab == 1 ? 1 : 0;
+    if (_isNewsModalOpen) {
+      setState(() => _newsFilterIndex = targetTab);
+      _newsModalRefresh?.call();
+      if (targetTab == 0) {
+        unawaited(_markSubTabAsRead(0));
+      }
+      return;
+    }
+
+    _isNewsModalOpen = true;
+    _newsFilterIndex = targetTab;
     if (_newsFilterIndex == 0) {
       unawaited(_markSubTabAsRead(0));
     }
+    if (!_isRefreshingActivity) {
+      unawaited(_refreshActivitySilently());
+    }
 
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (pageContext) => StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final annLabel = _unreadAnnouncementsCount > 0
-                ? 'Actualités ($_unreadAnnouncementsCount)'
-                : 'Actualités';
-            final notifLabel = _unreadNotificationsCount > 0
-                ? 'Notifications ($_unreadNotificationsCount)'
-                : 'Notifications';
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (pageContext) => StatefulBuilder(
+            builder: (ctx, setModalState) {
+              _newsModalRefresh = () {
+                if (ctx.mounted) setModalState(() {});
+              };
+              final annLabel = _unreadAnnouncementsCount > 0
+                  ? 'Actualités ($_unreadAnnouncementsCount)'
+                  : 'Actualités';
+              final notifLabel = _unreadNotificationsCount > 0
+                  ? 'Notifications ($_unreadNotificationsCount)'
+                  : 'Notifications';
 
-            return Scaffold(
-              backgroundColor: EdcColors.background,
-              appBar: AppBar(
-                title: const Text('Actualités & Notifications'),
-                actions: [
-                  IconButton(
-                    tooltip: 'Actualiser',
-                    onPressed: () async {
-                      await _loadCatalogSummary();
-                      if (ctx.mounted) setModalState(() {});
-                    },
-                    icon: const Icon(Icons.refresh),
-                  ),
-                ],
-              ),
-              body: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _AutoScrollChip(
-                            label: annLabel,
-                            selected: _newsFilterIndex == 0,
-                            onTap: () {
-                              setState(() => _newsFilterIndex = 0);
-                              setModalState(() {});
-                              unawaited(_markSubTabAsRead(0));
-                            },
-                          ),
-                        ),
-                        Expanded(
-                          child: _AutoScrollChip(
-                            label: notifLabel,
-                            selected: _newsFilterIndex == 1,
-                            onTap: () {
-                              setState(() => _newsFilterIndex = 1);
-                              setModalState(() {});
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: RefreshIndicator(
-                      onRefresh: () async {
+              return Scaffold(
+                backgroundColor: EdcColors.background,
+                appBar: AppBar(
+                  title: const Text('Actualités & Notifications'),
+                  actions: [
+                    IconButton(
+                      tooltip: 'Actualiser',
+                      onPressed: () async {
                         await _loadCatalogSummary();
                         if (ctx.mounted) setModalState(() {});
                       },
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
+                body: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                      child: Row(
                         children: [
-                          if (_newsFilterIndex == 0)
-                            _buildAnnouncementsList()
-                          else
-                            _buildNotificationsList(
-                              modalContext: pageContext,
-                              onAfterTap: () {
-                                if (ctx.mounted) setModalState(() {});
+                          Expanded(
+                            child: _AutoScrollChip(
+                              label: annLabel,
+                              selected: _newsFilterIndex == 0,
+                              onTap: () {
+                                setState(() => _newsFilterIndex = 0);
+                                setModalState(() {});
+                                unawaited(_markSubTabAsRead(0));
                               },
                             ),
+                          ),
+                          Expanded(
+                            child: _AutoScrollChip(
+                              label: notifLabel,
+                              selected: _newsFilterIndex == 1,
+                              onTap: () {
+                                setState(() => _newsFilterIndex = 1);
+                                setModalState(() {});
+                              },
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          },
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: () async {
+                          await _loadCatalogSummary();
+                          if (ctx.mounted) setModalState(() {});
+                        },
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                          children: [
+                            if (_newsFilterIndex == 0)
+                              _buildAnnouncementsList()
+                            else
+                              _buildNotificationsList(
+                                modalContext: pageContext,
+                                onAfterTap: () {
+                                  if (ctx.mounted) setModalState(() {});
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _newsModalRefresh = null;
+      _isNewsModalOpen = false;
+    }
   }
 
   Future<void> _openChatScreen() async {
+    if (_isChatModalOpen) return;
+    _isChatModalOpen = true;
     unawaited(_markSubTabAsRead(2));
 
     try {
@@ -1536,10 +1627,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     } finally {
       _chatModalRefresh = null;
+      _isChatModalOpen = false;
     }
   }
 
   Widget _buildAnnouncementsList() {
+    if ((_isLoadingCatalog || _isRefreshingActivity) &&
+        _announcements.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Column(
+          children: [
+            CircularProgressIndicator(color: EdcColors.primaryBlue),
+            SizedBox(height: 14),
+            Text(
+              'Chargement des actualités…',
+              style: TextStyle(color: EdcColors.textMuted),
+            ),
+          ],
+        ),
+      );
+    }
     if (_catalogError != null && _announcements.isEmpty) {
       return EdcOfflineState(
         onRetry: _loadCatalogSummary,
@@ -1680,6 +1788,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     BuildContext? modalContext,
     VoidCallback? onAfterTap,
   }) {
+    if ((_isLoadingCatalog || _isRefreshingActivity) &&
+        _notifications.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Column(
+          children: [
+            CircularProgressIndicator(color: EdcColors.primaryBlue),
+            SizedBox(height: 14),
+            Text(
+              'Chargement de vos notifications…',
+              style: TextStyle(color: EdcColors.textMuted),
+            ),
+          ],
+        ),
+      );
+    }
     if (_catalogError != null && _notifications.isEmpty) {
       return EdcOfflineState(
         onRetry: _loadCatalogSummary,

@@ -11,6 +11,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import 'token_storage.dart';
 
+class OpenedPushNotification {
+  const OpenedPushNotification({this.category, this.title, this.body});
+
+  final String? category;
+  final String? title;
+  final String? body;
+
+  bool get hasReadableContent =>
+      (title != null && title!.trim().isNotEmpty) ||
+      (body != null && body!.trim().isNotEmpty);
+}
+
 @pragma('vm:entry-point')
 Future<void> edcFirebaseBackgroundHandler(RemoteMessage message) async {
   try {
@@ -31,10 +43,10 @@ class PushNotificationsService {
   static const _tokenBoundPrefsKey = 'edc_device_push_bound';
 
   bool _firebaseReady = false;
+  bool _tapListenersAttached = false;
   bool _listenersAttached = false;
   String? _cachedDeviceToken;
-  bool _hasPendingNotificationOpen = false;
-  String? _pendingNotificationCategory;
+  OpenedPushNotification? _pendingOpenedNotification;
 
   StreamSubscription<String>? _tokenRefreshSubscription;
   StreamSubscription<String>? _unregisteredSubscription;
@@ -42,7 +54,7 @@ class PushNotificationsService {
   StreamSubscription<RemoteMessage>? _openedAppSubscription;
 
   void Function(String title, String body)? onForegroundNotification;
-  void Function(String? category)? onNotificationOpened;
+  void Function(OpenedPushNotification notification)? onNotificationOpened;
 
   Future<void> initializeFirebase() async {
     if (_firebaseReady || kIsWeb) return;
@@ -52,8 +64,27 @@ class PushNotificationsService {
       }
       FirebaseMessaging.onBackgroundMessage(edcFirebaseBackgroundHandler);
       _firebaseReady = true;
+      await _attachTapListeners();
     } catch (_) {
       _firebaseReady = false;
+    }
+  }
+
+  Future<void> _attachTapListeners() async {
+    if (_tapListenersAttached || !_firebaseReady) return;
+    _tapListenersAttached = true;
+
+    try {
+      _openedAppSubscription = FirebaseMessaging.onMessageOpenedApp.listen(
+        handleOpenedMessage,
+      );
+      final initialMessage = await FirebaseMessaging.instance
+          .getInitialMessage();
+      if (initialMessage != null) {
+        handleOpenedMessage(initialMessage);
+      }
+    } catch (error) {
+      debugPrint('PushNotificationsService._attachTapListeners error: $error');
     }
   }
 
@@ -80,6 +111,8 @@ class PushNotificationsService {
     if (!_firebaseReady) return;
 
     try {
+      await _attachTapListeners();
+
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission(alert: true, badge: true, sound: true);
 
@@ -102,14 +135,6 @@ class PushNotificationsService {
         _foregroundSubscription = FirebaseMessaging.onMessage.listen(
           handleForegroundMessage,
         );
-        _openedAppSubscription = FirebaseMessaging.onMessageOpenedApp.listen(
-          handleOpenedMessage,
-        );
-
-        final initialMessage = await messaging.getInitialMessage();
-        if (initialMessage != null) {
-          handleOpenedMessage(initialMessage);
-        }
       }
 
       await messaging.register();
@@ -130,36 +155,48 @@ class PushNotificationsService {
   /// Traite l'ouverture de l'application suite au clic sur une notification push.
   void handleOpenedMessage(RemoteMessage message) {
     final rawCategory = message.data['category'];
-    final category = rawCategory is String && rawCategory.isNotEmpty
-        ? rawCategory
+    final category = rawCategory is String && rawCategory.trim().isNotEmpty
+        ? rawCategory.trim().toLowerCase()
         : null;
-    notifyNotificationOpened(category);
+
+    final rawTitle =
+        message.notification?.title ?? message.data['title']?.toString();
+    final title = rawTitle != null && rawTitle.trim().isNotEmpty
+        ? rawTitle.trim()
+        : null;
+
+    final rawBody =
+        message.notification?.body ?? message.data['body']?.toString();
+    final body = rawBody != null && rawBody.trim().isNotEmpty
+        ? rawBody.trim()
+        : null;
+
+    notifyNotificationOpened(
+      OpenedPushNotification(category: category, title: title, body: body),
+    );
   }
 
   /// Déclenche le callback d'ouverture de notification ou le met en file d'attente
   /// si l'écran principal n'est pas encore monté (lancement à froid).
-  void notifyNotificationOpened(String? category) {
+  void notifyNotificationOpened(OpenedPushNotification notification) {
     final handler = onNotificationOpened;
     if (handler != null) {
-      _hasPendingNotificationOpen = false;
-      _pendingNotificationCategory = null;
-      handler(category);
+      _pendingOpenedNotification = null;
+      handler(notification);
       return;
     }
 
-    _hasPendingNotificationOpen = true;
-    _pendingNotificationCategory = category;
+    _pendingOpenedNotification = notification;
   }
 
   /// Consomme une éventuelle notification en attente après le montage du Dashboard.
   void consumePendingNotificationOpen() {
-    if (!_hasPendingNotificationOpen) return;
+    final pending = _pendingOpenedNotification;
+    if (pending == null) return;
     final handler = onNotificationOpened;
     if (handler == null) return;
-    final category = _pendingNotificationCategory;
-    _hasPendingNotificationOpen = false;
-    _pendingNotificationCategory = null;
-    handler(category);
+    _pendingOpenedNotification = null;
+    handler(pending);
   }
 
   /// Enregistre l'identifiant d'appareil (FID ou jeton FCM) auprès de l'API EDC.
@@ -308,8 +345,7 @@ class PushNotificationsService {
   @visibleForTesting
   void resetForTesting() {
     _cachedDeviceToken = null;
-    _hasPendingNotificationOpen = false;
-    _pendingNotificationCategory = null;
+    _pendingOpenedNotification = null;
     onForegroundNotification = null;
     onNotificationOpened = null;
   }
@@ -320,5 +356,6 @@ class PushNotificationsService {
     await _foregroundSubscription?.cancel();
     await _openedAppSubscription?.cancel();
     _listenersAttached = false;
+    _tapListenersAttached = false;
   }
 }

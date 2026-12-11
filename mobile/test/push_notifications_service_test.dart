@@ -97,28 +97,45 @@ void main() {
     'file d’attente et déclenchement du clic sur notification (lancement à froid et arrière-plan)',
     () {
       final service = PushNotificationsService.instance;
-      final openedCategories = <String?>[];
+      final openedPayloads = <OpenedPushNotification>[];
 
       // Notification cliquée avant que le Dashboard ne monte (lancement à froid)
       service.handleOpenedMessage(
-        const RemoteMessage(data: {'category': 'paiement'}),
+        const RemoteMessage(
+          notification: RemoteNotification(
+            title: 'Paiement confirmé !',
+            body: 'Votre formation est débloquée.',
+          ),
+          data: {'category': 'paiement'},
+        ),
       );
-      expect(openedCategories, isEmpty);
+      expect(openedPayloads, isEmpty);
 
       // Le Dashboard s'attache et consomme la notification en attente
-      service.onNotificationOpened = openedCategories.add;
+      service.onNotificationOpened = openedPayloads.add;
       service.consumePendingNotificationOpen();
-      expect(openedCategories, ['paiement']);
+      expect(openedPayloads, hasLength(1));
+      expect(openedPayloads.first.category, 'paiement');
+      expect(openedPayloads.first.title, 'Paiement confirmé !');
+      expect(openedPayloads.first.body, 'Votre formation est débloquée.');
 
       // Un deuxième consume ne redéclenche rien
       service.consumePendingNotificationOpen();
-      expect(openedCategories, ['paiement']);
+      expect(openedPayloads, hasLength(1));
 
       // Notification cliquée en arrière-plan (Dashboard déjà monté)
       service.handleOpenedMessage(
-        const RemoteMessage(data: {'category': 'formation'}),
+        const RemoteMessage(
+          data: {
+            'category': 'message',
+            'title': 'Réponse EDC',
+            'body': 'Bonjour, votre certificat est prêt.',
+          },
+        ),
       );
-      expect(openedCategories, ['paiement', 'formation']);
+      expect(openedPayloads, hasLength(2));
+      expect(openedPayloads.last.category, 'message');
+      expect(openedPayloads.last.title, 'Réponse EDC');
     },
   );
 
