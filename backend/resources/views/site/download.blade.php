@@ -10,7 +10,7 @@
             <span class="pill">Application mobile officielle Android · Gratuite</span>
             <h1>Ton centre de formation et tes services digitaux, directement dans ta poche</h1>
             <p>
-                Accède à tes cours, vidéos, quiz, visioconférences, certificats officiels QR Code, paiements en tranches (Chariow &amp; Wave) et messagerie directe avec ton formateur.
+                Accède à tes cours, vidéos, quiz, visioconférences, certificats officiels QR Code, paiements sécurisés en tranches (Mobile Money &amp; Carte bancaire) et messagerie directe avec ton formateur.
             </p>
             <div class="hero-actions">
                 @if (is_file(public_path('downloads/EDC-App.apk')))
@@ -60,7 +60,7 @@
                     <span class="tag">Étape 3</span>
                     <h3>Créez votre compte &amp; démarrez</h3>
                     <p class="muted" style="margin:0;">
-                        Inscrivez-vous en quelques secondes, choisissez votre formation ou service, réglez en une ou plusieurs tranches via Chariow ou Wave, et accédez immédiatement à vos cours !
+                        Inscrivez-vous en quelques secondes, choisissez votre formation ou service, réglez en une ou plusieurs tranches par paiement sécurisé (Mobile Money ou Carte bancaire), et accédez immédiatement à vos cours !
                     </p>
                 </article>
             </div>
@@ -73,7 +73,7 @@
             <div class="grid">
                 <article class="card">
                     <h3>Paiement flexible</h3>
-                    <p class="muted" style="margin:0;">Réglez en tranches via Chariow ou Wave — cours ouverts dès le 1er versement.</p>
+                    <p class="muted" style="margin:0;">Réglez en tranches par Mobile Money ou Carte bancaire — cours ouverts dès le 1er versement.</p>
                 </article>
                 <article class="card">
                     <h3>Suivi humain réel</h3>

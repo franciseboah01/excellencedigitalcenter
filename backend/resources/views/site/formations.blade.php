@@ -11,7 +11,7 @@
                 Des formations pratiques pour ne plus jamais être bloqué par le numérique
             </h1>
             <p class="muted" style="margin-bottom:22px;max-width:780px;">
-                Apprends depuis ton smartphone à ton rythme, bénéficie d’un vrai suivi formateur (visio + messagerie), paie en tranches (Chariow / Wave) dès le 1er versement et repars avec un certificat officiel vérifiable par QR Code.
+                Apprends depuis ton smartphone à ton rythme, bénéficie d’un vrai suivi formateur (visio + messagerie), paie en tranches (Mobile Money / Carte bancaire) dès le 1er versement et repars avec un certificat officiel vérifiable par QR Code.
             </p>
 
             <div class="chips">

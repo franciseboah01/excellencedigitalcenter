@@ -179,7 +179,7 @@
 
                         <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);font-size:.85rem;" class="muted">
                             <div style="font-weight:700;color:var(--deep);margin-bottom:4px;">🔒 Paiement 100 % sécurisé</div>
-                            <div>Mobile Money (Wave, Orange, MTN, Moov) ou Carte bancaire directement dans l’application EDC.</div>
+                            <div>Paiement sécurisé par Mobile Money ou Carte bancaire directement dans l’application EDC.</div>
                         </div>
                     </div>
                 </aside>

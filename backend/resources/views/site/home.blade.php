@@ -30,7 +30,7 @@
             <div class="trust-grid">
                 <div class="trust-card">
                     <strong>Paiement en tranches</strong>
-                    <p>Wave &amp; Chariow intégrés. Tes cours s’ouvrent dès ton 1er versement.</p>
+                    <p>Mobile Money &amp; Carte bancaire intégrés. Tes cours s’ouvrent dès ton 1er versement.</p>
                 </div>
                 <div class="trust-card">
                     <strong>Certificat QR Code</strong>

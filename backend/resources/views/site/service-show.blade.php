@@ -62,7 +62,7 @@
                         <h2 style="margin:0 0 6px;color:var(--deep);font-size:1.18rem;">Comment ça se passe ?</h2>
                         <ul class="check-list">
                             <li><span style="color:var(--blue);font-weight:900;">1.</span><span><strong>Décrivez votre besoin</strong> directement dans l’application EDC (avec exemple ou fichier PDF/image si utile).</span></li>
-                            <li><span style="color:var(--blue);font-weight:900;">2.</span><span><strong>{{ $effectivePrice ? 'Paiement sécurisé immédiat' : 'Validation de votre devis' }}</strong> par Mobile Money (Wave, Orange, MTN, Moov) ou Carte bancaire.</span></li>
+                            <li><span style="color:var(--blue);font-weight:900;">2.</span><span><strong>{{ $effectivePrice ? 'Paiement sécurisé immédiat' : 'Validation de votre devis' }}</strong> par Mobile Money ou Carte bancaire.</span></li>
                             <li><span style="color:var(--blue);font-weight:900;">3.</span><span><strong>Réalisation &amp; suivi en temps réel</strong> avec échanges directs sur le Chat EDC jusqu’à livraison.</span></li>
                         </ul>
                     </div>

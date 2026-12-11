@@ -23,7 +23,7 @@
                 <article class="card">
                     <h3>Former</h3>
                     <p class="muted" style="margin:0;">
-                        Des parcours concrets et progressifs accessibles depuis votre smartphone, avec paiement flexible en tranches via Chariow &amp; Wave dès le 1er versement.
+                        Des parcours concrets et progressifs accessibles depuis votre smartphone, avec paiement flexible en tranches (Mobile Money &amp; Carte bancaire) dès le 1er versement.
                     </p>
                 </article>
                 <article class="card">
@@ -45,7 +45,7 @@
                     <h2 style="margin:0 0 10px;color:#065f46;font-size:1.15rem;">✅ Ce qu’EDC est</h2>
                     <ul class="check-list">
                         <li><span style="color:#059669;font-weight:900;">✓</span><span>Un centre sérieux qui allie <strong>application mobile</strong> et <strong>vrai accompagnement humain</strong></span></li>
-                        <li><span style="color:#059669;font-weight:900;">✓</span><span>Une porte ouverte dès le <strong>1er versement</strong> grâce au paiement en tranches (Chariow &amp; Wave)</span></li>
+                        <li><span style="color:#059669;font-weight:900;">✓</span><span>Une porte ouverte dès le <strong>1er versement</strong> grâce au paiement sécurisé en tranches</span></li>
                         <li><span style="color:#059669;font-weight:900;">✓</span><span>Une certification <strong>méritée et vérifiable par QR Code</strong></span></li>
                         <li><span style="color:#059669;font-weight:900;">✓</span><span>Un studio digital qui <strong>prouve son savoir-faire</strong> avec sa propre plateforme Web + Mobile</span></li>
                     </ul>
