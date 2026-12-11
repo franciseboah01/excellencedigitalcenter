@@ -254,4 +254,77 @@ class AdminPaymentForceAndEnrollmentTest extends TestCase
         $this->assertSame(0, $enrollment3->paymentSummary()['remaining_amount']);
         $this->assertSame(3, AuditLog::query()->where('action', 'enrollment.created_by_admin')->count());
     }
+
+    public function test_admin_can_revoke_a_validated_payment_and_force_cancel_a_paid_enrollment(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $client = User::factory()->create(['role' => User::ROLE_CLIENT, 'is_active' => true]);
+        $formation = $this->createActiveFormation(20000);
+
+        // 1. Inscription manuelle avec paiement validé (erreur d'inattention)
+        $this->actingAs($admin)
+            ->post(route('admin.formation-enrollments.store'), [
+                'user_id' => $client->id,
+                'formation_id' => $formation->id,
+                'paid_amount' => 20000,
+                'provider' => 'Wave',
+            ])
+            ->assertRedirect(route('admin.formation-enrollments.index'));
+
+        $enrollment = FormationEnrollment::query()
+            ->where('user_id', $client->id)
+            ->where('formation_id', $formation->id)
+            ->with(['formation.module', 'payments'])
+            ->firstOrFail();
+        $payment = $enrollment->payments->firstOrFail();
+
+        $this->assertTrue($enrollment->accessAssessment()['granted']);
+
+        // 2. Annulation de la validation du paiement -> solde revient à 0 et accès suspendu
+        $this->actingAs($admin)
+            ->patch(route('admin.payments.status', $payment), [
+                'decision' => 'revoke',
+                'admin_note' => 'Capture incorrecte',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $payment->refresh();
+        $enrollment->refresh()->load(['formation.module', 'payments']);
+
+        $this->assertSame(FormationPayment::STATUS_FAILED, $payment->status);
+        $this->assertNull($payment->paid_at);
+        $this->assertSame(0, $enrollment->paymentSummary()['paid_amount']);
+        $this->assertFalse($enrollment->accessAssessment()['granted']);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'payment.revoked',
+            'subject_id' => $payment->id,
+        ]);
+
+        // 3. Re-validation puis annulation forcée de toute l'inscription (ex. mauvaise personne inscrite)
+        $this->actingAs($admin)
+            ->patch(route('admin.payments.status', $payment), [
+                'decision' => 'force_approve',
+            ])
+            ->assertRedirect();
+
+        // Sans force=1 -> bloqué par sécurité
+        $this->actingAs($admin)
+            ->delete(route('admin.formation-enrollments.destroy', $enrollment))
+            ->assertSessionHasErrors('status');
+
+        // Avec force=1 -> inscription et paiements supprimés proprement
+        $this->actingAs($admin)
+            ->delete(route('admin.formation-enrollments.destroy', $enrollment), [
+                'force' => '1',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('inscriptions_formation', ['id' => $enrollment->id]);
+        $this->assertDatabaseMissing('paiements', ['id' => $payment->id]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'enrollment.force_deleted_by_admin',
+        ]);
+    }
 }

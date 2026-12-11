@@ -303,16 +303,18 @@ class FormationEnrollmentController extends Controller
         FormationEnrollment $formationEnrollment,
         NotificationDispatcher $dispatcher,
     ): RedirectResponse {
-        if (! $formationEnrollment->canBeCancelled()) {
+        $isForced = $request->boolean('force');
+        if (! $formationEnrollment->canBeCancelled() && ! $isForced) {
             return back()->withErrors([
                 'status' => 'Impossible d’annuler cette inscription : un paiement est déjà validé ou une preuve est en cours de vérification.',
             ]);
         }
 
-        $formationEnrollment->loadMissing(['user', 'formation']);
+        $formationEnrollment->loadMissing(['user', 'formation', 'payments']);
         $user = $formationEnrollment->user;
         $formationTitle = $formationEnrollment->formation?->title ?? 'votre formation';
         $enrollmentId = $formationEnrollment->id;
+        $paidAmount = (int) ($formationEnrollment->paymentSummary()['paid_amount'] ?? 0);
 
         $formationEnrollment->cancelAndDelete();
 
@@ -320,19 +322,27 @@ class FormationEnrollmentController extends Controller
             $dispatcher->notifyUser(
                 $user,
                 'Inscription annulée',
-                "Votre inscription non payée à « {$formationTitle} » a été retirée par l’administration. Vous pouvez vous réinscrire à tout moment.",
+                "Votre inscription à « {$formationTitle} » a été annulée par l’administration. Contactez EDC si vous avez besoin d’assistance.",
                 'inscription',
             );
         }
 
         AuditLog::record(
             $request,
-            'enrollment.deleted_by_admin',
+            $isForced ? 'enrollment.force_deleted_by_admin' : 'enrollment.deleted_by_admin',
             AuditLog::CATEGORY_OPERATION,
-            "Inscription non payée #{$enrollmentId} (« {$formationTitle} ») annulée et retirée par l’administration.",
+            ($isForced ? 'Annulation forcée de l’inscription #' : 'Inscription non payée #')."{$enrollmentId} (« {$formationTitle} ») retirée par l’administration"
+                .($paidAmount > 0 ? ' ('.number_format($paidAmount, 0, ',', ' ').' FCFA de paiements associés supprimés).' : '.'),
+            null,
+            ['enrollment_id' => $enrollmentId, 'paid_amount' => $paidAmount, 'forced' => $isForced],
         );
 
-        return back()->with('success', 'L’inscription non payée a été annulée et retirée de l’application client.');
+        return back()->with(
+            'success',
+            $isForced
+                ? 'L’inscription et ses paiements associés ont été annulés et retirés de l’application client.'
+                : 'L’inscription non payée a été annulée et retirée de l’application client.',
+        );
     }
 
     private function applyStatus(

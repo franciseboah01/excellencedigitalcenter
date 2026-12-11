@@ -196,8 +196,10 @@
                         <td><span class="badge">{{ $statusOptions[$item->status] ?? $item->status }}</span></td>
                         <td>
                             @php($nextStatuses = $allowedTransitions[$item->status] ?? [])
-                            @php($canDestroyEnrollment = $type === 'formation-enrollment' && isset($destroyRoute) && $item->canBeCancelled())
-                            @if ($nextStatuses === [] && ! $canDestroyEnrollment)
+                            @php($isEnrollmentRow = $type === 'formation-enrollment' && isset($destroyRoute))
+                            @php($canCancelWithoutForce = $isEnrollmentRow && $item->canBeCancelled())
+                            @php($enrollmentPaidAmount = $isEnrollmentRow ? (int) ($item->paymentSummary()['paid_amount'] ?? 0) : 0)
+                            @if ($nextStatuses === [] && ! $isEnrollmentRow)
                                 <span class="muted">Statut final</span>
                             @else
                                 <div class="actions" style="flex-wrap: wrap; gap: 6px;">
@@ -214,18 +216,23 @@
                                             <button type="submit">Enregistrer</button>
                                         </form>
                                     @endif
-                                    @if ($canDestroyEnrollment)
+                                    @if ($isEnrollmentRow)
                                         <form
                                             method="post"
                                             action="{{ route($destroyRoute, $item) }}"
-                                            data-confirm="Annuler et retirer cette inscription non payée de l’application du client ? Il pourra se réinscrire plus tard."
-                                            data-confirm-title="Annuler l’inscription non payée"
-                                            data-confirm-button="Oui, annuler"
+                                            data-confirm="{{ $canCancelWithoutForce
+                                                ? 'Annuler et retirer cette inscription non payée de l’application du client ? Il pourra se réinscrire plus tard.'
+                                                : 'Attention : cette inscription comporte un paiement validé ou une preuve en cours ('.number_format($enrollmentPaidAmount, 0, ',', ' ').' FCFA validés). Confirmez-vous l’annulation et la suppression définitive de cette inscription ?' }}"
+                                            data-confirm-title="{{ $canCancelWithoutForce ? 'Annuler l’inscription non payée' : 'Annuler de force cette inscription ?' }}"
+                                            data-confirm-button="{{ $canCancelWithoutForce ? 'Oui, annuler' : 'Oui, annuler de force' }}"
                                             data-confirm-variant="danger"
                                         >
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="danger">Annuler / Retirer</button>
+                                            @if (! $canCancelWithoutForce)
+                                                <input type="hidden" name="force" value="1">
+                                            @endif
+                                            <button type="submit" class="danger">{{ $canCancelWithoutForce ? 'Annuler / Retirer' : 'Annuler (forcer)' }}</button>
                                         </form>
                                     @endif
                                 </div>

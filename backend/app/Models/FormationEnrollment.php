@@ -185,12 +185,12 @@ class FormationEnrollment extends Model
     }
 
     /**
-     * Supprime proprement les tentatives non abouties/rejetées liées puis l'inscription.
+     * Supprime proprement les paiements liés (avec nettoyage des preuves) puis l'inscription.
      */
     public function cancelAndDelete(): void
     {
         DB::transaction(function (): void {
-            $this->payments()->delete();
+            $this->payments()->get()->each->delete();
             $this->delete();
         });
     }

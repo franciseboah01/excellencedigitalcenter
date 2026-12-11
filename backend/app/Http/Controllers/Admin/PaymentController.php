@@ -119,20 +119,27 @@ class PaymentController extends Controller
         NotificationDispatcher $dispatcher,
     ): RedirectResponse {
         $validated = $request->validate([
-            'decision' => ['required', Rule::in(['approve', 'force_approve', 'reject'])],
+            'decision' => ['required', Rule::in(['approve', 'force_approve', 'reject', 'revoke'])],
             'admin_note' => ['nullable', 'string', 'max:500'],
         ]);
 
         $decision = $validated['decision'];
         $isForced = $decision === 'force_approve';
+        $isRevoke = $decision === 'revoke';
 
-        if ($payment->status === FormationPayment::STATUS_PAID) {
+        if ($isRevoke) {
+            if ($payment->status !== FormationPayment::STATUS_PAID) {
+                return back()->withErrors([
+                    'payment' => 'Seul un paiement déjà validé peut être annulé.',
+                ]);
+            }
+        } elseif ($payment->status === FormationPayment::STATUS_PAID) {
             return back()->withErrors([
-                'payment' => 'Ce paiement est déjà validé et ne peut plus être modifié.',
+                'payment' => 'Ce paiement est déjà validé. Utilisez « Annuler la validation » si vous souhaitez le révoquer.',
             ]);
         }
 
-        if (! $isForced && $payment->status !== FormationPayment::STATUS_PENDING) {
+        if (! $isForced && ! $isRevoke && $payment->status !== FormationPayment::STATUS_PENDING) {
             return back()->withErrors([
                 'payment' => 'Ce paiement a déjà été traité et ne peut plus être modifié.',
             ]);
@@ -161,6 +168,13 @@ class PaymentController extends Controller
 
         if ($isApproved) {
             $this->approvePayment($payment, (int) $request->user()->id, $adminNote, forced: $isForced);
+        } elseif ($isRevoke) {
+            $payment->status = FormationPayment::STATUS_FAILED;
+            $payment->paid_at = null;
+            $payment->admin_note = $adminNote ?? 'Validation annulée par l’administration';
+            $payment->validated_by = $request->user()->id;
+            $payment->validated_at = now();
+            $payment->save();
         } else {
             $payment->status = FormationPayment::STATUS_FAILED;
             $payment->admin_note = $adminNote;
@@ -170,7 +184,7 @@ class PaymentController extends Controller
         }
 
         if ($client !== null) {
-            $this->notifyClient($payment, $client, $isApproved, $dispatcher);
+            $this->notifyClient($payment, $client, $isApproved, $dispatcher, revoked: $isRevoke);
         }
 
         $targetLabel = $payment->formationEnrollment?->formation?->title
@@ -180,11 +194,13 @@ class PaymentController extends Controller
         $auditAction = match ($decision) {
             'force_approve' => 'payment.force_approved',
             'approve' => 'payment.approved',
+            'revoke' => 'payment.revoked',
             default => 'payment.rejected',
         };
         $auditPrefix = match ($decision) {
             'force_approve' => 'Validation forcée',
             'approve' => 'Validation',
+            'revoke' => 'Annulation de la validation',
             default => 'Refus',
         };
 
@@ -201,6 +217,7 @@ class PaymentController extends Controller
             match ($decision) {
                 'force_approve' => 'Le paiement a été validé de force et l’accès du client est activé.',
                 'approve' => 'Le paiement a été validé et l’accès du client est activé.',
+                'revoke' => 'La validation du paiement a été annulée et le solde du client a été mis à jour.',
                 default => 'Le paiement a été refusé.',
             },
         );
@@ -250,6 +267,7 @@ class PaymentController extends Controller
         User $client,
         bool $isApproved,
         NotificationDispatcher $dispatcher,
+        bool $revoked = false,
     ): void {
         $amountFormatted = number_format($payment->amount, 0, ',', ' ');
 
@@ -262,8 +280,10 @@ class PaymentController extends Controller
                 $reason = $payment->admin_note ? " Motif : {$payment->admin_note}" : '';
                 $dispatcher->notifyUser(
                     $client,
-                    'Paiement refusé',
-                    "Votre preuve de paiement de {$amountFormatted} FCFA pour « {$title} » a été refusée.{$reason}",
+                    $revoked ? 'Validation de paiement annulée' : 'Paiement refusé',
+                    $revoked
+                        ? "La validation de votre paiement de {$amountFormatted} FCFA pour « {$title} » a été annulée par l’administration.{$reason}"
+                        : "Votre preuve de paiement de {$amountFormatted} FCFA pour « {$title} » a été refusée.{$reason}",
                     'formation',
                 );
 
@@ -292,8 +312,10 @@ class PaymentController extends Controller
                 $reason = $payment->admin_note ? " Motif : {$payment->admin_note}" : '';
                 $dispatcher->notifyUser(
                     $client,
-                    'Paiement refusé',
-                    "Votre preuve de paiement de {$amountFormatted} FCFA pour « {$title} » a été refusée.{$reason}",
+                    $revoked ? 'Validation de paiement annulée' : 'Paiement refusé',
+                    $revoked
+                        ? "La validation de votre paiement de {$amountFormatted} FCFA pour « {$title} » a été annulée par l’administration.{$reason}"
+                        : "Votre preuve de paiement de {$amountFormatted} FCFA pour « {$title} » a été refusée.{$reason}",
                     'demande',
                 );
 

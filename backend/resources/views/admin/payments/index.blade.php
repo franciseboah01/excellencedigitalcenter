@@ -218,15 +218,31 @@
                                         @endif
                                     </div>
                                 @elseif ($payment->status === 'paye')
-                                    <a
-                                        href="{{ route('admin.payments.receipt', $payment) }}"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="button accent"
-                                        style="padding: 6px 11px; font-size: .84rem;"
-                                    >
-                                        Reçu {{ $payment->receiptNumber() }}
-                                    </a>
+                                    <div class="actions" style="gap: 6px; flex-wrap: wrap;">
+                                        <a
+                                            href="{{ route('admin.payments.receipt', $payment) }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="button accent"
+                                            style="padding: 6px 11px; font-size: .84rem;"
+                                        >
+                                            Reçu {{ $payment->receiptNumber() }}
+                                        </a>
+                                        <form
+                                            method="post"
+                                            action="{{ route('admin.payments.status', $payment) }}"
+                                            class="inline"
+                                            data-confirm="Annuler la validation de ce paiement de {{ number_format($payment->amount, 0, ',', ' ') }} FCFA ? Le montant sera retiré du solde payé et l’accès du client pourra être suspendu."
+                                            data-confirm-title="Annuler la validation du paiement ?"
+                                            data-confirm-button="Oui, annuler la validation"
+                                            data-confirm-variant="danger"
+                                        >
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="decision" value="revoke">
+                                            <button class="danger" type="submit" style="padding: 6px 10px; font-size: .8rem;">Annuler</button>
+                                        </form>
+                                    </div>
                                 @else
                                     <div class="actions" style="gap: 6px; flex-wrap: wrap;">
                                         <span class="muted">Refusé</span>
