@@ -343,4 +343,47 @@ class PublicSiteAndContentTest extends TestCase
             ->assertSee('Devis rapide WhatsApp')
             ->assertSee('https://wa.me/2250748746140?text=', false);
     }
+
+    public function test_public_certificate_verification_search_page_redirects_valid_code_and_rejects_unknown(): void
+    {
+        $learner = User::factory()->create(['name' => 'Kouassi Yao']);
+        $module = Module::create([
+            'name' => 'Bureautique',
+            'slug' => 'bureautique-lookup',
+            'is_active' => true,
+        ]);
+        $formation = Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Word Pro',
+            'slug' => 'word-pro-lookup',
+            'description' => 'Formation Word.',
+            'price' => 15000,
+            'duration' => '2 semaines',
+            'is_active' => true,
+        ]);
+        Certificate::create([
+            'user_id' => $learner->id,
+            'formation_id' => $formation->id,
+            'certificate_code' => 'EDC-2026-LOOK99',
+            'issued_at' => now(),
+        ]);
+
+        // Bouton et lien présents sur l'accueil et dans le footer
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Vérifier un certificat')
+            ->assertSee(route('site.certificates.verify'), false);
+
+        $this->get('/verifier-certificat')
+            ->assertOk()
+            ->assertSee('Vérifier un certificat EDC');
+
+        // Code valide (même en minuscules) -> redirige vers la page officielle du certificat
+        $this->post('/verifier-certificat', ['code' => 'edc-2026-look99'])
+            ->assertRedirect(route('certificates.show', ['code' => 'EDC-2026-LOOK99']));
+
+        // Code inconnu -> erreur claire
+        $this->post('/verifier-certificat', ['code' => 'EDC-2026-INCONNU'])
+            ->assertSessionHasErrors('code');
+    }
 }

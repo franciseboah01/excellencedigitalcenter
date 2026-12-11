@@ -47,6 +47,11 @@ Route::get('/cgu', [PublicSiteController::class, 'legal'])->defaults('page', 'cg
 Route::get('/confidentialite', [PublicSiteController::class, 'legal'])->defaults('page', 'confidentialite')->name('site.legal.privacy');
 Route::get('/suppression-compte', [PublicSiteController::class, 'accountDeletion'])->name('site.account-deletion');
 
+Route::get('/verifier-certificat', [CertificatePublicController::class, 'verifyForm'])
+    ->name('site.certificates.verify');
+Route::post('/verifier-certificat', [CertificatePublicController::class, 'verifyLookup'])
+    ->middleware('throttle:30,1')
+    ->name('site.certificates.verify.submit');
 Route::get('/certificats/{code}', [CertificatePublicController::class, 'show'])
     ->name('certificates.show');
 

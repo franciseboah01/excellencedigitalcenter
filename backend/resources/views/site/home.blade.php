@@ -170,7 +170,10 @@
                 <p class="muted" style="margin:0 0 18px;max-width:780px;font-size:1rem;">
                     Chez EDC, pas de certificat de complaisance. Après validation de tes cours et de tes quiz, tu reçois un certificat officiel A4 muni d’un numéro unique et d’un QR Code. N’importe quel employeur ou administration peut en vérifier l’authenticité en ligne en 2 secondes.
                 </p>
-                <a class="btn" href="{{ route('site.download') }}">Commencer ma formation sur l’app →</a>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+                    <a class="btn" href="{{ route('site.download') }}">Commencer ma formation sur l’app →</a>
+                    <a class="btn outline" href="{{ route('site.certificates.verify') }}">🎓 Vérifier un certificat</a>
+                </div>
             </div>
         </div>
     </section>

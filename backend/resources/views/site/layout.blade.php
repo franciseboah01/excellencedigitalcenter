@@ -364,6 +364,7 @@
                         <a href="{{ route('site.blog.index') }}">Blog</a>
                         <a href="{{ route('site.faq') }}">FAQ</a>
                         <a href="{{ route('site.download') }}">Application mobile</a>
+                        <a href="{{ route('site.certificates.verify') }}">Vérifier un certificat</a>
                     </div>
                 </div>
                 <div>
