@@ -32,7 +32,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicSiteController::class, 'home'])->name('site.home');
 Route::get('/services', [PublicSiteController::class, 'services'])->name('site.services');
+Route::get('/services/{slug}', [PublicSiteController::class, 'serviceShow'])->name('site.services.show');
 Route::get('/formations', [PublicSiteController::class, 'formations'])->name('site.formations');
+Route::get('/formations/{slug}', [PublicSiteController::class, 'formationShow'])->name('site.formations.show');
 Route::get('/blog', [PublicSiteController::class, 'blog'])->name('site.blog.index');
 Route::get('/blog/{slug}', [PublicSiteController::class, 'blogShow'])->name('site.blog.show');
 Route::get('/faq', [PublicSiteController::class, 'faq'])->name('site.faq');

@@ -2,11 +2,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../models/catalog_item.dart';
+import '../services/payment_api.dart';
 import '../services/service_requests_api.dart';
 import '../services/token_storage.dart';
 import '../theme/edc_theme.dart';
 import '../widgets/edc_cached_image.dart';
 import '../widgets/related_catalog_carousel.dart';
+import 'payment_screen.dart';
 
 class ServiceRequestFormScreen extends StatefulWidget {
   const ServiceRequestFormScreen({
@@ -14,11 +16,15 @@ class ServiceRequestFormScreen extends StatefulWidget {
     required this.service,
     required this.api,
     this.allServices = const [],
+    this.paymentApi,
+    this.initialPhone,
   });
 
   final ServiceListing service;
   final ServiceRequestsApi api;
   final List<ServiceListing> allServices;
+  final PaymentApi? paymentApi;
+  final String? initialPhone;
 
   @override
   State<ServiceRequestFormScreen> createState() =>
@@ -65,12 +71,35 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
     });
 
     try {
-      await widget.api.submit(
+      final created = await widget.api.submit(
         serviceId: widget.service.id,
         description: _descriptionController.text,
         attachmentPath: _attachmentPath,
       );
       if (!mounted) return;
+
+      final summary = created.paymentSummary;
+      final needsImmediatePayment =
+          summary != null &&
+          !summary.isFullyPaid &&
+          (summary.remainingAmount ?? 0) > 0;
+
+      if (needsImmediatePayment) {
+        await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (_) => PaymentScreen(
+              targetType: 'service',
+              targetId: created.id,
+              targetTitle: widget.service.title,
+              summary: summary,
+              api: widget.paymentApi ?? PaymentApi(),
+              initialPhone: widget.initialPhone,
+            ),
+          ),
+        );
+        if (!mounted) return;
+      }
+
       Navigator.of(context).pop(true);
     } on ServiceRequestApiException catch (error) {
       if (!mounted) return;
@@ -105,21 +134,24 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
     final service = widget.service;
     final imageUrl = service.imageUrl;
     final hasImage = imageUrl != null && imageUrl.isNotEmpty;
+    final hasFixedPrice = service.price != null && service.price! > 0;
 
     return Scaffold(
       backgroundColor: EdcColors.background,
-      appBar: AppBar(title: const Text('Nouvelle demande')),
+      appBar: AppBar(title: const Text('Détail & Commande')),
       body: SafeArea(
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(18),
-          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             Card(
               clipBehavior: Clip.antiAlias,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(
-                    height: 155,
+                    height: 170,
                     child: hasImage
                         ? EdcCachedImage(
                             url: imageUrl,
@@ -134,88 +166,100 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
                         : _buildFallbackHeader(),
                   ),
                   Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Expanded(
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: EdcColors.primaryBlue.withValues(
+                                  alpha: 0.1,
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
                               child: Text(
-                                service.title,
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(
-                                      color: EdcColors.deepBlue,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                service.category.name,
+                                style: const TextStyle(
+                                  color: EdcColors.primaryBlue,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                             if (service.hasPromo)
                               Container(
-                                margin: const EdgeInsets.only(left: 8),
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
+                                  horizontal: 9,
+                                  vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
                                   color: EdcColors.accentYellow,
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
                                   '-${service.discountPercent}% PROMO',
                                   style: const TextStyle(
                                     color: EdcColors.deepBlue,
                                     fontWeight: FontWeight.w900,
-                                    fontSize: 10.5,
+                                    fontSize: 11,
                                   ),
                                 ),
                               ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 10),
+                        Text(
+                          service.title,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                color: EdcColors.deepBlue,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                        const SizedBox(height: 8),
                         Row(
                           children: [
-                            Text(
-                              service.category.name,
-                              style: const TextStyle(
-                                color: EdcColors.textMuted,
-                                fontSize: 13,
-                              ),
-                            ),
-                            const Spacer(),
                             if (service.hasPromo) ...[
                               Text(
                                 '${_formatPrice(service.originalPrice!)} FCFA',
                                 style: const TextStyle(
                                   color: EdcColors.textMuted,
                                   decoration: TextDecoration.lineThrough,
-                                  fontSize: 12,
+                                  fontSize: 12.5,
                                 ),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 8),
                             ],
                             Text(
-                              service.price == null
-                                  ? 'Sur devis'
-                                  : '${_formatPrice(service.price!)} FCFA',
+                              hasFixedPrice
+                                  ? '${_formatPrice(service.price!)} FCFA'
+                                  : 'Sur devis',
                               style: const TextStyle(
                                 color: EdcColors.primaryBlue,
                                 fontWeight: FontWeight.w900,
-                                fontSize: 14.5,
+                                fontSize: 17,
                               ),
                             ),
                           ],
                         ),
                         if (service.description.trim().isNotEmpty) ...[
-                          const Divider(height: 18),
+                          const Divider(height: 20),
                           Text(
                             service.description.trim(),
                             key: const Key('service-form-description'),
                             style: const TextStyle(
                               color: EdcColors.textPrimary,
-                              fontSize: 13.5,
-                              height: 1.45,
+                              fontSize: 14,
+                              height: 1.48,
                             ),
                           ),
                         ],
@@ -223,6 +267,45 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
                     ),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              key: const Key('service-steps-card'),
+              child: Padding(
+                padding: const EdgeInsets.all(15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Comment ça se passe ?',
+                      style: TextStyle(
+                        color: EdcColors.deepBlue,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const _ServiceStepRow(
+                      step: '1',
+                      text:
+                          'Décrivez votre besoin ci-dessous (avec exemple si utile).',
+                    ),
+                    const SizedBox(height: 7),
+                    _ServiceStepRow(
+                      step: '2',
+                      text: hasFixedPrice
+                          ? 'Passez directement au paiement sécurisé juste après.'
+                          : 'L’équipe EDC valide votre devis avant tout paiement.',
+                    ),
+                    const SizedBox(height: 7),
+                    const _ServiceStepRow(
+                      step: '3',
+                      text:
+                          'Suivez l’avancement en temps réel et échangez sur le Chat EDC.',
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 18),
@@ -384,30 +467,53 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 20),
-            ElevatedButton(
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
               key: const Key('submit-service-request-button'),
               onPressed: _isSubmitting ? null : _submit,
-              child: _isSubmitting
+              icon: _isSubmitting
                   ? const SizedBox(
-                      height: 22,
-                      width: 22,
+                      height: 20,
+                      width: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Envoyer la demande'),
+                  : Icon(
+                      hasFixedPrice
+                          ? Icons.lock_outline_rounded
+                          : Icons.send_rounded,
+                      size: 19,
+                    ),
+              label: Text(
+                hasFixedPrice
+                    ? 'Commander & passer au paiement'
+                    : 'Envoyer la demande',
+              ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              service.price != null
-                  ? 'Votre demande sera enregistrée et vous pourrez régler ce service juste après dans « Mes demandes ».'
-                  : 'Votre demande sera enregistrée en attente de devis. L’administration fixera le tarif avant votre paiement.',
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(color: EdcColors.textMuted),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.verified_user_outlined,
+                  size: 15,
+                  color: EdcColors.success,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    hasFixedPrice
+                        ? 'Paiement sécurisé (Mobile Money / Carte) + reçu PDF officiel.'
+                        : 'Votre demande est enregistrée sans engagement : EDC fixe le devis avant paiement.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelMedium?.copyWith(color: EdcColors.textMuted),
+                  ),
+                ),
+              ],
             ),
             if (widget.allServices.isNotEmpty)
               RelatedServicesCarousel(
@@ -420,6 +526,8 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
                         service: selected,
                         api: widget.api,
                         allServices: widget.allServices,
+                        paymentApi: widget.paymentApi,
+                        initialPhone: widget.initialPhone,
                       ),
                     ),
                   );
@@ -427,6 +535,7 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
               ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -450,6 +559,50 @@ class _ServiceRequestFormScreenState extends State<ServiceRequestFormScreen> {
         ),
         child: Icon(icon, color: EdcColors.accentYellow, size: 36),
       ),
+    );
+  }
+}
+
+class _ServiceStepRow extends StatelessWidget {
+  const _ServiceStepRow({required this.step, required this.text});
+
+  final String step;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: EdcColors.primaryBlue.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            step,
+            style: const TextStyle(
+              color: EdcColors.primaryBlue,
+              fontWeight: FontWeight.w900,
+              fontSize: 12,
+            ),
+          ),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: EdcColors.textPrimary,
+              fontSize: 13,
+              height: 1.38,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

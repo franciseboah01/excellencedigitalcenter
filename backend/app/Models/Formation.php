@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Storage;
     'title',
     'slug',
     'description',
+    'objectives',
+    'prerequisites',
     'price',
     'min_payment_amount',
     'chariow_product_id',
@@ -53,6 +55,29 @@ class Formation extends Model
     public function quizzes(): HasMany
     {
         return $this->hasMany(Quiz::class);
+    }
+
+    /**
+     * Retourne la liste nettoyée des objectifs pédagogiques (1 ligne = 1 point).
+     *
+     * @return list<string>
+     */
+    public function objectivesList(): array
+    {
+        if (! is_string($this->objectives) || trim($this->objectives) === '') {
+            return [];
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', $this->objectives) ?: [];
+        $items = [];
+        foreach ($lines as $line) {
+            $clean = trim((string) preg_replace('/^[\-\•\*\d\.\)\s]+/u', '', trim($line)));
+            if ($clean !== '') {
+                $items[] = $clean;
+            }
+        }
+
+        return $items;
     }
 
     public function imageUrl(): ?string

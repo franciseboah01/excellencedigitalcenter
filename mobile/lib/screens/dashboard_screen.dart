@@ -2929,6 +2929,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           service: service,
           api: ServiceRequestsApi(),
           allServices: _services,
+          initialPhone: _currentUser.phone,
         ),
       ),
     );

@@ -7,6 +7,8 @@ use App\Models\BlogPost;
 use App\Models\Category;
 use App\Models\FaqItem;
 use App\Models\Formation;
+use App\Models\FormationEnrollment;
+use App\Models\HomeBanner;
 use App\Models\Module;
 use App\Models\Service;
 use App\Models\User;
@@ -87,9 +89,113 @@ class PublicSiteController extends Controller
                 ->whereHas('module', fn ($q) => $q->where('is_active', true))
                 ->when($moduleId !== null, fn ($q) => $q->where('module_id', $moduleId))
                 ->with('module:id,name')
+                ->withCount([
+                    'resources as courses_count' => fn ($q) => $q->where('is_active', true),
+                    'quizzes as quizzes_count' => fn ($q) => $q->where('is_active', true),
+                ])
                 ->orderBy('sort_order')
                 ->orderBy('title')
                 ->get(),
+        ]);
+    }
+
+    public function formationShow(string $slug): View
+    {
+        $formation = Formation::query()
+            ->where('slug', $slug)
+            ->where('is_active', true)
+            ->whereHas('module', fn ($q) => $q->where('is_active', true))
+            ->with([
+                'module:id,name,slug',
+                'resources' => fn ($q) => $q
+                    ->where('is_active', true)
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->select([
+                        'id',
+                        'formation_id',
+                        'section',
+                        'title',
+                        'duration',
+                        'video_provider',
+                        'video_id',
+                        'file_path',
+                        'sort_order',
+                    ]),
+            ])
+            ->withCount([
+                'resources as courses_count' => fn ($q) => $q->where('is_active', true),
+                'quizzes as quizzes_count' => fn ($q) => $q->where('is_active', true),
+                'enrollments as learners_count' => fn ($q) => $q->where('status', FormationEnrollment::STATUS_APPROVED),
+            ])
+            ->firstOrFail();
+
+        $promo = HomeBanner::activePromoForFormation((int) $formation->id);
+        $basePrice = (int) $formation->price;
+        $discountPercent = ($promo !== null && $promo->discount_percent > 0 && $basePrice > 0)
+            ? (int) $promo->discount_percent
+            : null;
+        $effectivePrice = $discountPercent !== null
+            ? HomeBanner::discountedPrice($basePrice, $discountPercent)
+            : $basePrice;
+
+        $related = Formation::query()
+            ->where('is_active', true)
+            ->where('id', '!=', $formation->id)
+            ->whereHas('module', fn ($q) => $q->where('is_active', true))
+            ->with('module:id,name')
+            ->orderByRaw('CASE WHEN module_id = ? THEN 0 ELSE 1 END', [$formation->module_id])
+            ->orderBy('sort_order')
+            ->orderBy('title')
+            ->limit(3)
+            ->get();
+
+        return view('site.formation-show', [
+            'contact' => AppSetting::contactSettings(),
+            'formation' => $formation,
+            'effectivePrice' => $effectivePrice,
+            'basePrice' => $basePrice,
+            'discountPercent' => $discountPercent,
+            'relatedFormations' => $related,
+        ]);
+    }
+
+    public function serviceShow(string $slug): View
+    {
+        $service = Service::query()
+            ->where('slug', $slug)
+            ->where('is_active', true)
+            ->whereHas('category', fn ($q) => $q->where('is_active', true))
+            ->with('category:id,name,slug')
+            ->firstOrFail();
+
+        $promo = HomeBanner::activePromoForService((int) $service->id);
+        $basePrice = $service->price !== null ? (int) $service->price : null;
+        $discountPercent = ($promo !== null && $promo->discount_percent > 0 && $basePrice !== null && $basePrice > 0)
+            ? (int) $promo->discount_percent
+            : null;
+        $effectivePrice = ($discountPercent !== null && $basePrice !== null)
+            ? HomeBanner::discountedPrice($basePrice, $discountPercent)
+            : $basePrice;
+
+        $related = Service::query()
+            ->where('is_active', true)
+            ->where('id', '!=', $service->id)
+            ->whereHas('category', fn ($q) => $q->where('is_active', true))
+            ->with('category:id,name')
+            ->orderByRaw('CASE WHEN category_id = ? THEN 0 ELSE 1 END', [$service->category_id])
+            ->orderBy('sort_order')
+            ->orderBy('title')
+            ->limit(3)
+            ->get();
+
+        return view('site.service-show', [
+            'contact' => AppSetting::contactSettings(),
+            'service' => $service,
+            'effectivePrice' => $effectivePrice,
+            'basePrice' => $basePrice,
+            'discountPercent' => $discountPercent,
+            'relatedServices' => $related,
         ]);
     }
 

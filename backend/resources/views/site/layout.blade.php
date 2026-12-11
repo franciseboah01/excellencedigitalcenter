@@ -6,6 +6,7 @@
     <title>@yield('title', 'Excellence Digital Center · Former • Créer • Réussir')</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <meta name="description" content="@yield('meta_description', 'Excellence Digital Center (EDC) — Formations pratiques, services numériques et accompagnement digital en Côte d’Ivoire.')">
+    @yield('meta_head')
     <style nonce="{{ $cspNonce ?? '' }}">
         :root {
             --blue: #0052cc;
@@ -99,6 +100,46 @@
             background: linear-gradient(135deg, var(--blue) 0%, var(--deep) 100%);
             color: rgba(255, 255, 255, .92); font-weight: 800; font-size: .95rem;
             letter-spacing: .04em; text-transform: uppercase;
+        }
+        .detail-layout {
+            display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, .95fr);
+            gap: 24px; align-items: start;
+        }
+        .detail-sticky { position: sticky; top: 82px; }
+        .detail-hero-media {
+            border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 9;
+            background: linear-gradient(135deg, var(--blue) 0%, var(--deep) 100%);
+            border: 1px solid var(--border); margin-bottom: 18px;
+        }
+        .detail-hero-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .kpi-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+        .kpi-pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 6px 12px; border-radius: 999px; background: #eff6ff;
+            color: var(--deep); font-size: .86rem; font-weight: 700;
+            border: 1px solid #dbeafe;
+        }
+        .check-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+        .check-list li { display: flex; align-items: flex-start; gap: 10px; }
+        .curriculum-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+        .curriculum-item {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 11px 14px; border-radius: 12px; background: #f8fafc;
+            border: 1px solid var(--border);
+        }
+        .breadcrumb { font-size: .88rem; color: var(--muted); margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .promo-badge {
+            display: inline-block; padding: 4px 10px; border-radius: 999px;
+            background: var(--yellow); color: var(--deep); font-weight: 900; font-size: .78rem;
+        }
+        .installment-box {
+            margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+            background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+            font-size: .88rem; font-weight: 700;
+        }
+        @media (max-width: 860px) {
+            .detail-layout { grid-template-columns: 1fr; }
+            .detail-sticky { position: static; }
         }
         .card-body {
             padding: 18px 20px 20px; display: flex; flex-direction: column; flex: 1;

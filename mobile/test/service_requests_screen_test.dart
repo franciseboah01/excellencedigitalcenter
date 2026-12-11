@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:edc_mobile/models/authenticated_user.dart';
 import 'package:edc_mobile/models/catalog_item.dart';
+import 'package:edc_mobile/screens/payment_screen.dart';
 import 'package:edc_mobile/screens/service_request_form_screen.dart';
 import 'package:edc_mobile/screens/service_requests_screen.dart';
 import 'package:edc_mobile/services/catalog_api.dart';
+import 'package:edc_mobile/services/payment_api.dart';
 import 'package:edc_mobile/services/service_requests_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -278,6 +280,111 @@ void main() {
         find.text('Vous n’avez pas encore envoyé de demande.'),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'submitting a fixed-price service immediately opens PaymentScreen',
+    (tester) async {
+      const fixedService = ServiceListing(
+        id: 9,
+        title: 'CV Professionnel',
+        slug: 'cv-professionnel',
+        description: 'Création de CV moderne en 24h.',
+        price: 5000,
+        category: CatalogCategory(id: 2, name: 'Bureautique', slug: 'bureautique'),
+      );
+
+      final serviceApi = ServiceRequestsApi(
+        client: MockClient((request) async {
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'id': 99,
+                'description': 'Je veux un CV moderne pour un poste en comptabilité.',
+                'status': 'en_attente',
+                'created_at': '2026-12-11T10:00:00Z',
+                'service': {
+                  'id': 9,
+                  'title': 'CV Professionnel',
+                  'slug': 'cv-professionnel',
+                  'price': 5000,
+                },
+                'payment_summary': {
+                  'expected_amount': 5000,
+                  'paid_amount': 0,
+                  'remaining_amount': 5000,
+                  'pending_amount': 0,
+                  'min_payment_amount': null,
+                  'is_fully_paid': false,
+                  'has_approved_payment': false,
+                  'latest_payment': null,
+                },
+              },
+            }),
+            201,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final paymentApi = PaymentApi(
+        client: MockClient((request) async {
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'payment': {
+                  'provider_name': 'Wave',
+                  'base_url': 'https://pay.wave.com/m/test',
+                  'fee_percent': 1,
+                  'chariow_enabled': true,
+                  'chariow_min_amount': 5000,
+                },
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ServiceRequestFormScreen(
+            service: fixedService,
+            api: serviceApi,
+            paymentApi: paymentApi,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('service-steps-card')), findsOneWidget);
+      expect(find.text('Commander & passer au paiement'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const Key('service-request-description-field')),
+        'Je veux un CV moderne pour un poste en comptabilité.',
+      );
+      final submitBtn = find.byKey(const Key('submit-service-request-button'));
+      await tester.scrollUntilVisible(
+        submitBtn,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PaymentScreen), findsOneWidget);
+      expect(find.text('CV Professionnel'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.text('Paiement en ligne sécurisé'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Paiement en ligne sécurisé'), findsOneWidget);
     },
   );
 }

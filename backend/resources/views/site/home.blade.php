@@ -55,9 +55,12 @@
                         </div>
                         <div class="card-body">
                             <div><span class="tag">{{ $formation->module?->name ?? 'Formation' }}</span></div>
-                            <h3>{{ $formation->title }}</h3>
+                            <h3><a href="{{ route('site.formations.show', $formation->slug) }}" style="color:var(--deep);">{{ $formation->title }}</a></h3>
                             <p class="muted" style="margin:0;">{{ \Illuminate\Support\Str::limit($formation->description, 120) }}</p>
                             <div class="price">{{ number_format($formation->price, 0, ',', ' ') }} FCFA · {{ $formation->duration }}</div>
+                            <div style="margin-top:12px;">
+                                <a href="{{ route('site.formations.show', $formation->slug) }}" style="font-weight:700;">Voir le détail →</a>
+                            </div>
                         </div>
                     </article>
                 @empty
@@ -89,10 +92,13 @@
                         </div>
                         <div class="card-body">
                             <div><span class="tag">{{ $service->category?->name ?? 'Service' }}</span></div>
-                            <h3>{{ $service->title }}</h3>
+                            <h3><a href="{{ route('site.services.show', $service->slug) }}" style="color:var(--deep);">{{ $service->title }}</a></h3>
                             <p class="muted" style="margin:0;">{{ \Illuminate\Support\Str::limit($service->description, 120) }}</p>
                             <div class="price">
                                 {{ $service->price ? number_format($service->price, 0, ',', ' ').' FCFA' : 'Sur devis' }}
+                            </div>
+                            <div style="margin-top:12px;">
+                                <a href="{{ route('site.services.show', $service->slug) }}" style="font-weight:700;">Voir le détail →</a>
                             </div>
                         </div>
                     </article>

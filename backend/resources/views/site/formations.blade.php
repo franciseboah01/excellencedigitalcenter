@@ -33,16 +33,16 @@
                         </div>
                         <div class="card-body">
                             <div><span class="tag">{{ $formation->module?->name ?? 'Formation' }}</span></div>
-                            <h3>{{ $formation->title }}</h3>
-                            <p class="muted" style="margin:0;">{{ $formation->description }}</p>
+                            <h3><a href="{{ route('site.formations.show', $formation->slug) }}" style="color:var(--deep);">{{ $formation->title }}</a></h3>
+                            <p class="muted" style="margin:0;">{{ \Illuminate\Support\Str::limit($formation->description, 150) }}</p>
                             <div class="price">{{ number_format($formation->price, 0, ',', ' ') }} FCFA · {{ $formation->duration }}</div>
-                            @if ($formation->min_payment_amount)
+                            @if ($formation->min_payment_amount && $formation->min_payment_amount < $formation->price)
                                 <div class="muted" style="font-size:.85rem;margin-top:4px;">
                                     Paiement en tranches dès {{ number_format($formation->min_payment_amount, 0, ',', ' ') }} FCFA
                                 </div>
                             @endif
-                            <div style="margin-top:14px;">
-                                <a class="btn" href="{{ route('site.download') }}">S’inscrire dans l’app</a>
+                            <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+                                <a class="btn" href="{{ route('site.formations.show', $formation->slug) }}">Voir le programme</a>
                             </div>
                         </div>
                     </article>
