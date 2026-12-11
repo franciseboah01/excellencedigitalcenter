@@ -12,6 +12,7 @@ use App\Models\Service;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Models\VideoSession;
+use App\Services\AccountingService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -26,6 +27,8 @@ class ExportController extends Controller
         'clients' => 'Clients (Utilisateurs)',
         'admins' => 'Administrateurs & Formateurs',
         'payments' => 'Paiements (Formations & Services)',
+        'accounting_ledger' => 'Comptabilité — Journal complet (Entrées, Sorties, Remboursements)',
+        'accounting_summary' => 'Comptabilité — Bilan mensuel & Solde',
         'enrollments' => 'Inscriptions aux formations',
         'service_requests' => 'Demandes de services',
         'formations' => 'Catalogue Formations',
@@ -46,6 +49,8 @@ class ExportController extends Controller
         'clients' => 'users',
         'admins' => 'admins',
         'payments' => 'payments',
+        'accounting_ledger' => 'accounting',
+        'accounting_summary' => 'accounting',
         'enrollments' => 'formation_enrollments',
         'service_requests' => 'service_requests',
         'formations' => 'formations',
@@ -348,6 +353,8 @@ class ExportController extends Controller
                     ])
                     ->all(),
             ],
+            'accounting_ledger' => $this->buildAccountingLedgerDataset($from, $to),
+            'accounting_summary' => $this->buildAccountingSummaryDataset($from, $to),
             'audit_logs' => [
                 ['Date', 'Acteur', 'Rôle', 'Catégorie', 'Action', 'Description', 'IP'],
                 AuditLog::query()
@@ -369,5 +376,94 @@ class ExportController extends Controller
             ],
             default => [[], []],
         };
+    }
+
+    /**
+     * @return array{0: list<string>, 1: list<list<scalar|null>>}
+     */
+    private function buildAccountingLedgerDataset(?string $from, ?string $to): array
+    {
+        $accounting = app(AccountingService::class);
+        $periodInfo = ($from || $to)
+            ? $accounting->resolvePeriod('custom', from: $from, to: $to)
+            : $accounting->resolvePeriod('annual', year: (int) now()->year);
+        $report = $accounting->buildReport($periodInfo['start'], $periodInfo['end'], $periodInfo['label']);
+
+        return [
+            ['Date', 'Type', 'Libellé', 'Client / Catégorie', 'Moyen', 'Référence', 'Entrée (FCFA)', 'Sortie (FCFA)', 'Frais (FCFA)', 'Notes'],
+            array_map(
+                fn (array $item): array => [
+                    $item['date'],
+                    $item['kind_label'],
+                    $item['label'],
+                    $item['counterparty'],
+                    $item['method'],
+                    $item['reference'],
+                    $item['income'],
+                    $item['outflow'],
+                    $item['fee_amount'],
+                    $item['notes'] ?? '',
+                ],
+                $report['ledger'],
+            ),
+        ];
+    }
+
+    /**
+     * @return array{0: list<string>, 1: list<list<scalar|null>>}
+     */
+    private function buildAccountingSummaryDataset(?string $from, ?string $to): array
+    {
+        $accounting = app(AccountingService::class);
+        $periodInfo = ($from || $to)
+            ? $accounting->resolvePeriod('custom', from: $from, to: $to)
+            : $accounting->resolvePeriod('annual', year: (int) now()->year);
+        $report = $accounting->buildReport($periodInfo['start'], $periodInfo['end'], $periodInfo['label']);
+
+        $rows = array_map(
+            fn (array $m): array => [
+                $m['month_label'],
+                $m['formations_income'],
+                $m['services_income'],
+                $m['manual_income'],
+                $m['total_income'],
+                $m['expenses'],
+                $m['refunds'],
+                $m['total_outflow'],
+                $m['net_balance'],
+                $m['running_balance'],
+            ],
+            $report['monthly_breakdown'],
+        );
+
+        $kpis = $report['kpis'];
+        $rows[] = [
+            'TOTAL — '.$periodInfo['label'],
+            $kpis['formations_income'],
+            $kpis['services_income'],
+            $kpis['manual_income'],
+            $kpis['total_income'],
+            $kpis['expenses'],
+            $kpis['refunds'],
+            $kpis['total_outflow'],
+            $kpis['net_balance'],
+            $kpis['global_treasury'],
+        ];
+
+        return [
+            [
+                'Mois',
+                'Entrées Formations (FCFA)',
+                'Entrées Services (FCFA)',
+                'Entrées Manuelles (FCFA)',
+                'Total Entrées (FCFA)',
+                'Dépenses / Sorties (FCFA)',
+                'Remboursements (FCFA)',
+                'Total Sorties (FCFA)',
+                'Solde Net Mois (FCFA)',
+                'Solde Cumulé (FCFA)',
+            ],
+            $rows,
+        ];
     }
 }

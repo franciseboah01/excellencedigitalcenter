@@ -29,6 +29,7 @@ class EnsureAdmin
         'admin.service-requests.' => 'service_requests',
         'admin.formation-enrollments.' => 'formation_enrollments',
         'admin.payments.' => 'payments',
+        'admin.accounting.' => 'accounting',
         'admin.banners.' => 'banners',
         'admin.announcements.' => 'announcements',
         'admin.blog.' => 'blog',

@@ -425,9 +425,9 @@
                     </details>
                 @endif
 
-                @php($canOps = $navUser?->canAccessAdminSection('service_requests') || $navUser?->canAccessAdminSection('formation_enrollments') || $navUser?->canAccessAdminSection('payments') || $navUser?->canAccessAdminSection('exports'))
+                @php($canOps = $navUser?->canAccessAdminSection('service_requests') || $navUser?->canAccessAdminSection('formation_enrollments') || $navUser?->canAccessAdminSection('payments') || $navUser?->canAccessAdminSection('accounting') || $navUser?->canAccessAdminSection('exports'))
                 @if ($canOps)
-                    <details class="sidebar-group" @if (request()->routeIs('admin.service-requests.*', 'admin.formation-enrollments.*', 'admin.payments.*', 'admin.exports.*')) open @endif>
+                    <details class="sidebar-group" @if (request()->routeIs('admin.service-requests.*', 'admin.formation-enrollments.*', 'admin.payments.*', 'admin.accounting.*', 'admin.exports.*')) open @endif>
                         <summary>
                             <span>Opérations &amp; Finances</span>
                             @if (($badges['group_operations'] ?? 0) > 0)
@@ -458,6 +458,9 @@
                                         <span class="nav-badge">{{ $badges['payments'] }}</span>
                                     @endif
                                 </a>
+                            @endif
+                            @if ($navUser?->canAccessAdminSection('accounting'))
+                                <a class="sidebar-link {{ request()->routeIs('admin.accounting.*') ? 'current' : '' }}" href="{{ route('admin.accounting.index') }}">Comptabilité</a>
                             @endif
                             @if ($navUser?->canAccessAdminSection('exports'))
                                 <a class="sidebar-link {{ request()->routeIs('admin.exports.*') ? 'current' : '' }}" href="{{ route('admin.exports.index') }}">Exports</a>

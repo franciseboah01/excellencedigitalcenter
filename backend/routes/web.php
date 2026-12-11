@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountingController;
 use App\Http\Controllers\Admin\AdminAccountController;
 use App\Http\Controllers\Admin\AdminPasswordResetController;
 use App\Http\Controllers\Admin\AdminSessionController;
@@ -119,6 +120,14 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
             ->parameters(['admins' => 'adminAccount'])
             ->except('show')
             ->names('admins');
+        Route::get('/comptabilite', [AccountingController::class, 'index'])
+            ->name('accounting.index');
+        Route::post('/comptabilite/ecritures', [AccountingController::class, 'store'])
+            ->name('accounting.entries.store');
+        Route::delete('/comptabilite/ecritures/{entry}', [AccountingController::class, 'destroy'])
+            ->name('accounting.entries.destroy');
+        Route::get('/comptabilite/export', [AccountingController::class, 'export'])
+            ->name('accounting.export');
         Route::get('/exports', [ExportController::class, 'index'])
             ->name('exports.index');
         Route::post('/exports/download', [ExportController::class, 'download'])
