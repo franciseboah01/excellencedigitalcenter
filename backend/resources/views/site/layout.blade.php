@@ -32,12 +32,19 @@
             border-bottom: 1px solid var(--border);
         }
         .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; flex-wrap: nowrap; }
-        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--deep); font-size: 1.05rem; min-width: 0; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--deep); min-width: 0; }
         .brand:hover { text-decoration: none; }
         .brand-badge {
             width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; background: linear-gradient(135deg, var(--blue), var(--deep));
             color: #fff; display: grid; place-items: center; font-weight: 900; font-size: .85rem; letter-spacing: .04em;
         }
+        .brand-sep {
+            width: 2px; height: 30px; flex-shrink: 0; border-radius: 2px;
+            background: var(--blue); opacity: .35;
+        }
+        .brand-text { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+        .brand-title { font-size: 1.04rem; font-weight: 900; color: var(--deep); letter-spacing: -.01em; }
+        .brand-sub { font-size: .78rem; font-weight: 700; color: var(--blue); letter-spacing: .02em; margin-top: 2px; }
         .nav-toggle {
             display: none;
             align-items: center; justify-content: center; gap: 6px;
@@ -292,8 +299,11 @@
         }
 
         @media (max-width: 390px) {
-            .brand { font-size: .92rem; gap: 8px; }
+            .brand { gap: 8px; }
             .brand-badge { width: 34px; height: 34px; font-size: .78rem; }
+            .brand-sep { height: 26px; }
+            .brand-title { font-size: .95rem; }
+            .brand-sub { font-size: .72rem; }
             .stats-grid { grid-template-columns: 1fr; }
         }
     </style>
@@ -303,7 +313,11 @@
         <div class="container header-inner">
             <a class="brand" href="{{ route('site.home') }}">
                 <span class="brand-badge">EDC</span>
-                <span>Excellence Digital Center</span>
+                <span class="brand-sep" aria-hidden="true"></span>
+                <span class="brand-text">
+                    <span class="brand-title">Excellence</span>
+                    <span class="brand-sub">Digital Center</span>
+                </span>
             </a>
             <button
                 type="button"
