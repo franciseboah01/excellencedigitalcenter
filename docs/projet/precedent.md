@@ -1,6 +1,6 @@
 # Étapes et fonctionnalités déjà réalisées — EDC
 
-## Niveau de version actuel : v1.1.9+28 — Plateforme EDC Complète (MAJ APK In-App, Inscription Allégée & Parcours Client Optimisé)
+## Niveau de version actuel : v1.1.11+30 — Plateforme EDC Complète (Refonte Émotionnelle Site Public, Fiches Produits Web/Mobile & Push FCM Fiabilisé)
 
 Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan de durcissement sécurité (Phases 0, 1 et 2) sont livrés, testés et déployés sur Alwaysdata (`https://excellencedc.alwaysdata.net`).
 
@@ -63,11 +63,17 @@ Toutes les fonctionnalités du cahier des charges V6 **et** l'ensemble du plan d
 - **Mise à jour APK in-app & Inscription allégée (`v1.1.9+28`) :**
   - **Inscription mobile allégée** : suppression des 2 gros blocs CGU/Confidentialité au profit d'une ligne compacte avec liens cliquables bleus soulignés (`CGU` et `politique de confidentialité`) ouvrant `LegalDocumentScreen` en lecture libre et case à cocher directement accessible.
   - **Mise à jour Android intégrée dans l'application** : téléchargement streaming HTTPS d'`EDC-App.apk` avec barre de progression temps réel (`InAppUpdater`, `in_app_update_dialog.dart`), vérification binaire ZIP/APK (`PK`), permission `REQUEST_INSTALL_PACKAGES` + `FileProvider` dédié (`update_file_paths.xml`) et lancement direct de l'installateur Android via `MethodChannel` dans `MainActivity.kt` (branché sur `ForceUpdateScreen`, la popup MAJ facultative et les notifications `update`).
+- **Certificat Recruteur, Push FCM FID, Fiches Produits & Refonte Émotionnelle du Site Public (`v1.1.10+29` → `v1.1.11+30` + refonte web) :**
+  - **Page publique Certificat + Relevé Recruteur** (`/certificats/{code}` & `/api/v1/certificats/verify/{code}`) : bandeau authentique, moyenne/mention, tableau des quiz réussis, cours validés, impression 1 page (Certificat seul) ou 2 pages (Certificat + Relevé), sans exposer de données privées.
+  - **Anti-retéléchargement de mise à jour** (`AppVersion.isAlreadyInstalled`, badge vert *« ✓ Déjà installée »*) et **libellé paiement en ligne marque blanche** côté client (*« Paiement en ligne sécurisé »*, reçu PDF *« Paiement en ligne »*).
+  - **Notifications Push FCM 100 % opérationnelles** : balise Android `firebase_messaging_installation_id_enabled`, création native du canal `edc_notifications` (`MainActivity.kt`), ciblage rétrocompatible `fid`/`token` dans `NotificationDispatcher`, support `FIREBASE_CREDENTIALS_PATH`/`FIREBASE_CREDENTIALS`, logs d'erreur FCM, désinscription `DELETE /api/v1/device-tokens` au logout, capture au démarrage (`onMessageOpenedApp` / `getInitialMessage`), synchro live de l'écran Notifications et redirection intelligente (Chat / Actualités / Notifications).
+  - **Fiches Formations & Services façon e-commerce (Web + Mobile)** : champs optionnels Admin `objectives` et `prerequisites`, API `/api/v1/formations` enrichie (tranches `min_payment_amount`, compteurs chapitres/quiz/apprenants, aperçu verrouillé du programme), pages partageables `/formations/{slug}` et `/services/{slug}` avec Open Graph (`og:image`, `og:title`), refonte mobile `FormationDetailsScreen` (Sticky CTA, programme verrouillé) et paiement direct sur les services à prix fixe (`ServiceRequestFormScreen`).
+  - **Refonte émotionnelle du site vitrine public** (`docs/marketing/06_brief_refonte_site_public.md`) : refonte complète de `layout.blade.php` (bouton flottant WhatsApp EDC conditionnel, styles `.btn.whatsapp`, `.btn.ghost-light`, `.trust-grid`, `.compare-grid`, `.cta-band`, footer mis à jour), `home.blade.php` (Hero émotionnel + 3 cartes de réassurance, sections émotion/formations/services/certificat/CTA final), `download.blade.php` (guide anti-peur Android `.apk` en 30 secondes + 4 bénéfices), `about.blade.php` (mot du fondateur M. EBOAH Amon Francis + bloc *Ce qu'EDC est vs. n'est pas*), `formations.blade.php` et `services.blade.php` (boutons WhatsApp pré-remplis par carte + encart preuve vivante).
 
 ---
 
 ### Vérifications effectuées
-- **Laravel** : **111 tests, 1 066 assertions** réussis ; PHP Pint **PASS** ; `php artisan security:check` **OK** sur Alwaysdata.
-- **Flutter** : **39 tests** réussis ; `flutter analyze` **0 issue**.
+- **Laravel** : **120 tests** réussis ; PHP Pint **PASS** ; `php artisan security:check` **OK** sur Alwaysdata.
+- **Flutter** : **48 tests** réussis ; `flutter analyze` **0 issue**.
 
 Les prochaines étapes (publication Google Play, domaine personnalisé, actions manuelles finales) sont suivies dans [`suivant.md`](./suivant.md).

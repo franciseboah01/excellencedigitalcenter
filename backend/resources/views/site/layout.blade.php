@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Excellence Digital Center · Former • Créer • Réussir')</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-    <meta name="description" content="@yield('meta_description', 'Excellence Digital Center (EDC) — Formations pratiques, services numériques et accompagnement digital en Côte d’Ivoire.')">
+    <meta name="description" content="@yield('meta_description', 'Excellence Digital Center (EDC) — Formations digitales certifiantes sur smartphone (paiement en tranches, certificat QR Code) et création de sites web & applications mobiles en Côte d’Ivoire.')">
     @yield('meta_head')
     <style nonce="{{ $cspNonce ?? '' }}">
         :root {
@@ -59,6 +59,47 @@
         .btn.yellow:hover { background: #f2c800; color: var(--deep); }
         .btn.outline { background: #fff; color: var(--deep); border: 1px solid var(--border); }
         .btn.outline:hover { border-color: var(--blue); color: var(--blue); }
+        .btn.whatsapp { background: #16a34a; color: #fff; }
+        .btn.whatsapp:hover { background: #15803d; color: #fff; text-decoration: none; }
+        .btn.ghost-light {
+            background: rgba(255, 255, 255, .12); color: #fff;
+            border: 1px solid rgba(255, 255, 255, .35);
+        }
+        .btn.ghost-light:hover {
+            background: rgba(255, 255, 255, .22); color: #fff; text-decoration: none;
+        }
+        .trust-grid {
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px; margin-top: 30px;
+        }
+        .trust-card {
+            background: rgba(255, 255, 255, .11);
+            border: 1px solid rgba(255, 255, 255, .22);
+            border-radius: 16px; padding: 18px; color: #fff; min-width: 0;
+        }
+        .trust-card strong { display: block; font-size: 1rem; color: var(--yellow); margin-bottom: 6px; }
+        .trust-card p { margin: 0; font-size: .92rem; color: #e2e8f0; max-width: none; }
+        .compare-grid {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px; margin-top: 22px;
+        }
+        .cta-band {
+            background: linear-gradient(135deg, var(--blue) 0%, var(--deep) 100%);
+            color: #fff; border-radius: 20px; padding: 38px 28px; text-align: center;
+            box-shadow: 0 12px 30px rgba(0, 51, 128, .18);
+        }
+        .cta-band h2 { margin: 0 0 10px; color: #fff; font-size: clamp(1.35rem, 3.2vw, 1.9rem); line-height: 1.22; }
+        .cta-band p { margin: 0 auto 22px; max-width: 640px; color: #dbeafe; font-size: 1rem; }
+        .cta-band-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+        .wa-float {
+            position: fixed; right: 18px; bottom: 18px; z-index: 60;
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 12px 18px; border-radius: 999px;
+            background: #16a34a; color: #fff; font-weight: 800; font-size: .92rem;
+            box-shadow: 0 10px 24px rgba(22, 163, 74, .35);
+            transition: transform .16s ease, background .16s ease;
+        }
+        .wa-float:hover { background: #15803d; color: #fff; text-decoration: none; transform: translateY(-2px); }
         .hero {
             background: linear-gradient(135deg, var(--blue) 0%, var(--deep) 100%);
             color: #fff; padding: 64px 0 58px;
@@ -230,6 +271,11 @@
             .section-head { align-items: stretch; margin-bottom: 18px; }
             .section-head .btn { width: 100%; }
             .grid { grid-template-columns: 1fr; gap: 14px; }
+            .trust-grid { grid-template-columns: 1fr; gap: 12px; margin-top: 22px; }
+            .compare-grid { grid-template-columns: 1fr; gap: 14px; }
+            .cta-band { padding: 28px 18px; border-radius: 16px; }
+            .cta-band-actions { flex-direction: column; }
+            .cta-band-actions .btn { width: 100%; }
             .card { padding: 16px; border-radius: 14px; }
             .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
             details.faq-item { padding: 14px 16px; }
@@ -238,6 +284,10 @@
             .footer-bottom { flex-direction: column; text-align: center; }
             .edc-pagination { flex-direction: column; align-items: center; text-align: center; }
             .edc-pagination-list { justify-content: center; }
+        }
+
+        @media (max-width: 480px) {
+            .wa-float { right: 12px; bottom: 12px; padding: 10px 14px; font-size: .84rem; }
         }
 
         @media (max-width: 390px) {
@@ -288,7 +338,7 @@
                     <strong style="color:#fff;font-size:1.05rem;">Excellence Digital Center</strong>
                     <p style="margin-top:8px;font-size:.92rem;color:#94a3b8;">
                         Former • Créer • Réussir.<br>
-                        Centre de formations pratiques, de services numériques et de certification professionnelle.
+                        Centre de formations digitales certifiantes sur mobile et studio de solutions numériques — Sirasso / Korhogo, Côte d’Ivoire.
                     </p>
                 </div>
                 <div>
@@ -332,6 +382,19 @@
             </div>
         </div>
     </footer>
+
+    @php($waDigits = ! empty($contact['whatsapp']) ? preg_replace('/\D+/', '', $contact['whatsapp']) : null)
+    @if (! empty($waDigits))
+        <a
+            class="wa-float"
+            href="https://wa.me/{{ $waDigits }}?text={{ rawurlencode('Bonjour Excellence Digital Center, je viens de votre site web et je souhaite en savoir plus.') }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Discuter avec Excellence Digital Center sur WhatsApp"
+        >
+            💬 WhatsApp EDC
+        </a>
+    @endif
 
     <script nonce="{{ $cspNonce ?? '' }}">
         (function () {

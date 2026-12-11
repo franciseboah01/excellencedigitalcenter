@@ -261,4 +261,86 @@ class PublicSiteAndContentTest extends TestCase
             ->assertDontSee('90 %')
             ->assertDontSee('Mention : Excellent');
     }
+
+    public function test_public_site_emotional_redesign_and_whatsapp_links_handle_empty_and_configured_number(): void
+    {
+        $module = Module::create([
+            'name' => 'Bureautique',
+            'slug' => 'bureautique-wa-test',
+            'is_active' => true,
+        ]);
+        Formation::create([
+            'module_id' => $module->id,
+            'title' => 'Excel Administratif',
+            'slug' => 'excel-administratif',
+            'description' => 'Formation Excel pratique.',
+            'price' => 20000,
+            'min_payment_amount' => 5000,
+            'duration' => '4 semaines',
+            'is_active' => true,
+        ]);
+
+        $category = Category::create([
+            'name' => 'Web',
+            'slug' => 'web-wa-test',
+            'is_active' => true,
+        ]);
+        Service::create([
+            'category_id' => $category->id,
+            'title' => 'Site Vitrine Pro',
+            'slug' => 'site-vitrine-pro',
+            'description' => 'Création de site professionnel.',
+            'price' => 50000,
+            'is_active' => true,
+        ]);
+
+        // 1. Sans numéro WhatsApp configuré : aucun lien cassé wa.me/
+        AppSetting::putMany([AppSetting::KEY_CONTACT_WHATSAPP => '']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Ne laisse plus le numérique te fermer des portes.')
+            ->assertSee('Apprendre sans peur, avancer avec fierté')
+            ->assertSee('Un certificat que tu seras fier(e) de poser sur la table')
+            ->assertDontSee('https://wa.me/', false);
+
+        $this->get('/telecharger')
+            ->assertOk()
+            ->assertSee('Comment installer l’application en 30 secondes (sans stress)')
+            ->assertDontSee('https://wa.me/', false);
+
+        $this->get('/a-propos')
+            ->assertOk()
+            ->assertSee('M. EBOAH Amon Francis')
+            ->assertSee('Ce qu’EDC est')
+            ->assertSee('Ce qu’EDC n’est pas');
+
+        $this->get('/formations')
+            ->assertOk()
+            ->assertSee('Des formations pratiques pour ne plus jamais être bloqué par le numérique')
+            ->assertDontSee('https://wa.me/', false);
+
+        $this->get('/services')
+            ->assertOk()
+            ->assertSee('Notre meilleure preuve ? Vous y êtes.')
+            ->assertDontSee('https://wa.me/', false);
+
+        // 2. Avec numéro WhatsApp configuré : bouton flottant + liens par carte encodés
+        AppSetting::putMany([AppSetting::KEY_CONTACT_WHATSAPP => '+225 07 48 74 61 40']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('class="wa-float"', false)
+            ->assertSee('https://wa.me/2250748746140?text=', false);
+
+        $this->get('/formations')
+            ->assertOk()
+            ->assertSee('Question sur WhatsApp')
+            ->assertSee('https://wa.me/2250748746140?text=', false);
+
+        $this->get('/services')
+            ->assertOk()
+            ->assertSee('Devis rapide WhatsApp')
+            ->assertSee('https://wa.me/2250748746140?text=', false);
+    }
 }

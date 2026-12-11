@@ -2,13 +2,17 @@
 
 ## État actuel
 
-- **Version actuelle : v1.1.9+28 — Plateforme EDC Complète & Optimisée (Backend Laravel 13.17, `EDC-App.apk`, `EDC-Admin.apk`, `EDC-Admin-Setup.exe`)**
-- **Déjà livré et testé** : Backend Laravel 13.17 (**111 tests, 1 066 assertions**, Pint OK), Application mobile Flutter (**39 tests**, `flutter analyze` 0 issue), Application Android Admin (`mobile-admin/`), site public 100 % responsive, **mise à jour APK intégrée dans l'application Android**, paiement hybride **Chariow in-app / Wave** avec seuil minimum, bascule auto et certificat auto après solde, annulation client/admin & expiration auto 3 jours des inscriptions non payées, audit complet parcours client (Lots 1, 2 et 3), lecture obligatoire séquentielle des cours, certificat A4 paysage personnalisable, liens CGU & Politique de confidentialité intégrés, et documentation organisée dans `docs/` (`projet/`, `deploiement/`, `securite/`, `cahier_de_charges/`).
+- **Version actuelle : v1.1.11+30 (prêt pour v1.1.12+31 `--force`) — Plateforme EDC Complète & Optimisée (Backend Laravel 13.17, `EDC-App.apk`, `EDC-Admin.apk`, `EDC-Admin-Setup.exe`)**
+- **Déjà livré et testé** : Backend Laravel 13.17 (**120 tests**, Pint OK), Application mobile Flutter (**48 tests**, `flutter analyze` 0 issue), Application Android Admin (`mobile-admin/`), **site public refondu façon marketing émotionnel** (`home`, `download`, `about`, `formations`, `services`, `layout` avec bouton WhatsApp flottant) + **fiches partageables `/formations/{slug}` et `/services/{slug}` (Open Graph)**, **notifications push FCM FID 100 % fonctionnelles**, certificat public recruteur avec relevé de résultats, **mise à jour APK intégrée** (anti-retéléchargement), paiement hybride marque blanche, et nouvelles fiches mobiles Formations & Services (paiement direct sur prix fixe).
 - **Important** : attendre la demande explicite de l'utilisateur avant d'engager une nouvelle évolution.
 
 ---
 
-## Récemment livré (v1.1.4 → v1.1.9+28)
+## Récemment livré (v1.1.4 → v1.1.11+30 & Refonte Site Public)
+
+- [x] **Refonte émotionnelle du site public EDC** (`docs/marketing/06_brief_refonte_site_public.md`) : Hero émotionnel + 3 cartes de réassurance, guide anti-peur Android `.apk`, mot du fondateur + bloc *Ce qu'EDC est vs. n'est pas*, boutons WhatsApp flottant et par carte, et fiches partageables `/formations/{slug}` et `/services/{slug}` (Open Graph).
+- [x] **Notifications Push FCM fiabilisées (FID + canal Android + routage au clic)** + anti-retéléchargement de mise à jour + libellé paiement marque blanche + page publique Certificat & Relevé recruteur.
+- [x] **Fiches mobiles Formations & Services façon e-commerce** (programme verrouillé, paiement en tranches, Sticky CTA, paiement direct service à prix fixe).
 
 - [x] **OTP de connexion Admin & Formateur** : livré sur `/admin/verification-otp` (désactivé par défaut `ADMIN_LOGIN_OTP_ENABLED=false` sur Alwaysdata Free en raison du blocage des connexions sortantes Mailjet).
 - [x] **CGU & Politique de confidentialité intégrées à l'inscription mobile** (liens inline sur la case à cocher + écran natif `LegalDocumentScreen` + `GET /api/v1/legal`) : voir [`CONFORMITE_CGU_INSCRIPTION.md`](./CONFORMITE_CGU_INSCRIPTION.md).
@@ -23,7 +27,7 @@
 ## Étapes restantes (Mise en ligne publique & Opérations)
 
 ### 1. Publication & mise en ligne mobile
-- [ ] **Publier `EDC-App.apk v1.1.9+28`** sur Alwaysdata (`public/downloads/EDC-App.apk` + `php artisan app:publish-release 1.1.9 ...`) et vérifier le bouton **Télécharger** sur `/telecharger`.
+- [ ] **Compiler et publier `EDC-App.apk v1.1.12+31`** sur Alwaysdata (`public/downloads/EDC-App.apk` + `php artisan app:publish-release 1.1.12 --force ...`) pour déployer les nouvelles fiches mobiles Formations & Services.
 - [ ] **Publication Google Play Store** : générer `app-release.aab` (`flutter build appbundle --release --obfuscate ...`, en retirant `REQUEST_INSTALL_PACKAGES` pour la variante Play Store), activer **Google Play App Signing** et renseigner la page publique `/suppression-compte`.
 - [ ] **Build & publication iOS** *(optionnel, nécessite macOS + Xcode)* pour **App Store**.
 
