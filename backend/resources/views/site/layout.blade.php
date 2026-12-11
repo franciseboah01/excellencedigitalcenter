@@ -129,10 +129,11 @@
             transform: translateY(-2px); box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
         }
         .card-media {
-            position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+            display: block; position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
             background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%);
-            border-bottom: 1px solid var(--border);
+            border-bottom: 1px solid var(--border); text-decoration: none;
         }
+        .card-media:hover { text-decoration: none; }
         .card-media img {
             width: 100%; height: 100%; object-fit: cover; display: block;
         }

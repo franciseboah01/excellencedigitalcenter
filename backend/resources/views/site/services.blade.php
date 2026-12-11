@@ -37,13 +37,13 @@
                 @forelse ($services as $service)
                     @php($imageUrl = $service->imageUrl())
                     <article class="card media-card">
-                        <div class="card-media">
+                        <a class="card-media" href="{{ route('site.services.show', $service->slug) }}" aria-label="Voir le détail de {{ $service->title }}">
                             @if ($imageUrl)
                                 <img src="{{ $imageUrl }}" alt="{{ $service->title }}" loading="lazy">
                             @else
                                 <div class="card-media-placeholder">EDC · Service</div>
                             @endif
-                        </div>
+                        </a>
                         <div class="card-body">
                             <div><span class="tag">{{ $service->category?->name ?? 'Service' }}</span></div>
                             <h3><a href="{{ route('site.services.show', $service->slug) }}" style="color:var(--deep);">{{ $service->title }}</a></h3>
