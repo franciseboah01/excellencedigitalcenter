@@ -1,4 +1,4 @@
 # Copiez ce fichier en ".admin-path.local" à la racine du projet (c:\Projets\edc\.admin-path.local)
 # puis remplacez la valeur ci-dessous par votre ADMIN_PATH défini dans le .env d'Alwaysdata.
 # Ce fichier (.admin-path.local) est ignoré par Git et ne sera JAMAIS envoyé sur GitHub.
-ADMIN_PATH=excellencedc-admin-56
+ADMIN_PATH=remplacez-par-votre-chemin-secret
