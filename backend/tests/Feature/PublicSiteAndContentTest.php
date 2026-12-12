@@ -368,11 +368,13 @@ class PublicSiteAndContentTest extends TestCase
             'issued_at' => now(),
         ]);
 
-        // Bouton et lien présents sur l'accueil et dans le footer
+        // Bouton et lien présents sur l'accueil et dans le footer (et aucun lien public vers /admin)
         $this->get('/')
             ->assertOk()
             ->assertSee('Vérifier un certificat')
-            ->assertSee(route('site.certificates.verify'), false);
+            ->assertSee(route('site.certificates.verify'), false)
+            ->assertDontSee('Espace administration')
+            ->assertDontSee(route('admin.login'), false);
 
         $this->get('/verifier-certificat')
             ->assertOk()

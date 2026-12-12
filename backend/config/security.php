@@ -19,6 +19,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Chemin URL de l'espace administration
+    |--------------------------------------------------------------------------
+    | Par défaut « admin » (/admin). En production, renseignez un chemin discret
+    | dans .env (ex. ADMIN_PATH=edc-bureau-74) puis lancez config:cache & route:cache
+    | pour que /admin renvoie une page 404.
+    */
+    'admin_path' => trim((string) preg_replace('/[^a-zA-Z0-9\-_\/]/', '', (string) env('ADMIN_PATH', 'admin')), '/') ?: 'admin',
+
+    /*
+    |--------------------------------------------------------------------------
     | Authentification 2FA TOTP pour /admin
     |--------------------------------------------------------------------------
     | Désactivé par défaut (mettre ADMIN_2FA_ENABLED=true pour réactiver).

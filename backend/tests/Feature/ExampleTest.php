@@ -19,7 +19,7 @@ class ExampleTest extends TestCase
         $response
             ->assertStatus(200)
             ->assertSee('Excellence Digital Center')
-            ->assertSee('Espace administration')
-            ->assertSee(route('admin.login'), false);
+            ->assertDontSee('Espace administration')
+            ->assertDontSee(route('admin.login'), false);
     }
 }

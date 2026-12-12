@@ -388,7 +388,6 @@
                         <a href="{{ route('site.legal.mentions') }}">Mentions légales</a>
                         <a href="{{ route('site.legal.cgu') }}">Conditions générales (CGU)</a>
                         <a href="{{ route('site.legal.privacy') }}">Politique de confidentialité</a>
-                        <a href="{{ route('admin.login') }}" style="color:#64748b;margin-top:6px;">Espace administration</a>
                     </div>
                 </div>
             </div>

@@ -66,7 +66,7 @@ Route::prefix('fichiers')->name('files.')->middleware(['signed', 'throttle:60,1'
         ->name('courses.file');
 });
 
-Route::prefix('admin')->name('admin.')->group(function (): void {
+Route::prefix((string) config('security.admin_path', 'admin'))->name('admin.')->group(function (): void {
     Route::get('/login', [AdminSessionController::class, 'create'])->name('login');
     Route::post('/login', [AdminSessionController::class, 'store'])
         ->middleware('throttle:5,1')
