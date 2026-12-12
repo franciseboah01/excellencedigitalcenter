@@ -20,19 +20,33 @@
     }
     h1 { margin: 0 0 10px; font-size: 1.3rem; }
     p { color: #aaa9bd; margin: 0 0 22px; line-height: 1.5; }
+    .actions { display: flex; flex-direction: column; gap: 10px; }
     button {
       padding: 11px 22px; border: 0; border-radius: 10px; cursor: pointer;
       background: #0052cc; color: #fff; font: inherit; font-weight: 700;
     }
     button:hover { background: #003d99; }
+    button.secondary { background: #36364d; }
+    button.secondary:hover { background: #464662; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="badge">EDC</div>
     <h1>Impossible de joindre le serveur EDC</h1>
-    <p>Vérifiez votre connexion internet puis réessayez pour accéder à l’espace Administration &amp; Formateurs.</p>
-    <button onclick="window.location.href='https://excellencedc.alwaysdata.net/admin'">Réessayer</button>
+    <p>Vérifiez votre connexion internet puis réessayez, ou vérifiez votre chemin d’accès privé.</p>
+    <div class="actions">
+      <button id="retry-btn" type="button">Réessayer</button>
+      <button id="setup-btn" type="button" class="secondary">Configurer le lien Admin</button>
+    </div>
   </div>
+  <script>
+    document.getElementById('retry-btn')?.addEventListener('click', () => {
+      if (window.edcAdmin) window.edcAdmin.retryLoad();
+    });
+    document.getElementById('setup-btn')?.addEventListener('click', () => {
+      if (window.edcAdmin) window.edcAdmin.openSetup();
+    });
+  </script>
 </body>
 </html>

@@ -94,6 +94,15 @@
                         <td>{{ $user->created_at?->format('d/m/Y') ?? '—' }}</td>
                         <td>
                             <div class="actions">
+                                @if ($user->role === 'client' && auth()->user()?->canAccessAdminSection('announcements'))
+                                    <a
+                                        class="button accent"
+                                        href="{{ route('admin.announcements.index', ['tab' => 'messages', 'client_id' => $user->id]) }}"
+                                        title="Écrire un message à {{ $user->name }}"
+                                    >
+                                        💬 Message
+                                    </a>
+                                @endif
                                 <a class="button secondary" href="{{ route('admin.users.edit', $user) }}">Modifier</a>
                                 @if (! $user->email_verified_at)
                                     <form

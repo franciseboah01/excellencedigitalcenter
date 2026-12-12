@@ -1,10 +1,91 @@
-const { app, BrowserWindow, Menu, shell, dialog, session } = require('electron');
+const { app, BrowserWindow, Menu, shell, dialog, session, ipcMain } = require('electron');
+const fs = require('fs');
 const path = require('path');
 
-const ADMIN_URL = process.env.EDC_ADMIN_URL || 'https://excellencedc.alwaysdata.net/admin';
-const ALLOWED_ORIGIN = new URL(ADMIN_URL).origin;
+const DEFAULT_ORIGIN = 'https://excellencedc.alwaysdata.net';
+const ENV_ADMIN_URL = (process.env.EDC_ADMIN_URL || '').trim();
 
 let mainWindow = null;
+
+function configFilePath() {
+  return path.join(app.getPath('userData'), 'admin-config.json');
+}
+
+function sanitizePathSegment(raw) {
+  let cleaned = String(raw || '').trim();
+  if (!cleaned) return '';
+
+  // Accept full URL on the official EDC host as well as just the secret slug
+  if (/^https?:\/\//i.test(cleaned)) {
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.origin.toLowerCase() !== DEFAULT_ORIGIN.toLowerCase()) {
+        return '';
+      }
+      cleaned = parsed.pathname;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  cleaned = cleaned.replace(/^\/+|\/+$/g, '');
+  cleaned = cleaned.replace(/\/login$/i, '');
+  cleaned = cleaned.replace(/[^a-zA-Z0-9\-_\/]/g, '');
+  return cleaned.replace(/^\/+|\/+$/g, '');
+}
+
+function readStoredAdminPath() {
+  try {
+    const file = configFilePath();
+    if (!fs.existsSync(file)) return '';
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return sanitizePathSegment(parsed && parsed.adminPath ? parsed.adminPath : '');
+  } catch (_) {
+    return '';
+  }
+}
+
+function writeStoredAdminPath(adminPath) {
+  const file = configFilePath();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ adminPath }, null, 2), { encoding: 'utf8', mode: 0o600 });
+}
+
+function resolveAdminUrl() {
+  if (ENV_ADMIN_URL) {
+    return ENV_ADMIN_URL;
+  }
+  const stored = readStoredAdminPath();
+  if (!stored) {
+    return null;
+  }
+  return `${DEFAULT_ORIGIN}/${stored}/login`;
+}
+
+function resolveAllowedOrigin() {
+  try {
+    const url = resolveAdminUrl();
+    return url ? new URL(url).origin : DEFAULT_ORIGIN;
+  } catch (_) {
+    return DEFAULT_ORIGIN;
+  }
+}
+
+function openSetupScreen(reason = '') {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const query = reason ? { reason } : {};
+  mainWindow.loadFile(path.join(__dirname, 'setup.html'), { query });
+}
+
+function loadAdminHome() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const targetUrl = resolveAdminUrl();
+  if (!targetUrl) {
+    openSetupScreen();
+    return;
+  }
+  mainWindow.loadURL(targetUrl);
+}
 
 function createWindow() {
   const adminSession = session.fromPartition('persist:edc-admin');
@@ -33,6 +114,16 @@ function createWindow() {
     });
   });
 
+  // Auto-detect HTTP 404 on main admin URL to let the admin update their secret path easily
+  adminSession.webRequest.onCompleted({ urls: [`${DEFAULT_ORIGIN}/*`] }, (details) => {
+    if (details.resourceType === 'mainFrame' && details.statusCode === 404) {
+      const currentTarget = resolveAdminUrl();
+      if (currentTarget && details.url.startsWith(currentTarget.replace(/\/login$/i, ''))) {
+        openSetupScreen('404');
+      }
+    }
+  });
+
   mainWindow = new BrowserWindow({
     title: 'EDC Administration',
     width: 1320,
@@ -45,6 +136,7 @@ function createWindow() {
     show: false,
     webPreferences: {
       partition: 'persist:edc-admin',
+      preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
@@ -60,7 +152,7 @@ function createWindow() {
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     try {
       const targetOrigin = new URL(url).origin;
-      if (targetOrigin === ALLOWED_ORIGIN) {
+      if (targetOrigin === resolveAllowedOrigin()) {
         return {
           action: 'allow',
           overrideBrowserWindowOptions: {
@@ -88,9 +180,11 @@ function createWindow() {
     {
       label: 'EDC Admin',
       submenu: [
-        { label: 'Tableau de bord', accelerator: 'CmdOrCtrl+H', click: () => mainWindow.loadURL(ADMIN_URL) },
+        { label: 'Tableau de bord', accelerator: 'CmdOrCtrl+H', click: () => loadAdminHome() },
         { label: 'Actualiser', accelerator: 'F5', click: () => mainWindow.webContents.reload() },
         { label: 'Recharger (sans cache)', accelerator: 'CmdOrCtrl+Shift+R', click: () => mainWindow.webContents.reloadIgnoringCache() },
+        { type: 'separator' },
+        { label: 'Configurer le lien Admin', accelerator: 'CmdOrCtrl+,', click: () => openSetupScreen() },
         { type: 'separator' },
         { label: 'Page précédente', accelerator: 'Alt+Left', click: () => { if (mainWindow.webContents.canGoBack()) mainWindow.webContents.goBack(); } },
         { label: 'Page suivante', accelerator: 'Alt+Right', click: () => { if (mainWindow.webContents.canGoForward()) mainWindow.webContents.goForward(); } },
@@ -101,12 +195,40 @@ function createWindow() {
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate));
 
-  mainWindow.loadURL(ADMIN_URL);
+  loadAdminHome();
 
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 }
+
+ipcMain.handle('edc-admin:get-config', () => ({
+  origin: DEFAULT_ORIGIN,
+  adminPath: readStoredAdminPath(),
+}));
+
+ipcMain.handle('edc-admin:save-path', (_event, rawInput) => {
+  const sanitized = sanitizePathSegment(rawInput);
+  if (!sanitized) {
+    return {
+      ok: false,
+      error: 'Saisissez un chemin valide (lettres, chiffres, tirets) ou l’URL complète sur excellencedc.alwaysdata.net.',
+    };
+  }
+  writeStoredAdminPath(sanitized);
+  loadAdminHome();
+  return { ok: true, adminPath: sanitized };
+});
+
+ipcMain.handle('edc-admin:open-setup', () => {
+  openSetupScreen();
+  return { ok: true };
+});
+
+ipcMain.handle('edc-admin:retry-load', () => {
+  loadAdminHome();
+  return { ok: true };
+});
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {

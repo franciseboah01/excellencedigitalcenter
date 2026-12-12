@@ -1,6 +1,6 @@
 {
   "name": "edc-admin-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Logiciel Windows dédié à l'administration et aux formateurs Excellence Digital Center (EDC)",
   "main": "main.js",
   "author": "Excellence Digital Center",
@@ -24,6 +24,8 @@
     },
     "files": [
       "main.js",
+      "preload.js",
+      "setup.html",
       "offline.html",
       "assets/**/*"
     ],

@@ -350,9 +350,52 @@
         </div>
         <div class="pagination">{{ $notifications->links() }}</div>
     @else
-        <div class="card" style="padding: 0; overflow: hidden; display: grid; grid-template-columns: minmax(250px, 320px) 1fr; min-height: 540px;">
+        <style nonce="{{ $cspNonce ?? '' }}">
+            .admin-chat-shell {
+                padding: 0;
+                overflow: hidden;
+                display: grid;
+                grid-template-columns: minmax(240px, 300px) 1fr;
+                min-height: 540px;
+            }
+            .admin-chat-sidebar {
+                border-right: 1px solid #34344d;
+                display: flex;
+                flex-direction: column;
+                background: #161629;
+                min-width: 0;
+            }
+            .admin-chat-main {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+                background: #10101d;
+            }
+            .admin-chat-back { display: none; }
+            @media (max-width: 780px) {
+                .admin-chat-shell {
+                    grid-template-columns: 1fr;
+                    min-height: 460px;
+                }
+                .admin-chat-sidebar {
+                    border-right: 0;
+                    border-bottom: 1px solid #34344d;
+                }
+                .admin-chat-shell.has-active-pane .admin-chat-sidebar {
+                    display: none;
+                }
+                .admin-chat-shell:not(.has-active-pane) .admin-chat-main {
+                    display: none;
+                }
+                .admin-chat-back {
+                    display: inline-flex;
+                    align-items: center;
+                }
+            }
+        </style>
+        <div class="card admin-chat-shell {{ ($selectedClient || $isNewMessage) ? 'has-active-pane' : '' }}">
             {{-- Liste des conversations façon WhatsApp --}}
-            <div style="border-right: 1px solid #34344d; display: flex; flex-direction: column; background: #161629;">
+            <div class="admin-chat-sidebar">
                 <div style="padding: 16px; border-bottom: 1px solid #34344d; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <strong style="font-size: 1.02rem;">Discussions</strong>
                     <a
@@ -396,10 +439,17 @@
             </div>
 
             {{-- Zone de conversation active OU Nouveau message --}}
-            <div style="display: flex; flex-direction: column; min-width: 0; background: #10101d;">
+            <div class="admin-chat-main">
                 @if ($selectedClient)
                     <div style="padding: 14px 18px; background: #1a1a2e; border-bottom: 1px solid #34344d; display: flex; align-items: center; gap: 12px;">
-                        <span style="width: 40px; height: 40px; border-radius: 50%; background: #6c63ff; display: grid; place-items: center; font-weight: 800; color: #fff;">
+                        <a
+                            href="{{ route('admin.announcements.index', ['tab' => 'messages']) }}"
+                            class="button secondary admin-chat-back"
+                            style="padding: 6px 10px; font-size: .82rem;"
+                        >
+                            ← Discussions
+                        </a>
+                        <span style="width: 40px; height: 40px; border-radius: 50%; background: #6c63ff; display: grid; place-items: center; font-weight: 800; color: #fff; flex-shrink: 0;">
                             {{ mb_strtoupper(mb_substr($selectedClient->name, 0, 1)) }}
                         </span>
                         <div>

@@ -327,4 +327,45 @@ class AdminPaymentForceAndEnrollmentTest extends TestCase
             'action' => 'enrollment.force_deleted_by_admin',
         ]);
     }
+
+    public function test_admin_can_send_direct_message_to_client_and_client_receives_it_in_api(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $client = User::factory()->create(['role' => User::ROLE_CLIENT, 'is_active' => true]);
+
+        // 1. La liste Utilisateurs propose le lien direct Message vers ce client
+        $this->actingAs($admin)
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('Message')
+            ->assertSee(route('admin.announcements.index', ['tab' => 'messages', 'client_id' => $client->id]));
+
+        // 2. L'admin envoie un message au client
+        $this->actingAs($admin)
+            ->post(route('admin.announcements.messages.send'), [
+                'client_id' => $client->id,
+                'body' => 'Bonjour, votre accès formation est activé !',
+            ])
+            ->assertRedirect(route('admin.announcements.index', ['tab' => 'messages', 'client_id' => $client->id]))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('messages', [
+            'user_id' => $client->id,
+            'sender_id' => $admin->id,
+            'is_from_admin' => true,
+            'body' => 'Bonjour, votre accès formation est activé !',
+        ]);
+
+        // 3. Le client voit le message dans l'API mobile et la notification associée
+        Sanctum::actingAs($client);
+        $this->getJson('/api/v1/messages')
+            ->assertOk()
+            ->assertJsonPath('data.0.body', 'Bonjour, votre accès formation est activé !')
+            ->assertJsonPath('data.0.is_from_admin', true);
+
+        $this->getJson('/api/v1/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.0.category', 'message')
+            ->assertJsonPath('data.0.body', 'Bonjour, votre accès formation est activé !');
+    }
 }
