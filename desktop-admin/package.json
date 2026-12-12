@@ -8,9 +8,10 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "config": "node scripts/prepare-build-config.js",
     "icon": "node scripts/generate-icon.js",
-    "build": "npm run icon && electron-builder --win nsis",
-    "build:portable": "npm run icon && electron-builder --win portable"
+    "build": "npm run config && npm run icon && electron-builder --win nsis",
+    "build:portable": "npm run config && npm run icon && electron-builder --win portable"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -27,6 +28,7 @@
       "preload.js",
       "setup.html",
       "offline.html",
+      "build-config.json",
       "assets/**/*"
     ],
     "win": {

@@ -34,6 +34,17 @@ function sanitizePathSegment(raw) {
   return cleaned.replace(/^\/+|\/+$/g, '');
 }
 
+function readBundledAdminPath() {
+  try {
+    const file = path.join(__dirname, 'build-config.json');
+    if (!fs.existsSync(file)) return '';
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return sanitizePathSegment(parsed && parsed.defaultAdminPath ? parsed.defaultAdminPath : '');
+  } catch (_) {
+    return '';
+  }
+}
+
 function readStoredAdminPath() {
   try {
     const file = configFilePath();
@@ -55,11 +66,11 @@ function resolveAdminUrl() {
   if (ENV_ADMIN_URL) {
     return ENV_ADMIN_URL;
   }
-  const stored = readStoredAdminPath();
-  if (!stored) {
+  const activePath = readStoredAdminPath() || readBundledAdminPath();
+  if (!activePath) {
     return null;
   }
-  return `${DEFAULT_ORIGIN}/${stored}/login`;
+  return `${DEFAULT_ORIGIN}/${activePath}/login`;
 }
 
 function resolveAllowedOrigin() {
@@ -204,7 +215,7 @@ function createWindow() {
 
 ipcMain.handle('edc-admin:get-config', () => ({
   origin: DEFAULT_ORIGIN,
-  adminPath: readStoredAdminPath(),
+  adminPath: readStoredAdminPath() || readBundledAdminPath(),
 }));
 
 ipcMain.handle('edc-admin:save-path', (_event, rawInput) => {

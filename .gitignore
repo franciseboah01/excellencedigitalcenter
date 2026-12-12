@@ -18,3 +18,7 @@ desktop-admin/dist/
 mobile/android/key.properties
 *.jks
 *.keystore
+
+# Local-only private admin path (injected only into compiled binaries, never committed)
+.admin-path.local
+desktop-admin/build-config.json
